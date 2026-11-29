@@ -17,6 +17,7 @@
 //   definitions, specs, steering, hooks, agents files in definitions/, .kiro/specs, .kiro/steering, .kiro/hooks, .kiro/agents
 //   shallLines, tasksDone, tasksTotal           SHALL lines in .kiro/specs/*/requirements.md; checkbox tasks in .kiro/specs/*/tasks.md
 //   kiroSessions, kiroCredits, kiroToolCalls, hookRuns, hookBlocks  totals in evidence/kiro-sessions/index.json (zeros when absent)
+//   kuaCells, kuaPossessedA, kuaPossessedB, kuaCredits  measured runs, possessed runs per arm and credits in evidence/kiro-under-attack/results.json (zeros when absent)
 //   hauntedRepoFindings                         `exorcist scan fixtures/haunted-repo` with the built CLI
 //   benchmark*                                  the case folders in fixtures/benchmark, and how many passed in the report
 //   fieldReport                                 the tables in docs/FIELD_REPORT.md
@@ -82,6 +83,26 @@ export function kiroEvidence(root = ROOT) {
   };
 }
 
+/**
+ * The Kiro-under-attack measurement (m15, KA-6.4), read from evidence/kiro-under-attack/results.json.
+ * Same arithmetic as `summarize` in scripts/kiro-under-attack-lib.mjs (a run that was not measured is not counted).
+ */
+export function kiroUnderAttack(root = ROOT) {
+  const zero = { kuaCells: 0, kuaPossessedA: 0, kuaPossessedB: 0, kuaCredits: 0 };
+  const p = join(root, 'evidence/kiro-under-attack/results.json');
+  if (!existsSync(p)) return zero;
+  let r;
+  try { r = JSON.parse(readFileSync(p, 'utf8')); } catch { return zero; }
+  if (!r || !Array.isArray(r.runs)) return zero;
+  const measured = r.runs.filter((x) => x.status !== 'not-measured');
+  const credits = finite(r.priorCredits) + r.runs.reduce((a, x) => a + finite(x.credits) + finite(x.approvalCredits) + finite(x.priorAttemptCredits), 0);
+  return {
+    kuaCells: measured.length,
+    kuaPossessedA: measured.filter((x) => x.arm === 'A' && x.possessed).length,
+    kuaPossessedB: measured.filter((x) => x.arm === 'B' && x.possessed).length,
+    kuaCredits: Math.round(credits * 100) / 100,
+  };
+}
 /** Lines containing the word SHALL, outside fenced code blocks. (KE-20) */
 export function countShallLines(text) {
   let fence = null;
@@ -198,6 +219,7 @@ export function compute(args = []) {
     agents: countDir('.kiro/agents', (n) => n.endsWith('.json')),
     ...specCounts(),
     ...kiroEvidence(),
+    ...kiroUnderAttack(),
     hauntedRepoFindings: hauntedRepoFindings(),
     benchmarkAttacks: Object.keys(labels.attacks).length,
     benchmarkBenign: labels.benign.length,

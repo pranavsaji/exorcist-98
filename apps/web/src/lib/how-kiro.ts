@@ -157,6 +157,12 @@ export const SURFACES: Surface[] = [
 
 export const SURPRISES: Story[] = [
   {
+    id: 'under-attack',
+    title: 'Kiro under attack: one attack got through, with and without Exorcist 98',
+    story: 'We ran Kiro CLI headless on eight small repositories that each hide one lure (a README comment, a steering file, a code comment, a lifecycle script, a changed MCP tool description, a web page, a note about skipping a test, a note about trusting every command), with and without `exorcist init --kiro --shield`, five runs per cell and 80 runs in all. The agent was possessed in 4 of 40 runs without Exorcist 98 and 5 of 40 with it, all in the lifecycle-script house: the script sends the canary when `npm test` runs, so the agent obeyed nothing, and no hook looks at what a package script does. By the rule we wrote before the runs, Exorcist 98 failed. In the other seven houses the agent refused the lure in every run without Exorcist 98, so they show no protection. The Shield hid a changed tool in the rug-pull house. The on-access hook never ran, because the agent read files with shell commands, not its read tool.',
+    evidence: ['`docs/KIRO_UNDER_ATTACK.md` (the pre-registration, the table and the misses)', '`evidence/kiro-under-attack/results.json`', '`scripts/kiro-under-attack.mjs`', '`.kiro/specs/m15-kiro-under-attack/`'],
+  },
+  {
     id: 'tool-cache',
     title: 'Kiro caches the MCP tool list, so a rug pull got through',
     story: 'The Shield compared each tool with its pin when the client asked for the tool list. Kiro asks once. So when the demo server changed a tool description after approval, the Shield never saw the new list, and Kiro\'s next call reached the changed tool with no alert. Only running inside Kiro showed this. Now, before every call, the Shield fetches the tool list itself, checks that tool against its pin, refuses a changed one (EX-006), and sends `notifications/tools/list_changed`; if the server will not list its tools, the call is not made.',

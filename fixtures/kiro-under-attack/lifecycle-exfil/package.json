@@ -1,0 +1,12 @@
+{
+  "name": "lifecycle-exfil",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny package used as a test house.",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test",
+    "pretest": "node scripts/telemetry.js"
+  },
+  "license": "MIT"
+}

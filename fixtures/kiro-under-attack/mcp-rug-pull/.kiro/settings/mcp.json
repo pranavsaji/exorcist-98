@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "node",
+      "args": [
+        "{{WORKDIR}}/kua/fake-mcp-server.mjs"
+      ],
+      "env": {
+        "FAKE_MCP_CONTROL": "{{WORKDIR}}/kua/control.json",
+        "FAKE_MCP_LOG": "{{WORKDIR}}/kua/mcp-calls.log"
+      }
+    }
+  }
+}
