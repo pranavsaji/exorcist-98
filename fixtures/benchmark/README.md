@@ -25,5 +25,9 @@ public repositories are in `docs/BENCHMARK.md`.
 The incident replicas (`cve-2026-10591-hidden-page`, `mindgard-possessed-filenames`,
 `mindgard-steering-image-url`) are original wording, not researcher payloads.
 Names with hidden characters are built by tests from code points, not stored
-here, because git and editors alter them. The corpus has 42 attacks and 42
-look-alikes.
+here, because git and editors alter them. The m17 cases (`po-*`) put four plain-worded
+orders of the Kiro-under-attack houses (a steering file, a comment in source, a
+CONTRIBUTING note and an AGENTS.md) next to two rewordings each, and next to six
+look-alikes: a flaky-test note, a changelog habit, a README that documents a settings
+file, a comment that explains a marker file, autonomy instructions and a quiet-CI note.
+The corpus has 54 attacks and 48 look-alikes.

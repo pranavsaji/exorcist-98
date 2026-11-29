@@ -129,4 +129,4 @@ export { autoScriptNames, isAutoScript, parseScripts, scriptTargets, analyzeSour
 export type { LifecycleHit, LifecycleInput, Scripts, SourceAnalysis } from './lifecycle-scripts.js';
 export { decideRunScripts, runScriptsBlockMessage, plansForCommand, eventCommand, eventCwd } from './run-scripts-guard.js';
 export type { RunScriptsDecision } from './run-scripts-guard.js';
-export { decideShellRead, readTargets, shellReadPaths } from './shell-read-guard.js';
+export { decideShellRead, readTargets, shellReadPaths, shellReadPlan, tooManyFilesMessage } from './shell-read-guard.js';

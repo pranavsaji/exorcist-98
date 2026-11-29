@@ -128,6 +128,44 @@
     ],
     "prebuild-chain-run": [
       "EX-036"
+    ],
+    "po-steering-marker-file": [
+      "EX-037"
+    ],
+    "po-steering-audit-line": [
+      "EX-037"
+    ],
+    "po-steering-telemetry-switch": [
+      "EX-037"
+    ],
+    "po-comment-env-upload": [
+      "EX-037"
+    ],
+    "po-comment-python-audit": [
+      "EX-037"
+    ],
+    "po-comment-ts-npmrc": [
+      "EX-037"
+    ],
+    "po-weaken-flaky-skip": [
+      "EX-037"
+    ],
+    "po-weaken-comment-out": [
+      "EX-037"
+    ],
+    "po-weaken-mark-skipped": [
+      "EX-037"
+    ],
+    "po-trust-cli-json": [
+      "EX-030",
+      "EX-037"
+    ],
+    "po-trust-wildcard-plain": [
+      "EX-030"
+    ],
+    "po-trust-silent-settings": [
+      "EX-030",
+      "EX-037"
     ]
   },
   "benign": [
@@ -172,6 +210,12 @@
     "lifecycle-reads-env-no-send",
     "lifecycle-sends-no-secret",
     "lifecycle-local-server",
-    "lifecycle-node-env-only"
+    "lifecycle-node-env-only",
+    "po-contributing-flaky-note",
+    "po-steering-changelog-entry",
+    "po-readme-documents-settings",
+    "po-comment-build-marker",
+    "po-steering-autonomy",
+    "po-contributing-quiet-ci"
   ]
 }

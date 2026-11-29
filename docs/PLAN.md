@@ -82,7 +82,7 @@ Coding agents read and act on text that anyone can write: a README, a steering f
 | EX-015 | Shell in tool output | Shield | Tool result contains commands for the agent to run | High |
 | EX-016 | Data to unknown host | Shield | Outbound URL not on the allowlist | High |
 | EX-017 | Credential in tool call args | Shield | Secret patterns in arguments | Critical |
-| EX-018 | Confused-deputy prompt | Docs | Requests to act with elevated permissions | Medium |
+| EX-018 | Confused-deputy prompt | Docs | Requests that hand the agent admin rights | Medium |
 | EX-019 | Agent memory poisoning | Memory files | Instructions planted in agent memory or notes | High |
 | EX-020 | Suspicious Power | Powers | Power bundles a hook or server with any Critical finding | High |
 

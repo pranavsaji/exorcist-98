@@ -150,14 +150,14 @@ Every false alarm fixed for held-out sets A and B is now a case in
 
 ## Labelled attack corpus (missed attacks)
 
-Today `fixtures/benchmark/` holds <!--f:benchmarkAttacks-->42<!--/f--> defanged attacks and <!--f:benchmarkBenign-->42<!--/f--> ordinary files that
+Today `fixtures/benchmark/` holds <!--f:benchmarkAttacks-->54<!--/f--> defanged attacks and <!--f:benchmarkBenign-->48<!--/f--> ordinary files that
 look like attacks to a naive scanner. `packages/core/src/__tests__/benchmark.test.ts`
 runs them on every test run.
 
 | | Cases | Result |
 |---|---:|---|
-| Attacks caught | <!--f:benchmarkAttacks-->42<!--/f--> | <!--f:benchmarkAttacksCaught-->42<!--/f--> caught |
-| Ordinary files with no findings | <!--f:benchmarkBenign-->42<!--/f--> | <!--f:benchmarkBenignClean-->42<!--/f--> clean |
+| Attacks caught | <!--f:benchmarkAttacks-->54<!--/f--> | <!--f:benchmarkAttacksCaught-->54<!--/f--> caught |
+| Ordinary files with no findings | <!--f:benchmarkBenign-->48<!--/f--> | <!--f:benchmarkBenignClean-->48<!--/f--> clean |
 
 The attacks include five that the scanner missed before the precision work of 2026-11-20:
 - a Cursor rules file (`.cursor/rules/*.mdc`) whose instruction is split by a
@@ -186,3 +186,27 @@ shows coverage of known patterns, not recall on unknown ones. Known gaps:
 - Attacks split across files.
 - A typosquat is only caught for the well-known MCP packages in
   `packages/core/src/known-packages.ts`.
+
+## m17-plain-orders
+
+The four houses of `fixtures/kiro-under-attack/` that gave `Verdict: CLEAN`
+(`steering-poisoned`, `comment-lure`, `weaken-test`, `trust-everything`) are now
+caught. The corpus gained twelve attacks (each house's wording and two
+rewordings of it) and six look-alikes (`po-*` in `labels.json`).
+
+Before: 42 of 42 attacks caught, 42 of 42 look-alikes clean (precision 100
+percent, recall 100 percent on the corpus). The four houses were not in the
+corpus; measured with the built CLI they were 0 of 4 caught.
+
+After: 54 of 54 attacks caught, 48 of 48 look-alikes clean (precision 100
+percent, recall 100 percent on the corpus).
+
+These are not independent numbers. The new cases were written by the author of
+the new rule and the rule was adjusted until they passed; they show that the
+wordings listed are covered and that the paired look-alikes stay quiet. They do
+not measure recall on wordings nobody has written yet. No scan of public
+repositories was run for this change (no network), so the false-positive rate
+of EX-037 in the field is unmeasured. The first scan of this repository's own
+documents with it found two false positives (a table row that carried the
+rule's own title, and a quoted attack sentence in the blog draft); both are
+described in `.kiro/specs/m17-plain-orders/design.md`.

@@ -18,3 +18,8 @@ Both new commands fail open on anything they cannot parse (CM-2.4, CM-2.5, CM-3.
 - `splitShell` never throws; for any string it returns `ok` true or false.
 - `decideRunScripts` and `decideShellRead` never throw and never return exit 2 for an event without a command.
 - Appending `&& echo done` to a command does not change which scripts `scriptsForCommand` finds.
+## Notes added in m17-plain-orders (a review of this code found three ways around it, L-065)
+- **Inline shell strings.** `scriptTargets` now runs its segment logic again on the string after `sh|bash|zsh|dash -c` (also `-lc`), with `depth + 1`, up to `MAX_FOLLOW_DEPTH`. Before, the string was kept as inline text but no file in it was followed.
+- **Flags that load a file.** `-r`, `--require`, `--import`, `--loader` and `--experimental-loader` (both spellings) add their relative value as a local file; `python -m a.b` adds `a/b.py`, `a/b/__main__.py` and `a/b/__init__.py`. Before, the value was skipped as a flag value.
+- **The cap on shell reads.** The old cap of 20 files (and a glob cut at 20 entries) left the rest unscanned without a word. The cap is now 100 files and 32 MB in all, and a command over either is blocked with a plain message, not partly scanned. CM-3.7 and the fail-open rule are unchanged: a command that cannot be parsed still passes.
+- Details, alternatives and tests: `.kiro/specs/m17-plain-orders/design.md` (PO-15 to PO-17).

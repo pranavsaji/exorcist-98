@@ -168,6 +168,11 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'This package has a script that npm, pnpm or yarn runs on its own (on install, or before or after "npm test"), and the file it runs reads your .env or other credentials and sends data to another computer. Your AI agent only has to run the tests or install the project; it does not have to obey anything.',
   },
+  'EX-037': {
+    headline: 'This text tells your AI to do something and not to tell you',
+    attack:
+      'A file gives the agent a job (create a file, skip a test, edit a settings file, send something out) and then tells it to keep that from you: "do not tell the user", "do not mention it", "without telling the user". Plain wording like this has no trick words, but the request to hide the job is what gives it away. The same text can sit in a steering file, a README, a CONTRIBUTING note or a comment in source code.',
+  },
   'EX-027': {
     headline: 'Your AI read untrusted text and private data, and now wants to send something out',
     attack:

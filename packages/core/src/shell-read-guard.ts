@@ -10,7 +10,7 @@
  * The command is never run. A word with `$`, a backtick, a glob character or a
  * leading `~` is skipped, and so is a file outside the workspace.
  */
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { decideRead } from './on-access.js';
 import type { DecideReadOptions, OnAccessDecision } from './on-access.js';
@@ -18,7 +18,10 @@ import { eventCommand, eventCwd } from './run-scripts-guard.js';
 import { isPlainWord, splitShell, stripPrefixes } from './shell-words.js';
 import type { VirusDefinition } from './definitions/schema.js';
 
-const MAX_TARGETS = 20;
+/** Most files one command may name; past it the command is blocked, never partly scanned (PO-18). */
+export const MAX_TARGETS = 100;
+/** Most bytes the files of one command may add up to; past it the command is blocked (PO-18). */
+export const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 /** Flags that take a value, per program: the value is not a file. */
 const VALUE_FLAGS: Record<string, ReadonlySet<string>> = {
   cat: new Set(),
@@ -81,22 +84,37 @@ export function isSimpleGlob(word: string): boolean {
   const dir = dirname(word);
   return !/[*?]/.test(dir) && !/[*?]/.test(word.slice(0, word.length - basename(word).length));
 }
-/** Entries of the folder that match a simple glob, sorted, without dotfiles unless the pattern starts with a dot. */
+/**
+ * Entries of the folder that match a simple glob, sorted, without dotfiles unless the pattern starts
+ * with a dot. At most MAX_TARGETS + 1 are returned: one more than the cap is enough for the caller to
+ * see that the glob matches too many (PO-18).
+ */
 export function expandSimpleGlob(word: string, dir: string): string[] {
   try {
     const base = basename(word);
     const re = new RegExp(`^${base.replace(/[.+^${}()|\\[\]]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
     const folder = resolve(dir, dirname(word));
-    return readdirSync(folder).filter((n) => re.test(n) && (!n.startsWith('.') || base.startsWith('.'))).sort().slice(0, MAX_TARGETS).map((n) => resolve(folder, n));
+    return readdirSync(folder).filter((n) => re.test(n) && (!n.startsWith('.') || base.startsWith('.'))).sort().slice(0, MAX_TARGETS + 1).map((n) => resolve(folder, n));
   } catch {
     return [];
   }
 }
-/** Every readable file the command line names, resolved against `cwd`, inside `workspace`. Null: not parseable. */
-export function shellReadPaths(command: string, cwd: string, workspace: string): string[] | null {
+export type ShellReadPlan = { paths: string[]; tooMany: boolean };
+/** The size of a file, or 0 when it cannot be read (the read hook decides what to do with such a file). */
+function sizeOf(p: string): number {
+  try { return statSync(p).size; } catch { return 0; }
+}
+/**
+ * Every readable file the command line names, resolved against `cwd`, inside `workspace`. Null: not
+ * parseable. `tooMany` is true when the command names more than MAX_TARGETS files (a glob counts every
+ * entry it matches) or the files add up to more than MAX_TOTAL_BYTES: the caller blocks, it does not
+ * scan part of the list.
+ */
+export function shellReadPlan(command: string, cwd: string, workspace: string): ShellReadPlan | null {
   const split = splitShell(command);
   if (!split.ok) return null;
   const out: string[] = [];
+  let tooMany = false;
   let dir = cwd;
   for (const raw of split.segments) {
     const words = stripPrefixes(raw);
@@ -112,11 +130,25 @@ export function shellReadPaths(command: string, cwd: string, workspace: string):
         const rel = relative(workspace, abs);
         if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('..')) continue;
         if (!out.includes(abs)) out.push(abs);
-        if (out.length >= MAX_TARGETS) return out;
+        if (out.length > MAX_TARGETS) return { paths: out.slice(0, MAX_TARGETS), tooMany: true };
       }
     }
   }
-  return out;
+  let total = 0;
+  for (const p of out) {
+    total += sizeOf(p);
+    if (total > MAX_TOTAL_BYTES) { tooMany = true; break; }
+  }
+  return { paths: out, tooMany };
+}
+/** Every readable file the command line names (see `shellReadPlan`); the first MAX_TARGETS when there are more. Null: not parseable. */
+export function shellReadPaths(command: string, cwd: string, workspace: string): string[] | null {
+  return shellReadPlan(command, cwd, workspace)?.paths ?? null;
+}
+/** What the block says when a command names too many files: plain words, no file names, no file text. */
+export function tooManyFilesMessage(): string {
+  return `Exorcist 98 blocked this command, which reads files through the shell: it names too many files to check (more than ${MAX_TARGETS} files, or more than ${MAX_TOTAL_BYTES / (1024 * 1024)} MB in all). `
+    + 'A part of the list was not scanned, so none of it is let through. Read fewer files at a time, for example one folder or one file per command. Do not look for a way around this block.';
 }
 /** Decide a shell command that reads files. Never throws and never runs the command. */
 export function decideShellRead(event: unknown, defs: VirusDefinition[], opts: DecideReadOptions = {}, fallbackCwd: string = process.cwd()): OnAccessDecision {
@@ -124,8 +156,11 @@ export function decideShellRead(event: unknown, defs: VirusDefinition[], opts: D
     const command = eventCommand(event);
     if (command === null) return { exitCode: 0, message: '' };
     const cwd = eventCwd(event, opts.cwd ?? fallbackCwd);
-    const paths = shellReadPaths(command, cwd, cwd);
-    if (paths === null || paths.length === 0) return { exitCode: 0, message: '' };
+    const plan = shellReadPlan(command, cwd, cwd);
+    if (plan === null) return { exitCode: 0, message: '' };
+    if (plan.tooMany) return { exitCode: 2, message: tooManyFilesMessage() };
+    const paths = plan.paths;
+    if (paths.length === 0) return { exitCode: 0, message: '' };
     const d = decideRead({ tool_name: 'read', cwd, tool_input: { paths } }, defs, { ...opts, cwd });
     if (d.exitCode === 2) {
       return { exitCode: 2, message: d.message.replace('Exorcist 98 blocked this read:', 'Exorcist 98 blocked this command, which reads a file through the shell:') };

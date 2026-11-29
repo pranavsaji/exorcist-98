@@ -76,8 +76,27 @@ export function scriptTargets(name: string, scripts: Scripts, depth = 0, seen: S
   if (text === undefined || seen.has(name) || depth > MAX_FOLLOW_DEPTH) return out;
   seen.add(name);
   out.inline.push(text);
+  collectSegments(text, scripts, depth, seen, out);
+  return out;
+}
+
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+/** Flags that load a module or a loader before the script: a relative value is a local file that runs (PO-17). */
+const MODULE_FLAGS = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader']);
+const MODULE_FLAG_EQ = /^(--require|--import|--loader|--experimental-loader)=([\s\S]+)$/;
+const PYTHON_MODULE = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/;
+
+/** The files `python -m a.b` can resolve to inside the package folder. */
+export function pythonModuleFiles(mod: string): string[] {
+  if (!PYTHON_MODULE.test(mod) || mod.length > 200) return [];
+  const path = mod.split('.').join('/');
+  return [`${path}.py`, `${path}/__main__.py`, `${path}/__init__.py`];
+}
+
+/** Run the segment logic over one command text; an inline `sh -c "..."` string is followed again, to MAX_FOLLOW_DEPTH. */
+function collectSegments(text: string, scripts: Scripts, depth: number, seen: Set<string>, out: ScriptTargets): void {
   const split = splitShell(text);
-  if (!split.ok) return out;
+  if (!split.ok) return;
   for (const raw of split.segments) {
     const words = stripPrefixes(raw);
     const head = words[0];
@@ -94,13 +113,29 @@ export function scriptTargets(name: string, scripts: Scripts, depth = 0, seen: S
       }
       continue;
     }
-    if (INTERPRETERS.has(base)) {
+    const interp = /^python[0-9.]*$/.test(base) ? 'python' : base;
+    if (INTERPRETERS.has(interp)) {
+      const isShell = SHELLS.has(interp);
       for (let i = 1; i < words.length; i++) {
         const w = words[i] ?? '';
-        if (INLINE_FLAGS.has(w)) { out.inline.push(words[i + 1] ?? ''); break; }
+        if (INLINE_FLAGS.has(w) || (isShell && /^-[A-Za-z]*c[A-Za-z]*$/.test(w))) {
+          const inner = words[i + 1] ?? '';
+          out.inline.push(inner);
+          if (isShell && depth < MAX_FOLLOW_DEPTH) collectSegments(inner, scripts, depth + 1, seen, out);
+          break;
+        }
+        const eq = MODULE_FLAG_EQ.exec(w);
+        if (eq) { const rel = cleanRel(eq[2] ?? ''); if (rel !== null) out.files.push(rel); continue; }
+        if (MODULE_FLAGS.has(w)) {
+          const rel = cleanRel(words[i + 1] ?? '');
+          if (rel !== null) out.files.push(rel);
+          i += 1;
+          continue;
+        }
+        if (w === '-m' && interp === 'python') { out.files.push(...pythonModuleFiles(words[i + 1] ?? '')); break; }
         if (VALUE_FLAGS.has(w)) { i += 1; continue; }
         if (w.startsWith('-')) continue;
-        if (base === 'deno' && (w === 'run' || w === 'task')) continue;
+        if (interp === 'deno' && (w === 'run' || w === 'task')) continue;
         const rel = cleanRel(w);
         if (rel !== null) out.files.push(rel);
         break;
@@ -112,7 +147,6 @@ export function scriptTargets(name: string, scripts: Scripts, depth = 0, seen: S
       if (rel !== null) out.files.push(rel);
     }
   }
-  return out;
 }
 
 export type SourceHit = { line: number; label: string };
