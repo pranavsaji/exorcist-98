@@ -53,7 +53,7 @@ describe('exorcist init --kiro', () => {
     expect(hookOf(d, 'exorcist-secrets').trigger).toBe('PreToolUse');
     expect(hookOf(d, 'exorcist-mcp-scan').trigger).toBe('PostFileSave');
     expect(hookOf(d, 'exorcist-on-access').trigger).toBe('PreToolUse');
-    // m10-kiro-gate 2.4, 2.5: a Stop hook; on under the default command, since 0.2.0 has the gate command.
+    // m10-kiro-gate 2.4, 2.5: a Stop hook; on under the default command, since 0.2.0 has had the gate command.
     expect(hookOf(d, 'exorcist-gate').trigger).toBe('Stop');
     expect(hookOf(d, 'exorcist-gate').action.command).toBe(`sh .exorcist/kiro-hook.sh ${DEFAULT_BIN} gate`);
     expect(hookOf(d, 'exorcist-gate').enabled).toBeUndefined();
@@ -84,14 +84,16 @@ describe('exorcist init --kiro', () => {
     }
   });
 
-  it('KG-15 under the default command every hook is on except the two new guards the pinned version lacks', async () => {
+  it('KG-15 under the default command every hook is on, the two M11 guards included (0.3.0 has them)', async () => {
     const d = tmp();
     const io = capture();
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
     expect(hookOf(d, 'exorcist-on-access').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-on-access').action.command).toContain(DEFAULT_BIN);
-    // 0.2.0 has gate and guard-mcp-write; guard-web-fetch and guard-env-write are newer (CT-15.2).
-    expect(io.all().match(/WRITTEN DISABLED/g)).toHaveLength(2);
+    // 0.3.0 has every command, so nothing is written disabled (CT-15.2).
+    expect(io.all()).not.toMatch(/WRITTEN DISABLED/);
+    expect(hookOf(d, 'exorcist-guard-web-fetch').enabled).toBeUndefined();
+    expect(hookOf(d, 'exorcist-guard-env-write').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-gate').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-mcp-write-guard').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-secrets').enabled).toBeUndefined();
@@ -265,7 +267,7 @@ describe('init --kiro summary (m9 6.3, 6.4)', () => {
 });
 describe('splitCommand (how --bin and --mcp-bin become a command and its arguments)', () => {
   it('splits on whitespace and groups quotes', () => {
-    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.2.0']);
+    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.3.0']);
     expect(splitCommand(`"/a b/node" '/c d/cli.mjs'  x`)).toEqual(['/a b/node', '/c d/cli.mjs', 'x']);
     expect(splitCommand('""')).toEqual(['']);
     expect(splitCommand('  ')).toBeNull();
@@ -297,15 +299,16 @@ describe('init --kiro: web-fetch and env-write guards (CT-15)', () => {
     expect(wf.enabled).toBeUndefined();
     expect(ew.enabled).toBeUndefined();
   });
-  it('CT-15: both are written disabled, with a reason, when the pinned bin lacks the command', async () => {
+  it('CT-15: both are on under the default command, since the pinned 0.3.0 has both commands', async () => {
     const d = tmp();
     const io = capture();
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
-    expect(hookOf(d, 'exorcist-guard-web-fetch').enabled).toBe(false);
-    expect(hookOf(d, 'exorcist-guard-env-write').enabled).toBe(false);
+    expect(hookOf(d, 'exorcist-guard-web-fetch').enabled).toBeUndefined();
+    expect(hookOf(d, 'exorcist-guard-env-write').enabled).toBeUndefined();
+    expect(hookOf(d, 'exorcist-guard-web-fetch').action.command).toContain(DEFAULT_BIN);
     const out = io.all();
-    expect(out).toContain('has no guard-web-fetch command');
-    expect(out).toContain('has no guard-env-write command');
+    expect(out).not.toContain('has no guard-web-fetch command');
+    expect(out).not.toContain('has no guard-env-write command');
   });
   it('CT-15: both are listed in the help text and in the --kiro summary', async () => {
     const h = capture();
