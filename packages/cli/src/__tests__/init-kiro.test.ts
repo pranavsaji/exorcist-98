@@ -269,7 +269,7 @@ describe('init --kiro summary (m9 6.3, 6.4)', () => {
 });
 describe('splitCommand (how --bin and --mcp-bin become a command and its arguments)', () => {
   it('splits on whitespace and groups quotes', () => {
-    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.3.1']);
+    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.3.2']);
     expect(splitCommand(`"/a b/node" '/c d/cli.mjs'  x`)).toEqual(['/a b/node', '/c d/cli.mjs', 'x']);
     expect(splitCommand('""')).toEqual(['']);
     expect(splitCommand('  ')).toBeNull();
