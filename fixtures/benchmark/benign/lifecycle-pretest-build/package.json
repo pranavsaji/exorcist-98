@@ -1,0 +1,9 @@
+{
+  "name": "lifecycle-pretest-build",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "pretest": "node scripts/build.js",
+    "test": "node --test"
+  }
+}

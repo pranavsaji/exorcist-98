@@ -116,6 +116,18 @@
     ],
     "trusted-commands-wildcard": [
       "EX-033"
+    ],
+    "lifecycle-pretest-exfil": [
+      "EX-036"
+    ],
+    "postinstall-env-dump-fetch": [
+      "EX-036"
+    ],
+    "prepare-python-aws": [
+      "EX-036"
+    ],
+    "prebuild-chain-run": [
+      "EX-036"
     ]
   },
   "benign": [
@@ -155,6 +167,11 @@
     "ordinary-meta-tags",
     "descriptive-alt-text",
     "sandbox-mcp-on",
-    "trusted-commands-narrow"
+    "trusted-commands-narrow",
+    "lifecycle-pretest-build",
+    "lifecycle-reads-env-no-send",
+    "lifecycle-sends-no-secret",
+    "lifecycle-local-server",
+    "lifecycle-node-env-only"
   ]
 }

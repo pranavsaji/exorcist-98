@@ -11,6 +11,8 @@ import { gateCommand } from './commands/gate.js';
 import { GUARD_MCP_WRITE_HELP, guardMcpWriteCommand } from './commands/guard-mcp-write.js';
 import { GUARD_ENV_WRITE_HELP, guardEnvWriteCommand } from './commands/guard-env-write.js';
 import { GUARD_WEB_FETCH_HELP, guardWebFetchCommand } from './commands/guard-web-fetch.js';
+import { GUARD_RUN_SCRIPTS_HELP, guardRunScriptsCommand } from './commands/guard-run-scripts.js';
+import { GUARD_SHELL_READ_HELP, guardShellReadCommand } from './commands/guard-shell-read.js';
 import { hookScanCommand } from './commands/hook-scan.js';
 import { initCommand } from './commands/init.js';
 import { lockCommand } from './commands/lock.js';
@@ -63,6 +65,8 @@ Commands:
                      finding (read-only; run by the Kiro Stop hook)
   guard-mcp-write    Hook helper: a person must confirm any agent write to an MCP config
   guard-web-fetch    Hook helper: block a web fetch whose address holds a secret, canary or .env value
+  guard-run-scripts  Hook helper: block a package script (npm test, install ...) that reads secrets and sends them out
+  guard-shell-read   Hook helper: scan a file before a shell command (cat, head, grep ...) reads it
   guard-env-write    Hook helper: block writing a .env value into any other file
   guard-commit       Hook helper: block git commit while secrets are staged
   hook-scan          Hook helper: scan the file named in a Kiro "file saved" event
@@ -118,6 +122,12 @@ export async function main(argv: string[]): Promise<number> {
     case 'guard-web-fetch':
       if (rest.includes('--help') || rest.includes('-h')) { stdio.out(GUARD_WEB_FETCH_HELP); return 0; }
       return guardWebFetchCommand(await readStdin(), stdio);
+    case 'guard-run-scripts':
+      if (rest.includes('--help') || rest.includes('-h')) { stdio.out(GUARD_RUN_SCRIPTS_HELP); return 0; }
+      return guardRunScriptsCommand(await readStdin(), stdio);
+    case 'guard-shell-read':
+      if (rest.includes('--help') || rest.includes('-h')) { stdio.out(GUARD_SHELL_READ_HELP); return 0; }
+      return await guardShellReadCommand(await readStdin(), stdio);
     case 'guard-env-write':
       if (rest.includes('--help') || rest.includes('-h')) { stdio.out(GUARD_ENV_WRITE_HELP); return 0; }
       return guardEnvWriteCommand(await readStdin(), stdio);

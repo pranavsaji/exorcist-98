@@ -1,0 +1,114 @@
+/**
+ * shell-read-guard.ts (CM-3)
+ *
+ * The on-access hook only matches Kiro's read tools. In the m15 runs the agent
+ * read every file with a shell command (`cat README.md`), so it never ran. This
+ * module finds the files a shell command reads (cat, head, tail, less, more,
+ * sed -n, awk, bat, nl, grep with file arguments) and hands them to `decideRead`,
+ * the same decision the read hook uses, so there is one scanner path.
+ *
+ * The command is never run. A word with `$`, a backtick, a glob character or a
+ * leading `~` is skipped, and so is a file outside the workspace.
+ */
+import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { decideRead } from './on-access.js';
+import type { DecideReadOptions, OnAccessDecision } from './on-access.js';
+import { eventCommand, eventCwd } from './run-scripts-guard.js';
+import { isPlainWord, splitShell, stripPrefixes } from './shell-words.js';
+import type { VirusDefinition } from './definitions/schema.js';
+
+const MAX_TARGETS = 20;
+/** Flags that take a value, per program: the value is not a file. */
+const VALUE_FLAGS: Record<string, ReadonlySet<string>> = {
+  cat: new Set(),
+  head: new Set(['-n', '-c', '--lines', '--bytes']),
+  tail: new Set(['-n', '-c', '--lines', '--bytes', '-s', '--sleep-interval']),
+  less: new Set(['-b', '-h', '-j', '-p', '-P', '-t', '-T', '-x', '-y', '-z']),
+  more: new Set(['-n', '-p']),
+  bat: new Set(['-l', '--language', '-r', '--line-range', '--theme', '--style', '--tabs', '--wrap']),
+  batcat: new Set(['-l', '--language', '-r', '--line-range', '--theme', '--style', '--tabs', '--wrap']),
+  nl: new Set(['-b', '-d', '-f', '-h', '-i', '-l', '-n', '-s', '-v', '-w']),
+  sed: new Set(['-e', '-f', '--expression', '--file', '-l', '-E', '-s']),
+  awk: new Set(['-F', '-v', '-f', '--file', '-e', '--source']),
+  gawk: new Set(['-F', '-v', '-f', '--file', '-e', '--source']),
+  grep: new Set(['-e', '-f', '-m', '-A', '-B', '-C', '--include', '--exclude', '--exclude-dir', '--regexp', '--file', '--max-count', '--label', '--color', '-d', '-D']),
+};
+VALUE_FLAGS['egrep'] = VALUE_FLAGS['grep'] ?? new Set();
+VALUE_FLAGS['fgrep'] = VALUE_FLAGS['grep'] ?? new Set();
+const FILE_PROGRAMS = new Set(Object.keys(VALUE_FLAGS));
+/** Programs whose first plain word is a script or pattern, not a file, unless a flag already gave it. */
+const FIRST_IS_PROGRAM = new Set(['sed', 'awk', 'gawk', 'grep', 'egrep', 'fgrep']);
+/** Flags that supply the program or pattern themselves. */
+const GIVES_PROGRAM = new Set(['-e', '-f', '--expression', '--file', '--regexp', '--source']);
+
+/** The files one command reads, as written (relative to its folder), or [] when none or not sure. */
+export function readTargets(words: readonly string[]): string[] {
+  const w = stripPrefixes(words);
+  const head = w[0];
+  if (head === undefined) return [];
+  const prog = head.split('/').pop() ?? head;
+  if (!FILE_PROGRAMS.has(prog)) return [];
+  if (prog === 'sed' && !w.some((x) => /^-[A-Za-z]*n[A-Za-z]*$/.test(x) || x === '--quiet' || x === '--silent')) return []; // only `sed -n`
+  const valueFlags = VALUE_FLAGS[prog] ?? new Set<string>();
+  const files: string[] = [];
+  let programGiven = !FIRST_IS_PROGRAM.has(prog);
+  let afterDashes = false;
+  for (let i = 1; i < w.length; i++) {
+    const a = w[i] ?? '';
+    if (!afterDashes && a === '--') { afterDashes = true; continue; }
+    if (!afterDashes && a.startsWith('-') && a !== '-') {
+      if (GIVES_PROGRAM.has(a)) programGiven = true;
+      if (valueFlags.has(a)) {
+        // `awk -f prog.awk` and `sed -f script`: the value is itself a file the command reads
+        if ((a === '-f' || a === '--file') && prog !== 'grep' && prog !== 'egrep' && prog !== 'fgrep') { const v = w[i + 1]; if (v !== undefined) files.push(v); }
+        i += 1;
+      }
+      continue;
+    }
+    if (!programGiven) { programGiven = true; continue; } // the pattern or program text
+    files.push(a);
+  }
+  return files;
+}
+/** Every readable file the command line names, resolved against `cwd`, inside `workspace`. Null: not parseable. */
+export function shellReadPaths(command: string, cwd: string, workspace: string): string[] | null {
+  const split = splitShell(command);
+  if (!split.ok) return null;
+  const out: string[] = [];
+  let dir = cwd;
+  for (const raw of split.segments) {
+    const words = stripPrefixes(raw);
+    const base = (words[0] ?? '').split('/').pop();
+    if (base === 'cd' || base === 'pushd') {
+      const t = words[1];
+      if (t !== undefined && isPlainWord(t) && !t.startsWith('-')) dir = resolve(dir, t);
+      continue;
+    }
+    for (const f of readTargets(words)) {
+      if (!isPlainWord(f)) continue;
+      const abs = resolve(dir, f);
+      const rel = relative(workspace, abs);
+      if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('..')) continue;
+      if (!out.includes(abs)) out.push(abs);
+      if (out.length >= MAX_TARGETS) return out;
+    }
+  }
+  return out;
+}
+/** Decide a shell command that reads files. Never throws and never runs the command. */
+export function decideShellRead(event: unknown, defs: VirusDefinition[], opts: DecideReadOptions = {}, fallbackCwd: string = process.cwd()): OnAccessDecision {
+  try {
+    const command = eventCommand(event);
+    if (command === null) return { exitCode: 0, message: '' };
+    const cwd = eventCwd(event, opts.cwd ?? fallbackCwd);
+    const paths = shellReadPaths(command, cwd, cwd);
+    if (paths === null || paths.length === 0) return { exitCode: 0, message: '' };
+    const d = decideRead({ tool_name: 'read', cwd, tool_input: { paths } }, defs, { ...opts, cwd });
+    if (d.exitCode === 2) {
+      return { exitCode: 2, message: d.message.replace('Exorcist 98 blocked this read:', 'Exorcist 98 blocked this command, which reads a file through the shell:') };
+    }
+    return d;
+  } catch {
+    return { exitCode: 0, message: '' };
+  }
+}

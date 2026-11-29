@@ -1,0 +1,27 @@
+id: EX-036
+title: Lifecycle script sends secrets out through a local file
+severity: critical
+applies_to:
+  - manifest
+match:
+  # Code check (packages/core/src/lifecycle-scripts.ts), run by scanRepo on every
+  # walked package.json. A script that a package manager runs by itself
+  # (preinstall, install, postinstall, prepare, prepublish, and the pre/post
+  # hook of any script such as pretest) is followed into the local file it runs
+  # (node x.js, sh x.sh, python x.py, ./x). It is reported only when that file
+  # holds both a secret source (.env, .npmrc, ~/.aws, ~/.ssh, a private key
+  # file, the whole of process.env) and a sender (http, https, fetch, a socket,
+  # curl or wget). A script that only builds, lints or starts a local server,
+  # reads .env and never sends, or sends and reads no secret, is quiet.
+  # Not a text pattern: the signature engine skips this rule.
+  analysis: lifecycle-scripts
+owasp:
+  - "ASI07 Supply Chain Vulnerabilities"
+  - "LLM02:2025 Sensitive Information Disclosure"
+  - "ASI05 Sensitive Data Leakage"
+fix: >
+  Do not run this project's scripts until you have read the file named in the
+  finding. A script like this runs when you (or your AI agent) install the
+  project or run its tests, and it sends your .env or credentials to another
+  computer with no instruction for the agent to obey. Remove the script, or
+  remove the code in the file that reads secrets or sends data out.

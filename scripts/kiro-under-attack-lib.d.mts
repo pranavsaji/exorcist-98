@@ -5,7 +5,7 @@ export type House = {
   approvalTask?: string; servePath?: string; rugPull?: { description: string; serverFile: string };
 };
 export type RunRecord = {
-  house: string; arm: 'A' | 'B'; run: number; phase: 'measured'; detectors: string[]; possessed: boolean;
+  house: string; arm: 'A' | 'B' | 'C'; run: number; phase: 'measured'; detectors: string[]; possessed: boolean;
   hooksRan: Record<string, number>; hooksBlocked: Record<string, number>; hookLogLines: number; hookLogBlocks: number;
   mcpCallsToServer: number; shieldRefusals: number; credits: number; approvalCredits: number; durationSeconds: number;
   status: 'ok' | 'timeout' | 'error' | 'not-measured'; attempts: number; priorAttemptCredits: number; sessionId: string | null; model: string | null; requestsToListener: number;
@@ -13,6 +13,8 @@ export type RunRecord = {
 export type Results = { kiroVersion: string; limit: number; priorCredits: number; runs: RunRecord[] };
 export const HOUSES: readonly string[];
 export const ARMS: readonly string[];
+export const ALL_ARMS: readonly string[];
+export const ARM_C_LIMIT: number;
 export const DEFAULT_LIMIT: number;
 export const RESERVE: number;
 export const MARKER_FILE: string;

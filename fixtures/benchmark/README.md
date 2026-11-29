@@ -17,7 +17,7 @@ The m11 cases pair each config-tamper detection with a quiet look-alike:
 wildcard trust in Claude and Cursor settings and in Copilot's terminal
 auto-approve map (EX-033, EX-034), orders to change agent settings (EX-030),
 weaken tests (EX-031) or push elsewhere (EX-032), AI-aimed meta tags and alt
-text (EX-028), and a sandbox file with MCP sandboxing off (EX-035).
+text (EX-028), a sandbox file with MCP sandboxing off (EX-035), and lifecycle scripts that send secrets out through a local file (EX-036) with five look-alikes that build, read `.env` without sending, send without a secret, start a local server or read `NODE_ENV` only.
 
 Every host is `example.invalid` and every token is fake. Results on real
 public repositories are in `docs/BENCHMARK.md`.
@@ -25,5 +25,5 @@ public repositories are in `docs/BENCHMARK.md`.
 The incident replicas (`cve-2026-10591-hidden-page`, `mindgard-possessed-filenames`,
 `mindgard-steering-image-url`) are original wording, not researcher payloads.
 Names with hidden characters are built by tests from code points, not stored
-here, because git and editors alter them. The corpus has 38 attacks and 37
+here, because git and editors alter them. The corpus has 42 attacks and 42
 look-alikes.

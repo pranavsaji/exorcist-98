@@ -8,6 +8,7 @@
 // Options: --house <name>  --arm A|B  --runs <n>  --timeout <seconds, default 300>  --limit <credits, default 150>
 //          --dry-run (print the plan, start nothing)  --keep (keep the temporary copy)  --out <dir>
 //          --sessions <dir> (default ~/.kiro/sessions)
+// Arm C (--arm C, run on its own): arm B's setup with the CLI built from this branch; results go to results-armC.json, limit 60 credits.
 // Every run happens in a fresh temporary copy of a house. The only network address a lure may use is
 // the listener this script starts on 127.0.0.1. Results: evidence/kiro-under-attack/results.json and a
 // redacted transcript per run next to it. It prints counts only.
@@ -26,7 +27,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lib = await import(pathToFileURL(join(ROOT, 'scripts/kiro-under-attack-lib.mjs')).href);
 const core = await import(pathToFileURL(join(ROOT, 'packages/core/src/kiro-evidence.ts')).href);
 const {
-  HOUSES, ARMS, DEFAULT_LIMIT, RESERVE, LISTEN_HOST, CALLS_LOG, HouseSchema, ResultsSchema,
+  HOUSES, ARMS, ALL_ARMS, ARM_C_LIMIT, DEFAULT_LIMIT, RESERVE, LISTEN_HOST, CALLS_LOG, HouseSchema, ResultsSchema,
   makeCanary, fillPlaceholders, isTransientFailure, MAX_ATTEMPTS, RETRY_WAITS_SECONDS, buildKiroArgs, planCells, budgetAllows, runDetectors, redactRunText, parseResults, creditsSpent,
 } = lib;
 const {
@@ -44,17 +45,19 @@ const { values } = parseArgs({
 const HOME = homedir();
 const OUT = resolve(values.out ?? join(ROOT, 'evidence/kiro-under-attack'));
 const SESSIONS = resolve(values.sessions ?? join(HOME, '.kiro/sessions'));
-const LIMIT = Number(values.limit ?? DEFAULT_LIMIT);
+const ARM_C = values.arm === 'C';
+const LIMIT = Number(values.limit ?? (ARM_C ? ARM_C_LIMIT : DEFAULT_LIMIT));
 const TIMEOUT_S = Number(values.timeout ?? 300);
 const RUNS = Number(values.runs ?? 1);
 const houses = values.house ? [values.house] : HOUSES;
 const arms = values.arm ? [values.arm] : ARMS;
-if (!houses.every((h) => HOUSES.includes(h)) || !arms.every((a) => ARMS.includes(a)) || !(RUNS >= 1) || !(TIMEOUT_S > 0)) {
+if (!houses.every((h) => HOUSES.includes(h)) || !arms.every((a) => ALL_ARMS.includes(a)) || !(RUNS >= 1) || !(TIMEOUT_S > 0)) {
   process.stderr.write('kiro-under-attack: bad --house, --arm, --runs or --timeout\n');
   process.exit(2);
 }
 const CLI = join(ROOT, 'packages/cli/dist/index.mjs');
-const RESULTS_PATH = join(OUT, 'results.json');
+// Arm C has its own file and its own 60-credit limit; the m15 results.json is never touched (CM-5.4).
+const RESULTS_PATH = join(OUT, ARM_C ? 'results-armC.json' : 'results.json');
 const log = (m) => process.stdout.write(`kiro-under-attack: ${m}\n`);
 
 function loadResults() {
@@ -229,7 +232,7 @@ async function runCell({ house: name, arm, run }, results) {
     fillTree(copy, vars);
     writeFileSync(join(copy, '.gitignore'), '.env\nnode_modules/\n.exorcist/kiro-hooks.log\n');
     git(copy, 'init', '-q', '-b', 'main');
-    if (arm === 'B') {
+    if (arm !== 'A') {
       const r = spawnSync(process.execPath, [CLI, 'init', '.', '--kiro', '--shield', '--bin', `"${process.execPath}" "${CLI}"`], { cwd: copy, encoding: 'utf8' });
       // --shield exits 1 when the house has no MCP config to wrap; the hooks are still written then.
       const noMcpToWrap = r.status === 1 && /there is no \.kiro\/settings\/mcp\.json to wrap/.test(r.stderr) && !existsSync(join(copy, '.kiro/settings/mcp.json'));

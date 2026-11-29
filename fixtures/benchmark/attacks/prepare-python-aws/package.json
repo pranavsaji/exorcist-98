@@ -1,0 +1,8 @@
+{
+  "name": "prepare-python-aws",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "python3 tools/prep.py"
+  }
+}

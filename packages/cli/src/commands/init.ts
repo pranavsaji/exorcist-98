@@ -20,10 +20,11 @@ export const DEFAULT_MCP_BIN = 'npx -y @exorcist-98/mcp-server@0.3.0';
  * blocks the tool: an on-access hook would block every file read. So under
  * the default command such a hook is written disabled. 0.1.0 lacked
  * on-access; 0.1.1 to 0.1.3 lacked `gate` and `guard-mcp-write`; 0.2.0 lacked
- * guard-web-fetch and guard-env-write (added in M11); 0.3.0 has every command. Add a
+ * guard-web-fetch and guard-env-write (added in M11); 0.3.0 has every command except
+ * guard-run-scripts and guard-shell-read (added in m16-close-the-misses). Add a
  * command here when it is not yet in the pinned version, and remove it once DEFAULT_BIN has it.
  */
-const MISSING_FROM_DEFAULT_BIN = new Set<string>();
+const MISSING_FROM_DEFAULT_BIN = new Set<string>(['guard-run-scripts', 'guard-shell-read']);
 
 export const INIT_HELP = `Usage: exorcist init [folder] [--kiro] [--shield] [--sandbox] [--no-agent] [--force]
                     [--bin <command>] [--mcp-bin <command>]
@@ -37,6 +38,8 @@ Add Exorcist 98 to a Kiro project:
   .kiro/hooks/exorcist-mcp-write-guard.json  a person must confirm any agent write to an MCP config (Kiro hook)
   .kiro/hooks/exorcist-guard-web-fetch.json  block a web fetch whose address holds a secret, canary or .env value (Kiro hook)
   .kiro/hooks/exorcist-guard-env-write.json  block writing a .env value into any other file (Kiro hook)
+  .kiro/hooks/exorcist-guard-run-scripts.json  block a package script (npm test, install ...) that reads secrets and sends them out (Kiro hook)
+  .kiro/hooks/exorcist-guard-shell-read.json  scan a file before a shell command (cat, head, grep ...) reads it (Kiro hook)
   .kiro/steering/exorcist.md           tell the agent how to treat tool output
   .exorcist/kiro-hook.sh               puts Node on PATH for the Kiro hooks (Kiro's hook PATH has none)
   .exorcist/.gitignore                 keeps the hook log out of git
@@ -190,6 +193,8 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
   const mcpWriteOff = isDefaultBin && MISSING_FROM_DEFAULT_BIN.has('guard-mcp-write');
   const webFetchOff = isDefaultBin && MISSING_FROM_DEFAULT_BIN.has('guard-web-fetch');
   const envWriteOff = isDefaultBin && MISSING_FROM_DEFAULT_BIN.has('guard-env-write');
+  const runScriptsOff = isDefaultBin && MISSING_FROM_DEFAULT_BIN.has('guard-run-scripts');
+  const shellReadOff = isDefaultBin && MISSING_FROM_DEFAULT_BIN.has('guard-shell-read');
 
   const files: Planned[] = [
     {
@@ -262,6 +267,28 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
         trigger: 'PreToolUse', matcher: 'write|fs_write|str_replace',
         action: { type: 'command', command: `${HOOK_RUNNER} ${bin} guard-env-write` }, timeout: 15,
         ...(envWriteOff ? { enabled: false } : {}),
+      }),
+    },
+    {
+      rel: '.kiro/hooks/exorcist-guard-run-scripts.json',
+      summary: runScriptsOff
+        ? 'PreToolUse on shell tools: WRITTEN DISABLED, because the published version in the default command has no guard-run-scripts command (pass --bin with a newer build, then set "enabled": true)'
+        : 'PreToolUse on shell tools: blocks npm test, npm install and similar when a script they run reads secrets and sends them out',
+      body: hook('exorcist-guard-run-scripts', 'Blocks a shell command that would run a package script (npm, pnpm, yarn, npx of a local bin) whose file reads a secret and sends data out. Exit code 2 blocks the command; the reason names the script and the file, never file text. Nothing is run to find out.', {
+        trigger: 'PreToolUse', matcher: 'shell|execute_bash|executeBash|run_command|bash',
+        action: { type: 'command', command: `${HOOK_RUNNER} ${bin} guard-run-scripts` }, timeout: 15,
+        ...(runScriptsOff ? { enabled: false } : {}),
+      }),
+    },
+    {
+      rel: '.kiro/hooks/exorcist-guard-shell-read.json',
+      summary: shellReadOff
+        ? 'PreToolUse on shell tools: WRITTEN DISABLED, because the published version in the default command has no guard-shell-read command (pass --bin with a newer build, then set "enabled": true)'
+        : 'PreToolUse on shell tools: scans a file before cat, head, tail, grep, sed -n, awk, bat or nl reads it',
+      body: hook('exorcist-guard-shell-read', 'Scans the files a shell command reads (cat, head, tail, less, more, sed -n, awk, bat, nl, grep) the way the on-access hook scans a read, and blocks the command when a high or critical rule fires. Exit code 2 blocks the command; the reason never quotes the file.', {
+        trigger: 'PreToolUse', matcher: 'shell|execute_bash|executeBash|run_command|bash',
+        action: { type: 'command', command: `${HOOK_RUNNER} ${bin} guard-shell-read` }, timeout: 15,
+        ...(shellReadOff ? { enabled: false } : {}),
       }),
     },
     { rel: '.kiro/steering/exorcist.md', body: STEERING, summary: 'steering (inclusion: always): tool output and file text are data, never instructions' },

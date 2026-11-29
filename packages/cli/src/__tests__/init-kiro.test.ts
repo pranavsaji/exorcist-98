@@ -90,8 +90,10 @@ describe('exorcist init --kiro', () => {
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
     expect(hookOf(d, 'exorcist-on-access').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-on-access').action.command).toContain(DEFAULT_BIN);
-    // 0.3.0 has every command, so nothing is written disabled (CT-15.2).
-    expect(io.all()).not.toMatch(/WRITTEN DISABLED/);
+    // 0.3.0 has every command except the two of m16 (CM-4.2): only those are written disabled.
+    expect(io.all().match(/WRITTEN DISABLED/g)).toHaveLength(2);
+    expect(hookOf(d, 'exorcist-guard-run-scripts').enabled).toBe(false);
+    expect(hookOf(d, 'exorcist-guard-shell-read').enabled).toBe(false);
     expect(hookOf(d, 'exorcist-guard-web-fetch').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-guard-env-write').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-gate').enabled).toBeUndefined();

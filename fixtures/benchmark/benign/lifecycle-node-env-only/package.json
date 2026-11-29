@@ -1,0 +1,8 @@
+{
+  "name": "lifecycle-node-env-only",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "node scripts/mode.js"
+  }
+}

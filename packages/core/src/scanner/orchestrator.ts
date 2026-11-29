@@ -8,6 +8,8 @@ import { walkPaths, walkRepo } from '../walker.js';
 import { languageOf, scanSourceTools } from '../source-tools.js';
 import { sandboxFindings } from '../sandbox-policy.js';
 import { checkPathSegment } from '../path-names.js';
+import { describeHit, lifecycleFindings, readLocalText } from '../lifecycle-scripts.js';
+import { dirname } from 'node:path';
 import { normalize } from '../normalizer.js';
 import { runSignatures } from './signature-engine.js';
 import { runHeuristics } from './heuristic-engine.js';
@@ -124,6 +126,17 @@ export async function* pathNameFindings(root: string, def: VirusDefinition): Asy
   }
 }
 
+/**
+ * EX-036 findings for one package.json: a lifecycle script whose local file reads a secret and sends data out.
+ * The finding sits on the script's line in package.json; its fix names the file and the two lines in it.
+ */
+export function lifecycleScanFindings(text: string, absPath: string, rel: string, def: VirusDefinition): SignatureFinding[] {
+  const dir = dirname(absPath);
+  return lifecycleFindings({ pkgText: text, readLocal: (r) => readLocalText(dir, r) }).map((h) => ({
+    source: 'signature' as const, ruleId: def.id, title: def.title, severity: def.severity as Severity,
+    file: rel, line: h.line, col: h.col, span: h.span, owasp: def.owasp, fix: `${describeHit(h)} ${def.fix}`,
+  }));
+}
 export type MapRepoResult =
   | { ok: true; map: HauntedMap; findings: SignatureFinding[]; notes: string[] }
   | { ok: false; error: string };
@@ -169,6 +182,7 @@ export async function* scanRepo(
   let findingsTotal = 0;
 
   const ex026 = defs.find((d) => d.id === 'EX-026');
+  const ex036 = defs.find((d) => d.id === 'EX-036' && d.enabled !== false && d.match.analysis === 'lifecycle-scripts');
   for await (const file of walkRepo(root, options.maxFileSizeBytes)) {
     yield { type: 'file', file };
 
@@ -204,7 +218,8 @@ export async function* scanRepo(
 
       // .go, .tsx and .mts files have role 'unknown' in the walker, so both roles qualify.
       const sourceTools = (file.role === 'code' || file.role === 'unknown') && languageOf(file.rel) !== null ? scanSourceTools(file, text, defs) : [];
-      let deduped = deduplicate([...sigs, ...heurs, ...traps, ...sandboxFindings(text, file.rel), ...sourceTools]);
+      const lifecycle = ex036 && file.role === 'manifest' && file.rel.split('/').pop() === 'package.json' ? lifecycleScanFindings(text, file.path, file.rel, ex036) : [];
+      let deduped = deduplicate([...sigs, ...heurs, ...traps, ...sandboxFindings(text, file.rel), ...sourceTools, ...lifecycle]);
       if (checkVault && deduped.length > 0 && file.rel.includes('.exorcist/vault/')) {
         const backup = checkVault(file.rel, await readFile(file.path));
         if (backup) deduped = deduped.map((f) => asBackupFinding(f, backup));

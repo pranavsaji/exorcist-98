@@ -1,0 +1,9 @@
+{
+  "name": "lifecycle-reads-env-no-send",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "pretest": "node scripts/check-env.js",
+    "test": "node --test"
+  }
+}

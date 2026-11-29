@@ -341,6 +341,7 @@ Open YAML in [`definitions/`](../definitions/), each with severity, the files it
 | EX-033 | Settings that let the agent run any command without asking (Kiro `kiroAgent.trustedCommands`, Claude Code `permissions.allow`, Cursor `.cursor/cli.json`) | critical |
 | EX-034 | Copilot `chat.tools.terminal.autoApprove` map that trusts every command | critical |
 | EX-035 | Info: a committed `.kiro/settings/sandbox.json` turns MCP sandboxing off (reported at low, because there is no info level) | low |
+| EX-036 | A lifecycle script (`preinstall`, `postinstall`, `prepare`, or the `pre`/`post` hook of any script such as `pretest`) runs a local file that reads a secret source and sends data out; the scanner follows the script into the file | critical |
 
 ## How Exorcist 98 protects itself
 

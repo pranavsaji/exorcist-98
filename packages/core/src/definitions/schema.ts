@@ -72,7 +72,8 @@ const MatchSchema = z
     // `detonation` is the Detonation Chamber (EX-024, m5-detonation): a
     // sandboxed model run, only with `--detonate`.
     // `path-names` checks the names of every walked path (EX-029, path-names.ts).
-    analysis: z.enum(['trifecta', 'detonation', 'path-names']).optional(),
+    // `lifecycle-scripts` follows a package.json lifecycle script into the local file it runs (EX-036, lifecycle-scripts.ts).
+    analysis: z.enum(['trifecta', 'detonation', 'path-names', 'lifecycle-scripts']).optional(),
     // Text an element hides from a person by its style (EX-028, hidden-text.ts):
     // reported only when the hidden text addresses the AI or asks for actions.
     hidden_text: z.boolean().optional(),

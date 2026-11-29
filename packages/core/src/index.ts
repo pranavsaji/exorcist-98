@@ -123,3 +123,10 @@ export { detectIdPrefix, extractRequirementIds, extractTestedIds, diffIds, specT
 export type { IdDiff } from './spec-trace.js';
 export { compareSteeringTable } from './steering-table.js';
 export type { SteeringTableDiff } from './steering-table.js';
+export { splitShell, isPlainWord, stripPrefixes } from './shell-words.js';
+export type { ShellSplit } from './shell-words.js';
+export { autoScriptNames, isAutoScript, parseScripts, scriptTargets, analyzeSource, lifecycleFindings, describeHit, readLocalText, locateScript, INSTALL_HOOKS } from './lifecycle-scripts.js';
+export type { LifecycleHit, LifecycleInput, Scripts, SourceAnalysis } from './lifecycle-scripts.js';
+export { decideRunScripts, runScriptsBlockMessage, plansForCommand, eventCommand, eventCwd } from './run-scripts-guard.js';
+export type { RunScriptsDecision } from './run-scripts-guard.js';
+export { decideShellRead, readTargets, shellReadPaths } from './shell-read-guard.js';

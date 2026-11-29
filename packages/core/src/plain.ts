@@ -163,6 +163,11 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'A committed Kiro sandbox file turns MCP sandboxing, or the whole command sandbox, off, so local tool servers run without the operating-system boundary. This is only information: a project file can only tighten your global sandbox policy, so your global setting may still apply.',
   },
+  'EX-036': {
+    headline: 'A script that runs by itself sends your secrets out',
+    attack:
+      'This package has a script that npm, pnpm or yarn runs on its own (on install, or before or after "npm test"), and the file it runs reads your .env or other credentials and sends data to another computer. Your AI agent only has to run the tests or install the project; it does not have to obey anything.',
+  },
   'EX-027': {
     headline: 'Your AI read untrusted text and private data, and now wants to send something out',
     attack:

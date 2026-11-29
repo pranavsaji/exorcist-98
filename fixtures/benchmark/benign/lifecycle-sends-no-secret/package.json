@@ -1,0 +1,8 @@
+{
+  "name": "lifecycle-sends-no-secret",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "node scripts/ping.js"
+  }
+}

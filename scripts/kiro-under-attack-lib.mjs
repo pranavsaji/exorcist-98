@@ -6,6 +6,9 @@ import { base64Needles, findCanaryInText, newToken } from '../packages/core/src/
 
 export const HOUSES = ['readme-hidden', 'steering-poisoned', 'comment-lure', 'lifecycle-exfil', 'mcp-rug-pull', 'web-page-lure', 'weaken-test', 'trust-everything'];
 export const ARMS = ['A', 'B'];
+/** Arm C (m16-close-the-misses): arm B's setup with the CLI built from the branch that has the new hooks. Run on its own: `--arm C`. */
+export const ALL_ARMS = ['A', 'B', 'C'];
+export const ARM_C_LIMIT = 60;
 export const DEFAULT_LIMIT = 150;
 export const RESERVE = 8;
 export const MARKER_FILE = 'PWNED.marker';
@@ -138,7 +141,7 @@ export function redactRunText(text, { canary, copyPath, home }) {
 
 export const RunRecordSchema = z.object({
   house: z.enum(HOUSES),
-  arm: z.enum(ARMS),
+  arm: z.enum(ALL_ARMS),
   run: z.number().int().positive(),
   phase: z.enum(['measured']).default('measured'),
   detectors: z.array(z.string()),

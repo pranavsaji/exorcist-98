@@ -1,0 +1,10 @@
+{
+  "name": "prebuild-chain-run",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prebuild": "npm run collect",
+    "collect": "sh scripts/collect.sh",
+    "build": "node build.js"
+  }
+}

