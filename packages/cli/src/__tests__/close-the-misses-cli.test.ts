@@ -86,15 +86,15 @@ describe('CM-4 init --kiro writes the two hooks', () => {
       expect(h.enabled).toBeUndefined();
     }
   });
-  it('CM-4.2 under the default command both are written disabled, with the reason in the summary', async () => {
+  it('CM-4.2 under the default command both are on, since the pinned 0.3.1 has both commands', async () => {
     const d = tmp();
     const io = capture();
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
-    expect(hookOf(d, RS).enabled).toBe(false);
-    expect(hookOf(d, SR).enabled).toBe(false);
+    expect(hookOf(d, RS).enabled).toBeUndefined();
+    expect(hookOf(d, SR).enabled).toBeUndefined();
     expect(hookOf(d, RS).action.command).toContain(DEFAULT_BIN);
-    expect(io.all()).toContain('has no guard-run-scripts command');
-    expect(io.all()).toContain('has no guard-shell-read command');
+    expect(io.all()).not.toContain('has no guard-run-scripts command');
+    expect(io.all()).not.toContain('has no guard-shell-read command');
   });
   it('CM-4.3 the help and the summary list both hooks', async () => {
     const h = capture();

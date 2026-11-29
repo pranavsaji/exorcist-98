@@ -84,16 +84,16 @@ describe('exorcist init --kiro', () => {
     }
   });
 
-  it('KG-15 under the default command every hook is on, the two M11 guards included (0.3.0 has them)', async () => {
+  it('KG-15 under the default command every hook is on, the M11 and m16 guards included (0.3.1 has them)', async () => {
     const d = tmp();
     const io = capture();
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
     expect(hookOf(d, 'exorcist-on-access').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-on-access').action.command).toContain(DEFAULT_BIN);
-    // 0.3.0 has every command except the two of m16 (CM-4.2): only those are written disabled.
-    expect(io.all().match(/WRITTEN DISABLED/g)).toHaveLength(2);
-    expect(hookOf(d, 'exorcist-guard-run-scripts').enabled).toBe(false);
-    expect(hookOf(d, 'exorcist-guard-shell-read').enabled).toBe(false);
+    // 0.3.1 has every command, the two of m16 included (CM-4.2): nothing is written disabled.
+    expect(io.all()).not.toContain('WRITTEN DISABLED');
+    expect(hookOf(d, 'exorcist-guard-run-scripts').enabled).toBeUndefined();
+    expect(hookOf(d, 'exorcist-guard-shell-read').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-guard-web-fetch').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-guard-env-write').enabled).toBeUndefined();
     expect(hookOf(d, 'exorcist-gate').enabled).toBeUndefined();
@@ -269,7 +269,7 @@ describe('init --kiro summary (m9 6.3, 6.4)', () => {
 });
 describe('splitCommand (how --bin and --mcp-bin become a command and its arguments)', () => {
   it('splits on whitespace and groups quotes', () => {
-    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.3.0']);
+    expect(splitCommand(DEFAULT_BIN)).toEqual(['npx', '-y', '@exorcist-98/cli@0.3.1']);
     expect(splitCommand(`"/a b/node" '/c d/cli.mjs'  x`)).toEqual(['/a b/node', '/c d/cli.mjs', 'x']);
     expect(splitCommand('""')).toEqual(['']);
     expect(splitCommand('  ')).toBeNull();
@@ -301,7 +301,7 @@ describe('init --kiro: web-fetch and env-write guards (CT-15)', () => {
     expect(wf.enabled).toBeUndefined();
     expect(ew.enabled).toBeUndefined();
   });
-  it('CT-15: both are on under the default command, since the pinned 0.3.0 has both commands', async () => {
+  it('CT-15: both are on under the default command, since the pinned 0.3.1 has both commands', async () => {
     const d = tmp();
     const io = capture();
     expect(await initCommand([d, '--kiro'], io)).toBe(0);
