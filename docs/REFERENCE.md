@@ -234,7 +234,7 @@ jobs:
 | `update [--status]` | Install signed (Ed25519) definition updates, verified on download and on every load |
 | `detonate <file>` | The Detonation Chamber (experimental, needs AWS) |
 
-The published npm version is `@exorcist-98/cli@0.1.2`, and 0.1.3 (the Power start-folder fix) is being published. The repository is at 0.2.0, which is not published yet; `baseline`, `scan --baseline`, `gate`, `guard-mcp-write`, `guard-web-fetch`, `guard-env-write` and `init --sandbox` are new in 0.2.0. Under the published 0.2.0 CLI, `init --kiro` writes the two new hooks disabled, because that CLI lacks the commands.
+The published npm version is `@exorcist-98/cli@0.3.0` (2026-11-29), the same as this repository. 0.1.3 was never published; its Power fix shipped in 0.2.0. `baseline`, `scan --baseline`, `gate` and `guard-mcp-write` are new in 0.2.0; `guard-web-fetch`, `guard-env-write`, `verify-log` and `init --sandbox` are new in 0.3.0. Under 0.2.0, `init --kiro` writes the `guard-web-fetch` and `guard-env-write` hooks disabled, because that CLI lacks the commands; under 0.3.0 every hook is written on.
 ### Adopting on an existing repo
 You do not have to fix everything first. Record what is there today, then fail only on what is new:
 ```sh

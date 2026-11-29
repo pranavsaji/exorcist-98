@@ -40,10 +40,12 @@ Two plain-words terms used below:
 | **Shield** | A firewall between the agent and each MCP server. It pins every tool and re-checks it before every call, hides a tool that changed, blocks secrets and canary tokens in tool calls, withholds attack-like tool results, and holds data going out once a session has read untrusted text and private data (the Session Guard). | `exorcist shield` / `wrap` |
 | **Disinfect** | One patch for every safe mechanical fix, with an exact backup in the Quarantine Vault. | `exorcist exorcise` |
 
-New in 0.2.0:
-- **Gate:** `exorcist gate`, run by a Kiro `Stop` hook, fails when the agent's changes since the last commit add a high or critical finding to a steering, spec, hook, agent or MCP file ([`docs/REFERENCE.md`](docs/REFERENCE.md#in-your-editor-and-your-ci)).
-- **Baseline:** `exorcist baseline` records the findings you accept today so `scan --baseline` fails only on new ones; `exorcist-ignore EX-012: reason` silences one rule on one line ([`docs/REFERENCE.md`](docs/REFERENCE.md#adopting-on-an-existing-repo)).
-- **Published Kiro attacks:** rules for text hidden from people on a web page (EX-028) and for file names that give the AI orders (EX-029), plus a hook that asks a person before the agent writes to an MCP config ([`docs/INCIDENTS.md`](docs/INCIDENTS.md)).
+New in 0.3.0:
+- **Config tamper:** rules for an agent rewriting its own settings, weakening a check, redirecting a publish or hiding orders in page metadata and alt text (EX-030 to EX-035), and two hooks that block a web fetch carrying a secret or `.env` value and a `.env` value written into another file ([`docs/INCIDENTS.md`](docs/INCIDENTS.md)). `init --kiro --sandbox` also turns on Kiro's sandbox.
+- **A log that shows if it was edited:** the Shield's event log is hash-chained, and `exorcist verify-log` names the first event that was changed ([`docs/REFERENCE.md`](docs/REFERENCE.md)).
+- **Kiro evidence:** redacted Kiro session records and the hook events in them ([`docs/KIRO_EVIDENCE.md`](docs/KIRO_EVIDENCE.md)).
+
+New in 0.2.0: `exorcist gate` (a Kiro `Stop` hook that fails on a new high or critical finding in an agent file), `exorcist baseline` with `scan --baseline`, and rules for the published Kiro attacks (EX-028, EX-029) ([`docs/REFERENCE.md`](docs/REFERENCE.md#in-your-editor-and-your-ci)).
 Around those: an on-access hook that scans a file before Kiro's agent reads it, canary traps, a team lockfile for MCP tools, a map of risky server combinations, signed definition updates, a Kiro Crew app that patrols your folders nightly, and an optional AI judge for reworded attacks.
 
 How this differs from tools that already exist: Snyk Agent Scan, Invariant Guardrails, Lakera Guard, MCPTrust, mcp-fence, Semgrep rules and GitHub secret scanning each cover part of this, and do more in places (fleet discovery, custom rules, hosted detection, signed lockfiles).
@@ -55,13 +57,13 @@ Only what is published today:
 
 | What | Where | How |
 |---|---|---|
-| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.1.2 | `npx -y @exorcist-98/cli scan .` |
-| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.1.2 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
+| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.3.0 | `npx -y @exorcist-98/cli scan .` |
+| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.3.0 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
 | Editor extension | [Open VSX `exorcist-98.exorcist-98-kiro`](https://open-vsx.org/extension/exorcist-98/exorcist-98-kiro) | `kiro --install-extension exorcist-98.exorcist-98-kiro` |
 | GitHub Action | this repository | `uses: pranavsaji/exorcist-98@main` |
 | Kiro Power | this repository, [`power/`](power) | Powers panel, *Add Custom Power*, *Import power from a repository URL*: `https://github.com/pranavsaji/exorcist-98/tree/main/power` |
 
-The repository is at 0.2.0 (the gate, the baseline and the incident rules), which is not on npm yet; npm has 0.1.2, and 0.1.3 (a Power fix) is being published. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
+Npm has 0.3.0, published on 2026-11-29 from CI with npm provenance, the same version as this repository. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
 
 ## Built with Kiro
 
