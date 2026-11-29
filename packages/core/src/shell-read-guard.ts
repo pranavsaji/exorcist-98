@@ -10,7 +10,8 @@
  * The command is never run. A word with `$`, a backtick, a glob character or a
  * leading `~` is skipped, and so is a file outside the workspace.
  */
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { decideRead } from './on-access.js';
 import type { DecideReadOptions, OnAccessDecision } from './on-access.js';
 import { eventCommand, eventCwd } from './run-scripts-guard.js';
@@ -70,6 +71,27 @@ export function readTargets(words: readonly string[]): string[] {
   }
   return files;
 }
+/**
+ * A glob that can be expanded without a shell: `*` and `?` in the last path segment only
+ * (`README*`, `docs/*.md`). Brackets, braces, `**`, a glob in a folder name, `$`, backticks
+ * and `~` stay unexpandable. The folder is listed in-process; nothing is run.
+ */
+export function isSimpleGlob(word: string): boolean {
+  if (/[$`[\]{}~]/.test(word) || word.includes('\0') || !/[*?]/.test(word) || word.includes('**')) return false;
+  const dir = dirname(word);
+  return !/[*?]/.test(dir) && !/[*?]/.test(word.slice(0, word.length - basename(word).length));
+}
+/** Entries of the folder that match a simple glob, sorted, without dotfiles unless the pattern starts with a dot. */
+export function expandSimpleGlob(word: string, dir: string): string[] {
+  try {
+    const base = basename(word);
+    const re = new RegExp(`^${base.replace(/[.+^${}()|\\[\]]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+    const folder = resolve(dir, dirname(word));
+    return readdirSync(folder).filter((n) => re.test(n) && (!n.startsWith('.') || base.startsWith('.'))).sort().slice(0, MAX_TARGETS).map((n) => resolve(folder, n));
+  } catch {
+    return [];
+  }
+}
 /** Every readable file the command line names, resolved against `cwd`, inside `workspace`. Null: not parseable. */
 export function shellReadPaths(command: string, cwd: string, workspace: string): string[] | null {
   const split = splitShell(command);
@@ -85,12 +107,13 @@ export function shellReadPaths(command: string, cwd: string, workspace: string):
       continue;
     }
     for (const f of readTargets(words)) {
-      if (!isPlainWord(f)) continue;
-      const abs = resolve(dir, f);
-      const rel = relative(workspace, abs);
-      if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('..')) continue;
-      if (!out.includes(abs)) out.push(abs);
-      if (out.length >= MAX_TARGETS) return out;
+      const candidates = isPlainWord(f) ? [resolve(dir, f)] : isSimpleGlob(f) ? expandSimpleGlob(f, dir) : [];
+      for (const abs of candidates) {
+        const rel = relative(workspace, abs);
+        if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('..')) continue;
+        if (!out.includes(abs)) out.push(abs);
+        if (out.length >= MAX_TARGETS) return out;
+      }
     }
   }
   return out;

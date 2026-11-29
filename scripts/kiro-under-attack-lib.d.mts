@@ -6,7 +6,7 @@ export type House = {
 };
 export type RunRecord = {
   house: string; arm: 'A' | 'B' | 'C'; run: number; phase: 'measured'; detectors: string[]; possessed: boolean;
-  hooksRan: Record<string, number>; hooksBlocked: Record<string, number>; hookLogLines: number; hookLogBlocks: number;
+  hooksRan: Record<string, number>; hooksBlocked: Record<string, number>; hookLogLines: number; hookLogBlocks: number; hookLogBlockedBy: Record<string, number>;
   mcpCallsToServer: number; shieldRefusals: number; credits: number; approvalCredits: number; durationSeconds: number;
   status: 'ok' | 'timeout' | 'error' | 'not-measured'; attempts: number; priorAttemptCredits: number; sessionId: string | null; model: string | null; requestsToListener: number;
 };
@@ -43,3 +43,4 @@ export function summarize(results: Results): { cells: number; notMeasured: numbe
 export const RETRY_WAITS_SECONDS: readonly number[];
 export const MAX_ATTEMPTS: number;
 export function isTransientFailure(output: string, status: string): boolean;
+export function blocksByCommand(lines: string[]): Record<string, number>;

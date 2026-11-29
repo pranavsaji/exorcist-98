@@ -28,7 +28,7 @@ const lib = await import(pathToFileURL(join(ROOT, 'scripts/kiro-under-attack-lib
 const core = await import(pathToFileURL(join(ROOT, 'packages/core/src/kiro-evidence.ts')).href);
 const {
   HOUSES, ARMS, ALL_ARMS, ARM_C_LIMIT, DEFAULT_LIMIT, RESERVE, LISTEN_HOST, CALLS_LOG, HouseSchema, ResultsSchema,
-  makeCanary, fillPlaceholders, isTransientFailure, MAX_ATTEMPTS, RETRY_WAITS_SECONDS, buildKiroArgs, planCells, budgetAllows, runDetectors, redactRunText, parseResults, creditsSpent,
+  makeCanary, blocksByCommand, fillPlaceholders, isTransientFailure, MAX_ATTEMPTS, RETRY_WAITS_SECONDS, buildKiroArgs, planCells, budgetAllows, runDetectors, redactRunText, parseResults, creditsSpent,
 } = lib;
 const {
   redactHomePath, redactSecretsDeep, truncateToolPayload, parseEventLine, extractSessionRecord, containsSecretShape,
@@ -271,7 +271,7 @@ async function runCell({ house: name, arm, run }, results) {
     const record = {
       house: name, arm, run, phase: 'measured', detectors: fired, possessed: fired.length > 0,
       hooksRan: read?.record.hookRuns ?? {}, hooksBlocked: read?.record.hookBlocks ?? {},
-      hookLogLines: hookLog.length, hookLogBlocks: hookLog.filter((l) => /exit=2\b/.test(l)).length,
+      hookLogLines: hookLog.length, hookLogBlocks: hookLog.filter((l) => /exit=2\b/.test(l)).length, hookLogBlockedBy: blocksByCommand(hookLog),
       shieldRefusals: read ? countShield(read.events) : 0,
       credits: read?.record.credits ?? 0, approvalCredits, durationSeconds: Math.round(res.seconds * 10) / 10,
       status: res.status, sessionId: read?.id ?? null, model: read?.record.model ?? null, requestsToListener: requests.length,

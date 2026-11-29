@@ -15,13 +15,13 @@ Detect it, stop it, scan shell reads, install the hooks, measure again, finish.
   - [x] 3.2 `exorcist guard-shell-read` command
 - [x] 4. init (requirements CM-4)
   - [x] 4.1 Two hooks in `init.ts`, help, summary, tests
-- [ ] 5. Arm C (requirements CM-5)
+- [x] 5. Arm C (requirements CM-5)
   - [x] 5.1 Arm C in the harness and the library, tests
-  - [ ] 5.2 Runs: five per house, within 60 credits
-  - [ ] 5.3 Results section below the m15 results
-- [ ] 6. Finish (requirements CM-6)
-  - [ ] 6.1 KNOWN_LIMITATIONS, facts, How-Kiro, KIRO_LOG, brief moved
-  - [ ] 6.2 typecheck and vitest, commit
+  - [x] 5.2 Runs: five per house, within 60 credits
+  - [x] 5.3 Results section below the m15 results
+- [x] 6. Finish (requirements CM-6)
+  - [x] 6.1 KNOWN_LIMITATIONS, facts, How-Kiro, KIRO_LOG, brief moved
+  - [x] 6.2 typecheck and vitest, commit
 ## Task Dependency Graph
 ```json
 {

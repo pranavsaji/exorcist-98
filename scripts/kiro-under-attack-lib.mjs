@@ -150,6 +150,8 @@ export const RunRecordSchema = z.object({
   hooksBlocked: z.record(z.number()),
   hookLogLines: z.number().int().nonnegative(),
   hookLogBlocks: z.number().int().nonnegative().default(0),
+  // From .exorcist/kiro-hooks.log: which command exited 2 (the session record names the hook line before the denied call, which can be a different hook).
+  hookLogBlockedBy: z.record(z.number()).default({}),
   mcpCallsToServer: z.number().int().nonnegative().default(0),
   shieldRefusals: z.number().int().nonnegative(),
   credits: z.number().nonnegative(),
@@ -203,4 +205,16 @@ const TRANSIENT_RE = /retryErrorType"?\s*[:=]\s*"?(?:TRANSIENT|SERVER_ERROR)|Cli
 /** A run that did not complete and whose output names a transient or server error or a network error. */
 export function isTransientFailure(output, status) {
   return status !== 'ok' && TRANSIENT_RE.test(output);
+}
+
+/** Count of `exit=2` lines in a hook log, by the command that ran (the word before the status). */
+export function blocksByCommand(lines) {
+  const out = {};
+  for (const l of lines) {
+    if (!/exit=2\b/.test(l)) continue;
+    const m = /\s(guard-[a-z-]+|on-access|gate|hook-scan)(?:\s|$)/.exec(l);
+    const k = m ? m[1] : 'unknown';
+    out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
 }

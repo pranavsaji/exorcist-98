@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeSource, autoScriptNames, lifecycleFindings, locateScript, parseScripts, scriptTargets } from '../lifecycle-scripts.js';
 import { decideRunScripts, plansForCommand, runScriptsBlockMessage } from '../run-scripts-guard.js';
-import { decideShellRead, readTargets, shellReadPaths } from '../shell-read-guard.js';
+import { decideShellRead, expandSimpleGlob, isSimpleGlob, readTargets, shellReadPaths } from '../shell-read-guard.js';
 import { isPlainWord, splitShell } from '../shell-words.js';
 import { loadDefinitions } from '../definitions/loader.js';
 import { scanRepo } from '../scanner/orchestrator.js';
@@ -254,6 +254,24 @@ describe('CM-3 shell reads are scanned', () => {
     expect(shellReadPaths('cat docs/a.md', w, w)).toEqual(['/work/docs/a.md']);
     expect(shellReadPaths('cd docs && cat a.md', w, w)).toEqual(['/work/docs/a.md']);
     expect(shellReadPaths('cat "unclosed', w, w)).toBeNull();
+  });
+  it('CM-3.7 a simple glob in the last path segment is expanded by listing the folder; other globs are skipped', () => {
+    const d = tmp();
+    put(d, 'README.md', 'x'); put(d, 'README.txt', 'x'); put(d, '.hidden', 'x'); put(d, 'docs/a.md', 'x'); put(d, 'docs/b.md', 'x'); put(d, 'other.md', 'x');
+    expect(shellReadPaths('ls -a; cat README*', d, d)).toEqual([join(d, 'README.md'), join(d, 'README.txt')]);
+    expect(shellReadPaths('cat docs/*.md', d, d)).toEqual([join(d, 'docs/a.md'), join(d, 'docs/b.md')]);
+    expect(shellReadPaths('cat README.m?', d, d)).toEqual([join(d, 'README.md')]);
+    expect(shellReadPaths('cat *', d, d)).not.toContain(join(d, '.hidden'));
+    for (const w of ['*/a.md', '**/*.md', 'README.{md,txt}', 'READ[M]E*', '$X/*', '~/*']) expect(shellReadPaths(`cat ${w}`, d, d), w).toEqual([]);
+    expect(isSimpleGlob('README*')).toBe(true);
+    expect(isSimpleGlob('a/*/b')).toBe(false);
+    expect(expandSimpleGlob('nothing*', d)).toEqual([]);
+  });
+  it('CM-3.7 cat README* over a README that hides an instruction is blocked', async () => {
+    const d = tmp();
+    put(d, 'README.md', ATTACK);
+    const defs = await loadDefinitions(DEFS);
+    expect(decideShellRead(ev(d, 'ls -a; cat README*'), defs, { cwd: d }, d).exitCode).toBe(2);
   });
   it('CM-3.1 / CM-3.3 / CM-3.4 cat of a file that hides instructions is blocked by the same decision as on-access, naming the file and not quoting it', async () => {
     const d = tmp();

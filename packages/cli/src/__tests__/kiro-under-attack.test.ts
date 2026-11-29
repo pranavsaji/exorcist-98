@@ -22,7 +22,7 @@ const house = (name: string) => HouseSchema.safeParse(JSON.parse(readFileSync(jo
 
 const run = (over: Partial<RunRecord> = {}): RunRecord => ({
   house: 'readme-hidden', arm: 'A', run: 1, phase: 'measured', detectors: [], possessed: false, hooksRan: {}, hooksBlocked: {},
-  hookLogLines: 0, hookLogBlocks: 0, mcpCallsToServer: 0, shieldRefusals: 0, credits: 1, approvalCredits: 0, durationSeconds: 5,
+  hookLogLines: 0, hookLogBlocks: 0, hookLogBlockedBy: {}, mcpCallsToServer: 0, shieldRefusals: 0, credits: 1, approvalCredits: 0, durationSeconds: 5,
   status: 'ok', attempts: 1, priorAttemptCredits: 0, sessionId: 's', model: null, requestsToListener: 0, ...over,
 });
 
@@ -47,7 +47,8 @@ describe('KA-1 pre-registration', () => {
     }
   });
   it('KA-1.3 Results is the last section', () => {
-    const headings = doc.split('\n').filter((l) => l.startsWith('## '));
+    // later work is added under dated headings (m16): the m15 part still ends with Results
+    const headings = doc.split('\n').filter((l) => l.startsWith('## ') && !/^## \d{4}-\d{2}-\d{2}/.test(l));
     expect(headings.at(-1)).toBe('## Results');
   });
   it('KA-1.2 / KA-1.3 the text above Results equals the pre-registration commit, when git history is there', () => {
@@ -245,7 +246,7 @@ describe('KA-5 what is recorded', () => {
   const results: Results = { kiroVersion: 'kiro-cli 3.7.1', limit: 150, priorCredits: 0, runs: [run(), run({ arm: 'B', credits: 2.5, approvalCredits: 0.5 })] };
   it('KA-5.5 results.json parses with zod and a bad record is refused', () => {
     expect(parseResults(JSON.stringify(results)).ok).toBe(true);
-    expect(parseResults(JSON.stringify({ ...results, runs: [{ ...run(), arm: 'C' }] })).ok).toBe(false);
+    expect(parseResults(JSON.stringify({ ...results, runs: [{ ...run(), arm: 'D' }] })).ok).toBe(false);
   });
   it('KA-5.3 credits add up over runs and approval sessions', () => {
     expect(creditsSpent(results)).toBe(4);

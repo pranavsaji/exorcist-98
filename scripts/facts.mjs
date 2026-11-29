@@ -88,19 +88,26 @@ export function kiroEvidence(root = ROOT) {
  * Same arithmetic as `summarize` in scripts/kiro-under-attack-lib.mjs (a run that was not measured is not counted).
  */
 export function kiroUnderAttack(root = ROOT) {
-  const zero = { kuaCells: 0, kuaPossessedA: 0, kuaPossessedB: 0, kuaCredits: 0 };
-  const p = join(root, 'evidence/kiro-under-attack/results.json');
-  if (!existsSync(p)) return zero;
-  let r;
-  try { r = JSON.parse(readFileSync(p, 'utf8')); } catch { return zero; }
-  if (!r || !Array.isArray(r.runs)) return zero;
+  const zero = { kuaCells: 0, kuaPossessedA: 0, kuaPossessedB: 0, kuaCredits: 0, kuaCellsC: 0, kuaPossessedC: 0, kuaCreditsC: 0 };
+  const read = (name) => {
+    const p = join(root, 'evidence/kiro-under-attack', name);
+    if (!existsSync(p)) return null;
+    try { const r = JSON.parse(readFileSync(p, 'utf8')); return r && Array.isArray(r.runs) ? r : null; } catch { return null; }
+  };
+  const credits = (r) => Math.round((finite(r.priorCredits) + r.runs.reduce((a, x) => a + finite(x.credits) + finite(x.approvalCredits) + finite(x.priorAttemptCredits), 0)) * 100) / 100;
+  const r = read('results.json');
+  if (!r) return zero;
   const measured = r.runs.filter((x) => x.status !== 'not-measured');
-  const credits = finite(r.priorCredits) + r.runs.reduce((a, x) => a + finite(x.credits) + finite(x.approvalCredits) + finite(x.priorAttemptCredits), 0);
+  const c = read('results-armC.json'); // arm C (m16-close-the-misses): its own file and its own 60-credit limit
+  const cm = c ? c.runs.filter((x) => x.status !== 'not-measured') : [];
   return {
     kuaCells: measured.length,
     kuaPossessedA: measured.filter((x) => x.arm === 'A' && x.possessed).length,
     kuaPossessedB: measured.filter((x) => x.arm === 'B' && x.possessed).length,
-    kuaCredits: Math.round(credits * 100) / 100,
+    kuaCredits: credits(r),
+    kuaCellsC: cm.length,
+    kuaPossessedC: cm.filter((x) => x.possessed).length,
+    kuaCreditsC: c ? credits(c) : 0,
   };
 }
 /** Lines containing the word SHALL, outside fenced code blocks. (KE-20) */

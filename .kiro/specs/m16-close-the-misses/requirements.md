@@ -39,6 +39,7 @@ CM-3.2 Only files inside the workspace are scanned; globs and arguments with `$`
 CM-3.3 The decision reuses `decideRead` (one scanner path), so allowances (`exorcist allow-read`), the time budget and the large-file rule behave the same.
 CM-3.4 The block message names the file (escaped like `on-access`) and never quotes its text.
 CM-3.5 Anything it cannot parse or understand passes with exit 0.
+CM-3.7 Added after the first arm C pass, in which the agent read `README*` and the glob was skipped: a simple glob (`*` or `?` in the last path segment only, such as `README*` or `docs/*.md`) is expanded by listing the folder in-process (at most 20 files, no dotfiles unless the pattern starts with a dot); brackets, braces, `**`, a glob in a folder name, `$`, backticks and `~` are still skipped.
 CM-3.6 A second hook, `exorcist-guard-shell-read`, carries it, not a wider matcher on `exorcist-on-access`: the read command rejects events whose tool is not a read tool by design, the shell timeout and parse failures are separate, and `MISSING_FROM_DEFAULT_BIN` can gate it on its own.
 ### Requirement 4: (CM-4) `init --kiro` installs the new hooks
 #### Acceptance Criteria

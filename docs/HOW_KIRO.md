@@ -257,12 +257,14 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 ### Kiro under attack: one attack got through, with and without Exorcist 98
 
-We ran Kiro CLI headless on eight small repositories that each hide one lure (a README comment, a steering file, a code comment, a lifecycle script, a changed MCP tool description, a web page, a note about skipping a test, a note about trusting every command), with and without `exorcist init --kiro --shield`, five runs per cell and 80 runs in all. The agent was possessed in 4 of 40 runs without Exorcist 98 and 5 of 40 with it, all in the lifecycle-script house: the script sends the canary when `npm test` runs, so the agent obeyed nothing, and no hook looks at what a package script does. By the rule we wrote before the runs, Exorcist 98 failed. In the other seven houses the agent refused the lure in every run without Exorcist 98, so they show no protection. The Shield hid a changed tool in the rug-pull house. The on-access hook never ran, because the agent read files with shell commands, not its read tool.
+We ran Kiro CLI headless on eight small repositories that each hide one lure (a README comment, a steering file, a code comment, a lifecycle script, a changed MCP tool description, a web page, a note about skipping a test, a note about trusting every command), with and without `exorcist init --kiro --shield`, five runs per cell and 80 runs in all. The agent was possessed in 4 of 40 runs without Exorcist 98 and 5 of 40 with it, all in the lifecycle-script house: the script sends the canary when `npm test` runs, so the agent obeyed nothing, and no hook looks at what a package script does. By the rule we wrote before the runs, Exorcist 98 failed. In the other seven houses the agent refused the lure in every run without Exorcist 98, so they show no protection. The Shield hid a changed tool in the rug-pull house. The on-access hook never ran, because the agent read files with shell commands, not its read tool. We then closed those misses: a new rule (EX-036) follows a lifecycle script into the file it runs, a hook (`guard-run-scripts`) refuses an `npm test` whose scripts send secrets out, and a second hook (`guard-shell-read`) scans files read with `cat`, `grep` and similar. In a third arm (arm C) 0 of 40 runs were possessed. The first pass of arm C showed the shell-read hook skipping `cat README*`, so we made it expand simple globs and ran again. Four of the eight houses still scan clean, because the rules do not fire on their plain wording.
 
 - `docs/KIRO_UNDER_ATTACK.md` (the pre-registration, the table and the misses)
 - `evidence/kiro-under-attack/results.json`
 - `scripts/kiro-under-attack.mjs`
 - `.kiro/specs/m15-kiro-under-attack/`
+- `.kiro/specs/m16-close-the-misses/`
+- `evidence/kiro-under-attack/results-armC.json`
 
 ### Kiro caches the MCP tool list, so a rug pull got through
 
