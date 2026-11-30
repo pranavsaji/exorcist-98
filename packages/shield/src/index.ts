@@ -6,7 +6,11 @@ export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed, signPolicyFile, 
 export type { Policy, PolicyResult } from './policy.js';
 export { userConfigDir, getUserKey, signText, verifyText, ensurePrivateDir, forgetUserKeys } from './userkey.js';
 export { ApprovalStore, callDigest, newCode, normalizeCode, HOLD_TTL_MS } from './approval.js';
-export { writeAnchor, readAnchor, checkAnchor, anchorPath, folderId } from './anchor.js';
+export { writeAnchor, readAnchor, checkAnchor, anchorPath, folderId, readEventsOffSince } from './anchor.js';
+export { isNetworkFs, classifyDf, isUncPath, clearFsKindCache, NETWORK_FS_MAGIC } from './fs-kind.js';
+export type { FsKindDeps, DfRun } from './fs-kind.js';
+export { resolveLogLocation, setLogLocationDeps, locationNote, writeLocationPointer } from './log-location.js';
+export type { LocationDeps, LogLocation } from './log-location.js';
 export type { Anchor, AnchorCheck } from './anchor.js';
 export { selectOsMethod, polkitCommand, powershellCommand, polkitAuth, windowsHelloAuth, defaultOsAuth, commandOnPath, METHOD_NAMES, POLKIT_PROGRAM, WINDOWS_AVAILABLE_SCRIPT, WINDOWS_VERIFY_SCRIPT } from './os-auth-platform.js';
 export type { OsMethod, Selection, Command, PlatformAuthOptions } from './os-auth-platform.js';

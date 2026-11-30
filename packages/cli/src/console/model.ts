@@ -6,7 +6,7 @@
  */
 import { lstatSync, readdirSync } from 'node:fs';
 import type { CapabilityRule } from '@exorcist-98/core';
-import { EventTail, FileSessionStore, HOLD_TTL_MS, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, holderAlive, isSessionKey, oldEventsPath, readHead, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
+import { EventTail, FileSessionStore, HOLD_TTL_MS, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, holderAlive, isSessionKey, oldEventsPath, readHead, resolveLogLocation, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
 import type { CallShieldEvent, ChainStatus, Fact, ShieldEvent } from '@exorcist-98/shield';
 
 /** Events kept in memory and sent to a newly opened page. */
@@ -117,7 +117,14 @@ export class ConsoleModel {
    * (size, mtime, inode), so a quiet folder costs a few stat calls per poll. Read-only.
    */
   private chainState(): { chain: ChainStatus | null; chainHead: { seq: number; hash: string } | null } {
-    const sig = [eventsPath(this.dir), oldEventsPath(this.dir), headPath(this.dir), genesisPath(this.dir)]
+    // The log folder is derived from the state folder (it may be a local folder when the state folder is on a network drive).
+    const loc = resolveLogLocation(this.dir);
+    if (!loc.ok) {
+      this.chainCache = { chain: { status: 'broken', atSeq: 1, reason: 'head-mismatch', detail: `the event log folder was refused: ${loc.error}` }, chainHead: null };
+      return this.chainCache;
+    }
+    const logDir = loc.dir;
+    const sig = [eventsPath(logDir), oldEventsPath(logDir), headPath(logDir), genesisPath(logDir)]
       .map((p) => {
         try { const st = lstatSync(p); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch { return '-'; }
       })
@@ -125,7 +132,7 @@ export class ConsoleModel {
     if (sig === this.chainSig) return this.chainCache;
     this.chainSig = sig;
     const present = sig.split('|').some((x, i) => x !== '-' && i !== 3);
-    const h = readHead(this.dir);
+    const h = readHead(logDir);
     const chainHead = h.ok && h.value ? { seq: h.value.seq, hash: h.value.hash } : null;
     this.chainCache = { chain: present ? verifyLogDir(this.dir) : null, chainHead };
     return this.chainCache;

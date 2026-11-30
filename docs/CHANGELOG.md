@@ -9,6 +9,11 @@
 - **HM-3.** Kiro rule lists are judged like EX-033 and EX-073 (high for allowing everything, a shell wildcard, an interpreter or the all-allowing policy; medium for approve-for-me and evaluate; info for narrow rules; deny never). Cline auto-approve is reported under EX-007 (high for every command, medium for edits or MCP, info for safe commands or reads). Findings name files with `~`.
 - **HM-4.** `scan --help` lists `--home`; REFERENCE lists every path read. The MCP server's `scan_repo` never reads the home folder. L-059 is fixed.
 
+### m19-log
+
+- Event log on network drives: when the state folder is on a network file system (or its kind cannot be told), the event log, its lock and its rotation are written in a local folder, found again by `exorcist console` and `exorcist verify-log` by the same function and never through the `events.location` note (LG-1, S-028).
+- The event log can be turned off only by `"events": "off"` in the user-level policy. A project policy that sets it is ignored with a note, and `EXORCIST_EVENTS` is ignored and logged. Turning it off leaves a final chained event and a signed anchor field, which `verify-log` and `console --verify` report (LG-2, S-028).
+
 ## 0.3.7 (2026-11-29)
 
 ### Shell guard: unlocked tool variables fail closed

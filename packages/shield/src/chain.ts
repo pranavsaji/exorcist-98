@@ -14,6 +14,8 @@ import { checkAnchor } from './anchor.js';
 import type { ChainStatus, Genesis, HeadRecord, VerifyOptions } from './chain-core.js';
 import { MAX_LINE_BYTES, ShieldEventSchema, eventsPath, oldEventsPath } from './events.js';
 import type { ShieldEvent } from './events.js';
+import { resolveLogLocation } from './log-location.js';
+import type { LocationDeps } from './log-location.js';
 
 export { HeadRecordSchema, canonicalize, eventHash, verifyChain } from './chain-core.js';
 export type { Genesis, ChainFields, ChainedShieldEvent, HeadRecord, BreakReason, ChainStatus, VerifyOptions } from './chain-core.js';
@@ -187,27 +189,31 @@ function readEventsInto(path: string, out: ShieldEvent[]): ChainResult<null> {
  * start after seq 1. An unreadable log or damaged head/genesis file is reported as
  * `broken` / `head-mismatch`, never thrown.
  */
-export function verifyLogDir(dir: string, opts?: VerifyOptions & { anchor?: boolean }): ChainStatus {
+export function verifyLogDir(dir: string, opts?: VerifyOptions & { anchor?: boolean; location?: LocationDeps }): ChainStatus {
   const unreadable = (what: string, error: string): ChainStatus =>
     ({ status: 'broken', atSeq: 1, reason: 'head-mismatch', detail: `${what} could not be read: ${error}` });
 
-  const head = readHead(dir);
+  // `dir` is the state folder. The folder that holds the log is derived from it, never read from the pointer file (LG-1.8).
+  const loc = resolveLogLocation(dir, opts?.location ?? {});
+  if (!loc.ok) return unreadable('the event log folder', loc.error);
+  const logDir = loc.dir;
+  const head = readHead(logDir);
   if (!head.ok) return unreadable('the head record', head.error);
-  const genesis = readGenesis(dir);
+  const genesis = readGenesis(logDir);
   if (!genesis.ok) return unreadable('the genesis value', genesis.error);
 
   const events: ShieldEvent[] = [];
-  const old = oldEventsPath(dir);
+  const old = oldEventsPath(logDir);
   let rotated = false;
   try { rotated = lstatSync(old, { throwIfNoEntry: false }) !== undefined; } catch { return unreadable('events.1.jsonl', 'not accessible'); }
   if (rotated) {
     const r = readEventsInto(old, events);
     if (!r.ok) return unreadable('events.1.jsonl', r.error);
   }
-  const cur = readEventsInto(eventsPath(dir), events);
+  const cur = readEventsInto(eventsPath(logDir), events);
   if (!cur.ok) return unreadable('events.jsonl', cur.error);
 
-  const { anchor: useAnchor, ...verifyOpts } = opts ?? {};
+  const { anchor: useAnchor, location: _location, ...verifyOpts } = opts ?? {};
   const status = verifyChain(events, head.value, genesis.value, { ...verifyOpts, allowRotatedStart: rotated });
   if (useAnchor === false || status.status === 'broken') return status;
 

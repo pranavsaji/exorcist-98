@@ -1,5 +1,5 @@
 import { unlinkSync } from 'node:fs';
-import { anchorPath, verifyLogDir } from '@exorcist-98/shield';
+import { anchorPath, readEventsOffSince, verifyLogDir } from '@exorcist-98/shield';
 import type { ChainStatus, VerifyOptions } from '@exorcist-98/shield';
 import { DEFAULT_DIR, parse, stateDir, str } from '../util.js';
 import type { Io } from '../util.js';
@@ -30,9 +30,21 @@ Exit codes: 0 the log is intact, or has no chain yet ("not chained", an old log)
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
-/** EXORCIST_EVENTS=0 is a switch the person sets on purpose (by design, a user opt-out). Said plainly wherever the log is read (FX-6). */
-export const EVENTS_OFF_NOTE = 'Event logging is turned off in this environment (EXORCIST_EVENTS=0): a Shield started with it writes no events, so an empty or short log here is not evidence that nothing happened.';
-export const eventsOff = (env: NodeJS.ProcessEnv = process.env): boolean => env['EXORCIST_EVENTS'] === '0';
+/**
+ * Logging can be turned off only by the user-level policy (`"events": "off"`). The Shield then writes a final
+ * event and a signed field in the anchor. Said plainly wherever the log is read (m19-log, LG-2.5).
+ */
+export const eventsOffNote = (time: string): string => `Note: logging was turned off by your user-level config at ${plain(time)}: a Shield started under that setting writes no events, so an empty or short log after that time is not evidence that nothing happened.`;
+/** The time the user-level setting turned logging off for this state folder, from the signed anchor, or null. */
+export const eventsOffSince = (dir: string): string | null => readEventsOffSince(dir);
+/**
+ * EXORCIST_EVENTS=0 no longer turns logging off (an MCP config can set a server's environment). A person who set
+ * it may expect an empty log, so the readers say plainly that it is ignored (m19-log, LG-2.3).
+ */
+export const envSwitchNote = (env: NodeJS.ProcessEnv = process.env): string | null =>
+  env['EXORCIST_EVENTS'] === '0'
+    ? 'Note: EXORCIST_EVENTS=0 is set in this environment, but it is ignored: it does not turn event logging off. Only "events": "off" in your user-level policy does.'
+    : null;
 
 type Expect = { kind: 'tip'; hash: string } | { kind: 'at'; seq: number; hash: string };
 
@@ -106,9 +118,13 @@ export async function verifyLogCommand(argv: string[], io: Io): Promise<number> 
     if (expect === null) { io.err(`--expect needs a 64-character hash, or <seq>:<hash>.\n\n${VERIFY_LOG_HELP}`); return 2; }
   }
 
-  const status = run(stateDir(str(p.values['dir'])), expect);
-  if (eventsOff()) io.err(EVENTS_OFF_NOTE);
-  io.out(p.values['json'] === true ? JSON.stringify(eventsOff() ? { ...status, loggingTurnedOff: true } : status) : describe(status, expect !== null));
+  const dir = stateDir(str(p.values['dir']));
+  const status = run(dir, expect);
+  const offAt = eventsOffSince(dir);
+  if (offAt !== null) io.err(eventsOffNote(offAt));
+  const envNote = envSwitchNote();
+  if (envNote !== null) io.err(envNote);
+  io.out(p.values['json'] === true ? JSON.stringify(offAt !== null ? { ...status, loggingTurnedOff: true, eventsOffSince: offAt } : status) : describe(status, expect !== null));
   if (status.status === 'broken') return 1;
   if (status.status === 'not-chained' && expect !== null) return 1;
   return 0;

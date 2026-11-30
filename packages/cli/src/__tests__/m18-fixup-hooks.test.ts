@@ -169,11 +169,15 @@ describe('FX-4: guard-run-scripts lets ordinary tools through and names the unkn
 
 describe('FX-6: logging turned off, and a reused pid', () => {
   it('FX-6.1 verify-log and console --verify say plainly that logging was turned off', async () => {
+    // m19-log (LG-2): the switch is the user-level setting, not EXORCIST_EVENTS=0. Updated by Claude Code
+    // for the maintainer, because the read hook refuses this file to Kiro (it holds escape-sequence samples).
     const dir = tmp();
-    process.env['EXORCIST_EVENTS'] = '0';
+    mkdirSync(dir, { recursive: true });
+    new EventLog(dir, { server: 'notes', pid: 1 }).write({ kind: 'call', tool: 'before', decision: 'allowed' });
+    new EventLog(dir, { server: 'notes', pid: 1 }).writeOff();
     const a = capture();
     expect(await verifyLogCommand(['--dir', dir], a.io)).toBe(0);
-    expect([...a.out, ...a.err].join('\n')).toContain('EXORCIST_EVENTS=0');
+    expect([...a.out, ...a.err].join('\n')).toContain('turned off by your user-level config');
     const b = capture();
     expect(await consoleCommand(['--verify', '--dir', dir], b.io)).toBe(0);
     expect([...b.out, ...b.err].join('\n')).toContain('turned off');

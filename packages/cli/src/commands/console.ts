@@ -5,7 +5,7 @@ import { verifyLogDir } from '@exorcist-98/shield';
 import { startConsole } from '../console/server.js';
 import type { ConsoleServer } from '../console/server.js';
 import { DEFAULT_DIR, findDefinitionsDir, parse, stateDir, str } from '../util.js';
-import { EVENTS_OFF_NOTE, eventsOff } from './verify-log.js';
+import { envSwitchNote, eventsOffNote, eventsOffSince } from './verify-log.js';
 import type { Io } from '../util.js';
 
 export const CONSOLE_HELP = `Usage: exorcist console [--dir <folder>] [--port <n>] [--no-open]
@@ -59,8 +59,12 @@ export async function consoleCommand(argv: string[], io: Io, deps: ConsoleDeps =
   if (p.values['help']) { io.out(CONSOLE_HELP); return 0; }
   if (p.values['verify'] === true) {
     // MS-9: check the log against the chain and the signed anchor kept outside the state folder. Exit 1 on tampering.
-    if (eventsOff()) io.err(EVENTS_OFF_NOTE);
-    const status = verifyLogDir(stateDir(str(p.values['dir'])));
+    const verifyDir = stateDir(str(p.values['dir']));
+    const offAt = eventsOffSince(verifyDir);
+    if (offAt !== null) io.err(eventsOffNote(offAt));
+    const envNote = envSwitchNote();
+    if (envNote !== null) io.err(envNote);
+    const status = verifyLogDir(verifyDir);
     if (status.status === 'broken') {
       io.out(`TAMPERED: the event log is broken at event ${status.atSeq}. ${status.detail.replace(/[^\x20-\x7e]/g, '?')}`);
       return 1;
@@ -89,7 +93,10 @@ export async function consoleCommand(argv: string[], io: Io, deps: ConsoleDeps =
     return 1;
   }
   io.out(`Exorcist 98 Shield console (read-only) for ${dir}`);
-  if (eventsOff()) io.out(EVENTS_OFF_NOTE);
+  const offAtStart = eventsOffSince(dir);
+  if (offAtStart !== null) io.out(eventsOffNote(offAtStart));
+  const envNoteAtStart = envSwitchNote();
+  if (envNoteAtStart !== null) io.out(envNoteAtStart);
   if (p.values['no-open'] === true) {
     io.out(`  ${server.url}`);
     io.out('Only this machine can open it, and only with the token in the URL. Press Ctrl+C to stop.');

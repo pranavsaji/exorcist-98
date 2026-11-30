@@ -13,17 +13,23 @@ import { ensurePrivateDir, getUserKey, signText, userConfigDir, verifyText } fro
 
 const ANCHOR_DOMAIN = 'exorcist-98:anchor:v1';
 
-export type Anchor = { v: 1; dir: string; seq: number; hash: string; mac: string };
+export type Anchor = { v: 1; dir: string; seq: number; hash: string; mac: string; /** When the user-level setting turned logging off (m19-log, LG-2.4). Signed. */ eventsOffSince?: string };
 
 /** A short stable name for a state folder, so each folder has its own anchor. */
 export const folderId = (dir: string): string => createHash('sha256').update(resolve(dir)).digest('hex').slice(0, 32);
 
 export const anchorPath = (dir: string, userDir: string = userConfigDir()): string => join(userDir, 'anchors', `${folderId(dir)}.json`);
 
-const anchorText = (id: string, seq: number, hash: string): string => `${id}\0${seq}\0${hash}`;
+/** The signed text. The off-time is added only when present, so anchors written before m19-log still verify. */
+const anchorText = (id: string, seq: number, hash: string, off?: string): string => `${id}\0${seq}\0${hash}${off === undefined ? '' : `\0off:${off}`}`;
 
-/** Record the head of a state folder's log. Returns a problem in words, or null. Never throws. */
-export function writeAnchor(dir: string, head: { seq: number; hash: string }): string | null {
+const isTime = (t: unknown): t is string => typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t));
+
+/**
+ * Record the head of a state folder's log. Returns a problem in words, or null. Never throws. `eventsOffSince`
+ * records that the user-level setting turned logging off; it is carried over from the existing anchor.
+ */
+export function writeAnchor(dir: string, head: { seq: number; hash: string }, o: { eventsOffSince?: string } = {}): string | null {
   const key = getUserKey({ create: true });
   if (!key.ok) return `the log anchor could not be written (${key.error})`;
   const userDir = userConfigDir();
@@ -31,7 +37,9 @@ export function writeAnchor(dir: string, head: { seq: number; hash: string }): s
   const problem = ensurePrivateDir(anchors);
   if (problem !== null) return `the log anchor could not be written (${problem})`;
   const id = folderId(dir);
-  const rec: Anchor = { v: 1, dir: id, seq: head.seq, hash: head.hash, mac: signText(key.key, ANCHOR_DOMAIN, anchorText(id, head.seq, head.hash)) };
+  const before = readAnchor(dir);
+  const off = o.eventsOffSince ?? (before.ok ? before.anchor?.eventsOffSince : undefined);
+  const rec: Anchor = { v: 1, dir: id, seq: head.seq, hash: head.hash, mac: signText(key.key, ANCHOR_DOMAIN, anchorText(id, head.seq, head.hash, off)), ...(off !== undefined ? { eventsOffSince: off } : {}) };
   const path = join(anchors, `${id}.json`);
   const tmp = `${path}.${process.pid}.tmp`;
   let fd: number | null = null;
@@ -65,10 +73,17 @@ export function readAnchor(dir: string): AnchorRead {
   let raw: Partial<Anchor>;
   try { raw = JSON.parse(text) as Partial<Anchor>; } catch { return { ok: false, error: 'the anchor is damaged' }; }
   const id = folderId(dir);
-  if (raw.v !== 1 || raw.dir !== id || typeof raw.seq !== 'number' || typeof raw.hash !== 'string' || !verifyText(key.key, ANCHOR_DOMAIN, anchorText(id, raw.seq, raw.hash), raw.mac)) {
+  const off = raw.eventsOffSince;
+  if (raw.v !== 1 || raw.dir !== id || typeof raw.seq !== 'number' || typeof raw.hash !== 'string' || (off !== undefined && !isTime(off)) || !verifyText(key.key, ANCHOR_DOMAIN, anchorText(id, raw.seq, raw.hash, off), raw.mac)) {
     return { ok: false, error: 'the anchor was changed or was not written by this machine' };
   }
   return { ok: true, anchor: raw as Anchor };
+}
+
+/** When the user-level setting turned logging off for this state folder, from the signed anchor; null when it did not. */
+export function readEventsOffSince(dir: string): string | null {
+  const a = readAnchor(dir);
+  return a.ok && a.anchor?.eventsOffSince !== undefined ? a.anchor.eventsOffSince : null;
 }
 
 export type AnchorCheck =

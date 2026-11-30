@@ -17,6 +17,7 @@ import { alertsPath, appendAlert, loadState, policyPath, saveState, serverState,
 import type { Alert, ServerState, State } from './state.js';
 import { quarantineServer } from './vault.js';
 import { EventLog } from './events.js';
+import { locationNote, writeLocationPointer } from './log-location.js';
 import { checkLaunch, configLabel, launchEntryOf, launchFingerprint, loaderEnvKeys, packageSpec, specIsPinned } from './launch.js';
 import type { LaunchCheck, LaunchEntry, LaunchEntryResult, LaunchPin } from './launch.js';
 import { AiReview } from './ai-review.js';
@@ -111,7 +112,7 @@ export type ShieldContext = {
    * already uses). The answers to device-owner checks are delivered through it.
    */
   attach: (deliver: (actions: Action[]) => void) => void;
-  /** The event log the live console reads (`exorcist console`); null when EXORCIST_EVENTS=0. */
+  /** The event log the live console reads (`exorcist console`); null when the user-level policy turned logging off. */
   events: EventLog | null;
 };
 
@@ -127,7 +128,30 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   for (const n of policy.notes) log(n);
   // What this Shield decides, for `exorcist console` (events.ts): decisions,
   // rule ids, names and the Shield's own reasons, never arguments or results.
-  const events = process.env['EXORCIST_EVENTS'] === '0' ? null : new EventLog(o.dir, { server: o.server });
+  // The environment cannot turn the log off (an MCP config sets a server's environment): only the user-level
+  // policy can (m19-log, LG-2). A network state folder moves the log to a local folder (LG-1).
+  const eventLog = new EventLog(o.dir, { server: o.server });
+  const events: EventLog | null = policy.policy.events === 'off' ? null : eventLog;
+  const envSwitch = process.env['EXORCIST_EVENTS'];
+  if (events === null) {
+    const off = eventLog.writeOff();
+    log(`Event logging is turned off by your user-level config ("events": "off")${off.written ? `; a final event was written (${off.time})` : `, since ${off.time}`}.`);
+    if (eventLog.problem) log(`The console event log: ${eventLog.problem}.`);
+    if (envSwitch !== undefined && envSwitch !== '') log('The environment variable EXORCIST_EVENTS is ignored.');
+  } else {
+    const where = eventLog.location;
+    if (where.ok && where.moved) {
+      log(locationNote(where));
+      const p = writeLocationPointer(o.dir, where.dir);
+      if (p !== null) log(`The note events.location could not be left in the state folder: ${p}.`);
+    } else if (!where.ok) {
+      log(`The event log was not written: ${where.error}. The Shield keeps protecting; only the live console misses events.`);
+    }
+    if (envSwitch !== undefined && envSwitch !== '') {
+      log('The environment variable EXORCIST_EVENTS was set and is ignored: only "events": "off" in your user-level policy turns logging off.');
+      eventLog.write({ kind: 'alert', severity: 'medium', ruleId: 'SHIELD', message: 'The environment variable EXORCIST_EVENTS was set and ignored. The user-level setting ("events": "off" in your user-level policy) is the way to turn logging off; a project or an MCP config cannot.' });
+    }
+  }
   let eventProblemShown = false;
   const eventProblem = (): void => {
     if (events?.problem && !eventProblemShown) { eventProblemShown = true; log(`The console event log: ${events.problem}. The Shield keeps protecting; only the live console misses events.`); }
