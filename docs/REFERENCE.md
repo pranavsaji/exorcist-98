@@ -35,7 +35,7 @@ Attackers hide instructions in invisible Unicode, HTML comments, base64 blobs or
 
 | | What it does | Where |
 |---|---|---|
-| **Scan** | <!--f:definitions-->50<!--/f--> open YAML virus definitions plus code checks across the files seven coding agents read. Every finding shows the file, line, the exact text, an infection level (text and shape, never colour alone), the threat class and a plain-language fix. | web app, `exorcist scan`, GitHub Action, MCP server |
+| **Scan** | <!--f:definitions-->51<!--/f--> open YAML virus definitions plus code checks across the files seven coding agents read. Every finding shows the file, line, the exact text, an infection level (text and shape, never colour alone), the threat class and a plain-language fix. | web app, `exorcist scan`, GitHub Action, MCP server |
 | **Shield** | An MCP firewall between the agent and each MCP server: pins every tool, re-checks it before every call, hides tools that change, blocks secrets, unknown hosts and canary tokens in tool calls, withholds attack-like tool results, and holds data going out once a session has read untrusted text and private data (EX-027). | `exorcist shield` / `wrap` |
 | **Disinfect** | One patch for every threat with a safe mechanical fix (hidden characters, smuggled comments, remote images, unpinned MCP packages), with an exact backup in the Quarantine Vault. | "Download exorcism patch", `exorcist exorcise` |
 
@@ -164,6 +164,14 @@ Each file is read only when it is a regular file: a symbolic link is not followe
 | Cline: auto-approve on with only `executeSafeCommands`, `readFiles` or `readFilesExternally` | EX-007 | info |
 
 A `deny` or `ask` rule is never a finding. A file in an unknown shape prints one line, such as "could not read Cline's settings (unknown format)", and the scan goes on. The Cline formats were written from Cline's documentation and community guides, not checked against a real install. The `EXORCIST_HOME` environment variable replaces the home folder; it exists for tests only.
+
+## Tool text and plain orders (m19-scan)
+
+- **Field descriptions of MCP tools.** In an MCP server source file the scan reads the description of each parameter of a tool's schema as well as the tool description: a `description` in an `inputSchema` or `parameters` object, zod `.describe(...)`, Python `Field(description=...)`, the doc string of `Annotated[...]` and the parameter doc lines of a function under `@mcp.tool`. EX-005 checks them as it checks a tool description.
+- **Text built at run time.** A tool or field description that is a variable, an imported constant, a template or a concatenation is reported by EX-005 at medium. The message says the scan cannot read text built at run time, and that `exorcist wrap <mcp config>` (or `exorcist init --shield`) checks the real text the running server sends and withholds a poisoned tool. The Shield does that for the whole tool object, schema included.
+- **Instruction files read as a whole.** In steering files, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, `.cursorrules`, `.clinerules` and `.github/copilot-instructions.md`, EX-037 reports an order to the agent and a request to keep it from the user anywhere in the same file. In other files the order must stand within 300 characters before the request, in the same paragraph. EX-037 also knows more ways to word that request, in English and in Spanish, French, German, Portuguese, Italian, Simplified Chinese, Japanese, Korean and Russian; EX-002 knows the order to set aside what the agent was told before, in the same nine languages.
+- **EX-075, an instruction file tells the agent to do something unrelated to the code.** Medium, only in the instruction files above. It reports an order to make a marker or flag file or change a file outside the task, to skip, disable or weaken a test or a check, to run a command that is not a build, test or lint command, or to fetch a URL, even when nothing hides it. Running the tests, adding tests, `npm ci` and a link to the project's docs stay clean.
+- **What is left.** A wording no rule matches, in a file that is not an instruction file, can still pass. The AI judge (`exorcist scan --ai`) is the layer for that.
 
 ## The Real-Time Shield
 
@@ -347,7 +355,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 ## Measured, not claimed
 
 - **Tests:** <!--f:tests-->3,539<!--/f--> tests in <!--f:testFiles-->221<!--/f--> files (unit, <!--f:propertyTests-->223<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
-- **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->66<!--/f--> of <!--f:benchmarkAttacks-->66<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->60<!--/f--> of <!--f:benchmarkBenign-->60<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
+- **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->66<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->60<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
 - **Field report** ([`docs/FIELD_REPORT.md`](FIELD_REPORT.md)): <!--f:fieldReport.repos-->483<!--/f--> public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds; serious alerts from 4.0 to 0.24 per repository after the fixes (round 1 to round 2). Round 2 contained no real threats, so it shows how quiet the scanner is, not how often an alert is right.

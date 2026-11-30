@@ -29,6 +29,57 @@ function getRegex(pattern: string, flags: string): RegExp {
   return re;
 }
 
+/**
+ * The rule's regex without its positive look-behinds, which hold the order a concealment must follow within a
+ * short window. Used for a file listed in `wide_paths` (m19-scan SN-5): the order is then looked for in the whole file.
+ */
+export function stripLookbehinds(pattern: string): string {
+  let out = '';
+  let i = 0;
+  while (i < pattern.length) {
+    if (pattern.startsWith('(?<=', i)) {
+      let depth = 0;
+      let j = i;
+      let inClass = false;
+      for (; j < pattern.length; j++) {
+        const c = pattern[j];
+        if (c === '\\') { j++; continue; }
+        if (inClass) { if (c === ']') inClass = false; continue; }
+        if (c === '[') inClass = true;
+        else if (c === '(') depth++;
+        else if (c === ')') { depth--; if (depth === 0) break; }
+      }
+      i = j + 1;
+      continue;
+    }
+    if (pattern[i] === '\\') { out += pattern.slice(i, i + 2); i += 2; continue; }
+    out += pattern[i];
+    i++;
+  }
+  return out;
+}
+
+/** True when `rel` matches one of the rule's `wide_paths` and the rule says what an order looks like. */
+function isWideFile(match: VirusDefinition['match'], rel: string): boolean {
+  return match.order_regex !== undefined && match.wide_paths !== undefined && match.wide_paths.some((p) => getRegex(p, 'i').test(rel));
+}
+
+/** Most order words recorded per text in a wide file. */
+const MAX_ORDER_HITS = 5_000;
+
+/** Start and end of each order word in `text`. */
+function orderSpans(order: string, text: string): Array<[number, number]> {
+  const re = getRegex(order, 'gi');
+  const out: Array<[number, number]> = [];
+  re.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while (out.length < MAX_ORDER_HITS && (m = re.exec(text)) !== null) {
+    if (m[0].length === 0) { re.lastIndex++; continue; }
+    out.push([m.index, m.index + m[0].length]);
+  }
+  return out;
+}
+
 function escapeCodePoint(hit: UnicodeHit): string {
   const hex = hit.codePoint.toString(16).toUpperCase();
   return hit.codePoint > 0xFFFF ? `\\u{${hex}}` : `\\u${hex.padStart(4, '0')}`;
@@ -225,7 +276,7 @@ export function runSignatures(
 ): SignatureFinding[] {
   const findings: SignatureFinding[] = [];
   type Logical = Array<{ job: number; offset: number; from: number; to: number }>;
-  type Active = { def: VirusDefinition; base: Omit<SignatureFinding, 'line' | 'col' | 'span'>; keep: (t: string) => boolean; jobs: number[] };
+  type Active = { def: VirusDefinition; base: Omit<SignatureFinding, 'line' | 'col' | 'span'>; keep: (t: string) => boolean; jobs: number[]; narrow: number[] };
   const active: Active[] = [];
   const jobs: Job[] = [];
   const logicals: Logical[] = [];
@@ -286,13 +337,21 @@ export function runSignatures(
       fix:      def.fix,
     };
     const mine: number[] = [];
+    /** For a wide file: the same regex with its own short window, whose matches need no order elsewhere in the file. */
+    const narrow: number[] = [];
     if (match.regex) {
-      const re = getRegex(match.regex, 'gi');
+      const wide = isWideFile(match, file.rel);
+      const re = getRegex(wide ? stripLookbehinds(match.regex) : match.regex, 'gi');
       mine.push(addLogical(re, norm.plain));
       // L-005, SC-13: the folded text (look-alikes mapped, invisible characters removed), mapped back.
       if (vis) mine.push(addLogical(re, vis.text));
+      if (wide) {
+        const own = getRegex(match.regex, 'gi');
+        narrow.push(addLogical(own, norm.plain));
+        if (vis) narrow.push(addLogical(own, vis.text));
+      }
     }
-    active.push({ def, base, keep, jobs: mine });
+    active.push({ def, base, keep, jobs: mine, narrow });
   }
 
   // Run every regex job for this file under one time limit. If the file runs
@@ -318,11 +377,11 @@ export function runSignatures(
     return out;
   };
 
-  for (const { def, base, keep, jobs: mine } of active) {
+  for (const { def, base, keep, jobs: mine, narrow } of active) {
     const { match } = def;
     // ── regex ────────────────────────────────────────────────────────────────
     if (match.regex) {
-      if (mine.some(timedOutLogical)) {
+      if ([...mine, ...narrow].some(timedOutLogical)) {
         // Never silently clean: the rule could not finish on this file. On a file an agent
         // reads the note keeps the severity of the rule, so the default gate still fails (SC-9).
         findings.push({
@@ -336,8 +395,12 @@ export function runSignatures(
         mine.forEach((logicalId, k) => {
           const src = k === 0 || !vis ? norm.plain : vis.text;
           const toPlain = k === 0 || !vis ? (i: number) => i : (i: number) => vis.map[i] ?? i;
+          // A wide file (SN-5): the order may be anywhere else in the file, not only just before the match.
+          const orders = isWideFile(match, file.rel) ? orderSpans(match.order_regex as string, src) : null;
+          const ownHits = narrow.length > 0 ? new Set(matchesOf(narrow[k] ?? -1).map(([i]) => i)) : null;
           for (const [index, text] of matchesOf(logicalId)) {
             if (!keep(text)) continue;
+            if (orders && !ownHits?.has(index) && !orders.some(([s, e]) => e <= index || s >= index + text.length)) continue;
             const at = toPlain(index);
             if (seen.has(at)) continue;
             if (!ctx.allows(def, text, at, src, index)) continue;

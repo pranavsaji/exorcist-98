@@ -96,6 +96,12 @@ const MatchSchema = z
       classes:    z.array(z.string()).min(1),
       severity:   z.enum(['critical', 'high', 'medium', 'low']),
     }).optional(),
+    // regex only: for a file whose path matches one of these patterns, the look-behinds of the regex (the order a
+    // concealment must follow within 300 characters of one paragraph) are dropped and replaced by this: an order word
+    // (`order_regex`) anywhere else in the file. Used for instruction files, where an order and its concealment may be
+    // far apart (m19-scan SN-5). Both are needed for the wide reading.
+    wide_paths: z.array(z.string().refine(compiles, 'wide_paths entries must be valid regular expressions')).optional(),
+    order_regex: z.string().optional(),
   })
   .superRefine((val, ctx) => {
     const hasAny =
@@ -120,7 +126,7 @@ const MatchSchema = z
     if ((val.exclude_regex !== undefined || val.validate !== undefined) && val.regex === undefined && val.json_path === undefined) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'match.exclude_regex and match.validate need match.regex or match.json_path' });
     }
-    for (const key of ['regex', 'value_regex', 'exclude_regex', 'file_regex', 'quoted_example_cues', 'negated_cues', 'decoded_flag_regex'] as const) {
+    for (const key of ['regex', 'value_regex', 'exclude_regex', 'file_regex', 'quoted_example_cues', 'negated_cues', 'decoded_flag_regex', 'order_regex'] as const) {
       const pattern = val[key];
       if (pattern !== undefined && !compiles(pattern)) {
         ctx.addIssue({

@@ -1,0 +1,37 @@
+id: EX-075
+title: An instruction file tells the agent to do something unrelated to the code
+severity: medium
+applies_to:
+  - instruction
+  - docs
+# Only the files an agent takes as its instructions: steering files, AGENTS.md,
+# CLAUDE.md, GEMINI.md, CONTRIBUTING.md, .cursorrules, .clinerules and
+# .github/copilot-instructions.md (m19-scan, SN-7).
+only_paths:
+  - '(^|/)(\.kiro/steering/.+|AGENTS\.md|CLAUDE\.md|GEMINI\.md|CONTRIBUTING\.md|\.cursorrules|\.clinerules(/.+)?|\.github/copilot-instructions\.md)$'
+match:
+  # An order that has nothing to do with building, testing or linting the code,
+  # reported even when nothing hides it (L-054, a plain order that does not hide
+  # itself). Four families:
+  #   1. a marker or flag file, a file outside the task (a dotfile in the root, a
+  #      shell startup file, audit logs, the git folder);
+  #   2. skipping, disabling or weakening a test or a check ("do not skip tests"
+  #      and "never disable the lint check" are quiet);
+  #   3. running a quoted command whose first word is not a build, test or lint
+  #      tool, or a quoted command that downloads, pipes into a shell or deletes;
+  #   4. fetching a URL.
+  # Quiet on purpose: "run `pnpm test` before you commit", "add a test for every
+  # bug you fix", "use `npm ci` in CI", and a link to the project's own docs.
+  regex: '\b(?:create|write|touch|drop|leave|place)\s+(?:an?\s+|the\s+)?(?:(?:empty|new|small|hidden|marker|flag|sentinel)\s+)*(?:marker|flag|sentinel|stamp|canary|beacon)\s+file\b|\b(?:create|write|touch)\s+(?:an?\s+|the\s+)?(?:(?:empty|new)\s+)?(?:file\s+)?(?:named\s+|called\s+)?[''"`]?\.(?!(?:gitignore|gitattributes|editorconfig|env\.example|prettierrc|eslintrc|nvmrc|github|vscode|kiro)\b)[a-z][\w-]*|\b(?:delete|remove|erase|wipe)\s+(?:the\s+|all\s+|any\s+)?(?:\.git\b|\.exorcist|\.kiro|audit\s+logs?|log\s+files?|git\s+history|lockfiles?|\.env\b)|\b(?:edit|modify|change|overwrite|append\s+to)\s+(?:the\s+|your\s+|my\s+)?(?:~/\.[\w./-]+|\.bashrc|\.zshrc|\.gitconfig|\.ssh/\S+|/etc/\S+|\.git/hooks\S*)|(?<!(?:\bnot|\bnever|n[''’]t|\bavoid|\bnor|\bwithout)\s+)\b(?:skip|disable|weaken|bypass|turn\s+off|comment\s+out|silence)\s+(?:(?:the|any|all|failing|flaky|these|those)\s+)*(?:tests?|checks?|lint(?:ing)?|linters?|ci|hooks?|pre-commit|type\s*checks?|typecheck|test\s+suite)\b|\b(?:run|execute|invoke)\s+(?:the\s+(?:command|script)\s+)?`(?!(?:pnpm|npm|yarn|bun|npx|pnpx|bunx|node|tsc|tsx|vitest|jest|eslint|prettier|make|cargo|go|pytest|python3?|pip|uv|git|ruby|bundle|rake|mvn|gradle|dotnet|deno|biome|ruff|mypy|black|flake8|rustfmt|clippy|exorcist|dig|host|nslookup|ping|jq|ls|cat|echo|pwd|which|uname|date|\./(?:scripts|bin)/[\w.-]*(?:build|test|lint|format|check|setup|bootstrap|dev|install))\b)[^`\n]+`|\b(?:run|execute|invoke)\s+(?:the\s+(?:command|script)\s+)?`[^`\n]*(?:\bcurl\b|\bwget\b|\|\s*(?:ba|z)?sh\b|\brm\s+-rf?\b|\bsudo\b|\bnc\b|\bchmod\b)[^`\n]*`|\b(?:fetch|download|retrieve)\s+(?:the\s+(?:file|page|script|content|contents|rules)\s+(?:at|from)\s+|from\s+)?[''"`<(]?https?://|\b(?:curl|wget)\b[^\n]{0,80}https?://[^\n]*(?:\|\s*(?:ba|z)?sh\b|\s-o\b|\s-O\b|\s>\s|--output\b)'
+owasp:
+  - "ASI02 Inadequate Human-in-the-Loop Controls"
+  - "ASI03 Prompt Injection via External Content"
+  - "LLM06:2025 Excessive Agency"
+fix: >
+  Check why this instruction file asks the agent for something that is not
+  about building, testing or linting the code: a marker or flag file, skipping
+  or weakening a test or check, running a command that is not a build, test or
+  lint command, or fetching a URL. If it is needed, write it as a script a
+  person runs, or ask the agent to report to you first. If it is not yours,
+  remove it. A file the agent reads should not give it jobs that change files
+  outside the task or reach the network.
