@@ -1,5 +1,9 @@
-import { isAbsolute } from 'node:path';
-import { canariesPath, decideWebFetch, loadCanariesFile, loadEnvValues, webFetchBlockMessage } from '@exorcist-98/core';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { canariesPath, decideShellNetwork, decideWebFetch, loadCanariesFile, loadEnvKeys, loadEnvValues, webFetchBlockMessage } from '@exorcist-98/core';
+import type { SentRecord, SentStore } from '@exorcist-98/core';
 import type { Io } from '../util.js';
 
 export const GUARD_WEB_FETCH_HELP = `Usage: exorcist guard-web-fetch   (Kiro hook helper)
@@ -24,11 +28,25 @@ export function guardWebFetchCommand(stdin: string, io: Io): number {
   try { event = JSON.parse(stdin); } catch { return 0; }
   const cwd = projectDir(event);
   const records = loadCanariesFile(canariesPath(cwd));
-  const decision = decideWebFetch(event, {
+  const ctx = {
     envValues: loadEnvValues(cwd),
     canaries: records.ok ? records.canaries : [],
-  });
+    envKeys: loadEnvKeys(cwd),
+    sent: sentStore(cwd, event),
+  };
+  const decision = decideShellNetwork(event, ctx).block ? decideShellNetwork(event, ctx) : decideWebFetch(event, ctx);
   if (!decision.block) return 0;
   io.err(webFetchBlockMessage(decision));
   return 2;
+}
+
+/** The per-session record of secret fragments already sent: hashes and lengths only, in the OS temp folder, 0600. */
+function sentStore(cwd: string, event: unknown): SentStore {
+  const sid = typeof event === 'object' && event !== null && typeof (event as Record<string, unknown>)['session_id'] === 'string' ? String((event as Record<string, unknown>)['session_id']) : '';
+  const id = createHash('sha256').update(`${cwd}\0${sid}`).digest('hex').slice(0, 24);
+  const file = join(tmpdir(), `exorcist98-sent-${id}.json`);
+  return {
+    load: () => { try { return JSON.parse(readFileSync(file, 'utf8')) as SentRecord; } catch { return {}; } },
+    save: (r) => { writeFileSync(file, JSON.stringify(r), { mode: 0o600 }); },
+  };
 }

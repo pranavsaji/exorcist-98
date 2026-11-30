@@ -8,8 +8,9 @@
  * `parseEnvValues` is pure. `loadEnvValues` reads the files and returns an empty
  * list on any problem; it never throws.
  */
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
+import { isAbsolute, join, relative } from 'node:path';
 
 /** Values shorter than this are ordinary configuration, not secrets. */
 export const MIN_ENV_VALUE_LENGTH = 8;
@@ -44,16 +45,29 @@ function valueOf(rest: string): string {
   return (hash === -1 ? rest : rest.slice(0, hash)).trim();
 }
 
-/** Values assigned in one `.env` file's text, without ordinary short or common ones, in order, unique. */
-export function parseEnvValues(text: string): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
+/** A name like `.env.example`: a committed template, with placeholders and no secret. */
+export function isTemplateEnvName(name: string): boolean {
+  return /^\.env(?:\..+)?\.(?:example|sample|template|dist|defaults|schema)$|^\.env\.(?:example|sample|template|dist|defaults|schema)(?:\..+)?$/i.test(name);
+}
+
+/** The assignments of one `.env` file's text (key and value), without the ordinary short or common values. */
+export function parseEnvEntries(text: string): Array<{ key: string; value: string }> {
+  const out: Array<{ key: string; value: string }> = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line === '' || line.startsWith('#')) continue;
     const m = ASSIGNMENT.exec(line);
     if (!m) continue;
-    const value = valueOf((m[1] ?? '').trim());
+    const key = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)/.exec(line)?.[1] ?? '';
+    out.push({ key, value: valueOf((m[1] ?? '').trim()) });
+  }
+  return out;
+}
+/** Values assigned in one `.env` file's text, without ordinary short or common ones, in order, unique. */
+export function parseEnvValues(text: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const { value } of parseEnvEntries(text)) {
     if (isIgnorableEnvValue(value) || seen.has(value)) continue;
     seen.add(value);
     out.push(value);
@@ -61,27 +75,61 @@ export function parseEnvValues(text: string): string[] {
   return out;
 }
 
-/** Values from every `.env*` file directly inside `cwd`. Empty when there is none or on any read error. */
-export function loadEnvValues(cwd: string): string[] {
-  let names: string[];
-  try {
-    names = readdirSync(cwd).filter((n) => n === '.env' || n.startsWith('.env.')).sort();
-  } catch {
-    return [];
-  }
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const name of names) {
-    try {
-      const path = join(cwd, name);
-      const st = lstatSync(path);
-      if (!st.isFile() || st.size > MAX_ENV_FILE_BYTES) continue;
-      for (const v of parseEnvValues(readFileSync(path, 'utf8'))) {
-        if (!seen.has(v)) { seen.add(v); out.push(v); }
-      }
-    } catch {
-      continue;
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.next', '.turbo', 'coverage', '.pnpm-store', '.venv', 'venv', '__pycache__', 'target']);
+const MAX_DEPTH = 5;
+const MAX_ENTRIES = 5000;
+/** Every `.env*` file under `root` (nested folders too, a symlink read through to its target when that is inside `root`). */
+function envFiles(root: string): string[] {
+  const files: string[] = [];
+  let realRoot: string;
+  try { realRoot = realpathSync(root); } catch { return files; }
+  const stack: Array<{ dir: string; depth: number }> = [{ dir: root, depth: 0 }];
+  let visited = 0;
+  while (stack.length > 0 && visited < MAX_ENTRIES) {
+    const { dir, depth } = stack.pop() as { dir: string; depth: number };
+    let entries: Dirent[];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (visited++ >= MAX_ENTRIES) break;
+      const path = join(dir, e.name);
+      if (e.isDirectory()) { if (depth < MAX_DEPTH && !SKIP_DIRS.has(e.name)) stack.push({ dir: path, depth: depth + 1 }); continue; }
+      if (!(e.name === '.env' || e.name.startsWith('.env.')) || isTemplateEnvName(e.name)) continue;
+      try {
+        if (e.isSymbolicLink()) {
+          // lstat first: a link is followed only to a file inside the project
+          const real = realpathSync(path);
+          const rel = relative(realRoot, real);
+          if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue;
+          files.push(real);
+        } else files.push(path);
+      } catch { continue; }
     }
   }
+  return files;
+}
+function loadEnvEntries(cwd: string): Array<{ key: string; value: string }> {
+  const out: Array<{ key: string; value: string }> = [];
+  for (const path of envFiles(cwd)) {
+    try {
+      const st = lstatSync(path);
+      if (!st.isFile() || st.size > MAX_ENV_FILE_BYTES) continue;
+      out.push(...parseEnvEntries(readFileSync(path, 'utf8')));
+    } catch { continue; }
+  }
   return out;
+}
+/** Values from every `.env*` file in the project (nested folders and symlinked files too). Empty when there is none or on any read error. */
+export function loadEnvValues(cwd: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const { value } of loadEnvEntries(cwd)) {
+    if (isIgnorableEnvValue(value) || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+/** The names of the variables the project's `.env*` files assign (for `$NAME` in a shell command). */
+export function loadEnvKeys(cwd: string): string[] {
+  return [...new Set(loadEnvEntries(cwd).filter((e) => !isIgnorableEnvValue(e.value)).map((e) => e.key).filter((k) => k !== ''))];
 }

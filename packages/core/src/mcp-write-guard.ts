@@ -1,6 +1,8 @@
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { z } from 'zod';
 import { realPath } from './allowed-reads.js';
+import { analyzeShell, execFolders } from './shell-analyze.js';
 
 /**
  * MCP config tamper guard (m8, CVE-2026-10591): decide whether a Kiro
@@ -28,9 +30,9 @@ export const PATH_KEYS = ['path', 'file_path', 'filePath', 'target', 'destinatio
 const COMMAND_KEYS = new Set(['command', 'cmd', 'script', 'commands']);
 /** Strings longer than this are file content, not a path. */
 const MAX_PATH_LEN = 1024;
-const MAX_COMMAND_LEN = 8192;
+const MAX_COMMAND_LEN = 65_536;
 const MAX_DEPTH = 6;
-export const SHELL_LIMIT = 'Shell commands are checked on a best-effort basis: redirects (>, >>), tee, sed -i, cp and mv are seen; anything built at run time is not.';
+export const SHELL_LIMIT = 'Shell commands are read with the same parser as the other guards: redirects (>, >>), tee, sed -i, cp, mv, install, ln, dd, touch and truncate are followed, also behind wrappers, bash -c, a cd and a pipe. A write whose path is built at run time, or a command that cannot be followed and mentions an MCP config, is treated as a write to one and a person is asked.';
 
 const MCP_TAIL = ['.kiro', 'settings', 'mcp.json'];
 
@@ -56,90 +58,104 @@ function isMcpConfigPath(real: string): boolean {
   return parts.length === 3 && MCP_TAIL.every((t, i) => parts[i] === t);
 }
 
-/** The real path when `raw` names an MCP config, else null. */
+const AllowFile = z.object({ allow: z.array(z.string().min(1)).max(500) }).strict();
+/** Folders the person has listed in their own user-level config as places the guard does not ask about (never read from a project). */
+export function readMcpAllowlist(home: string, env: NodeJS.ProcessEnv = process.env): string[] {
+  try {
+    const dir = env['EXORCIST_DIR'] && isAbsolute(env['EXORCIST_DIR']) ? env['EXORCIST_DIR'] : join(home, '.exorcist');
+    const parsed = AllowFile.safeParse(JSON.parse(readFileSync(join(dir, 'mcp-write-allow.json'), 'utf8')));
+    return parsed.success ? parsed.data.allow.filter((p) => isAbsolute(p)).map((p) => realPath(resolve(p)).toLowerCase()) : [];
+  } catch {
+    return [];
+  }
+}
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+/**
+ * L-056: only the person's own MCP config files are guarded: `~/.kiro/settings/mcp.json` and the one of the
+ * project (the event's folder or a folder above it). The same file name in another folder, such as a scanned
+ * repository or a fixture, is not a config Kiro reads here. A folder in the user-level allowlist is skipped.
+ */
+function isOwnConfig(real: string, abs: string, home: string, cwd: string): boolean {
+  const own = [join(home, '.kiro', 'settings', 'mcp.json')];
+  let d = resolve(cwd);
+  for (let i = 0; i < 40; i++) {
+    own.push(join(d, '.kiro', 'settings', 'mcp.json'));
+    const up = dirname(d);
+    if (up === d) break;
+    d = up;
+  }
+  const hit = own.some((p) => same(realPath(p), real) || same(p, abs) || same(realPath(p), abs));
+  if (!hit) return false;
+  const lower = real.toLowerCase();
+  return !readMcpAllowlist(home).some((a) => lower === a || lower.startsWith(a + sep));
+}
+
+/** The real path when `raw` names the person's MCP config, else null. */
 function check(raw: string, home: string, cwd: string): string | null {
   if (raw === '' || raw.includes('\0')) return null;
   const abs = expand(raw, home, cwd);
   // A symlink can hide the name, so the real path is tested as well as the spelling.
   const real = realPath(abs);
-  return isMcpConfigPath(real) || isMcpConfigPath(abs) ? real : null;
+  if (!(isMcpConfigPath(real) || isMcpConfigPath(abs))) return null;
+  return isOwnConfig(real, abs, home, cwd) ? real : null;
 }
 
-/** Split a command line into words, honouring quotes and backslashes. Operators become their own words. */
-function words(cmd: string): string[][] {
-  const segments: string[][] = [[]];
-  let cur = '';
-  let has = false;
-  let quote: '"' | "'" | null = null;
-  const push = (): void => { if (has) segments[segments.length - 1]!.push(cur); cur = ''; has = false; };
-  for (let i = 0; i < cmd.length; i++) {
-    const c = cmd[i]!;
-    if (quote) {
-      if (c === quote) quote = null;
-      else if (c === '\\' && quote === '"' && i + 1 < cmd.length) cur += cmd[++i];
-      else cur += c;
-      continue;
-    }
-    if (c === '"' || c === "'") { quote = c; has = true; continue; }
-    if (c === '\\' && i + 1 < cmd.length) { cur += cmd[++i]; has = true; continue; }
-    if (/\s/.test(c) && c !== '\n') { push(); continue; }
-    if (c === ';' || c === '\n' || c === '|' || (c === '&' && cmd[i + 1] === '&')) {
-      push();
-      if (c === '&' || (c === '|' && cmd[i + 1] === '|')) i++;
-      segments.push([]);
-      continue;
-    }
-    if (c === '>') {
-      // `>`, `>>`, `>|`, `&>`, `2>`: emit a redirect word, the target follows.
-      const before = /^[0-9&]*$/.test(cur) ? cur : null;
-      if (before === null) push(); else { cur = ''; has = false; }
-      let op = '>';
-      if (cmd[i + 1] === '>') { op = '>>'; i++; } else if (cmd[i + 1] === '|') { i++; }
-      segments[segments.length - 1]!.push(op);
-      continue;
-    }
-    cur += c; has = true;
-  }
-  push();
-  return segments.filter((s) => s.length > 0);
-}
+export type ShellWriteInfo = {
+  /** Paths the command writes to, resolved against every folder a `cd` before it could have put it in. */
+  writes: Array<{ path: string; mover: boolean }>;
+  /** Paths it creates, deletes or moves from (for the guard-file check). */
+  others: string[];
+  /** A write whose path is built at run time (`> $OUT`, `tee "$(...)"`). */
+  dynamic: boolean;
+  /** The command could not be understood (an unclosed quote, inline interpreter code, an unknown wrapper). */
+  unparsed: boolean;
+};
+const NO_INFO: ShellWriteInfo = { writes: [], others: [], dynamic: false, unparsed: false };
+const WRITE_OPS = new Set(['>', '>>', '>|', '&>', '&>>', '<>']);
+const REMOVE_PROGS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'touch', 'truncate', 'mkdir']);
 
-const WRAPPERS = new Set(['sudo', 'command', 'exec', 'env', 'nohup', 'time', 'doas']);
-
-/** Word list of one command segment -> the words that are write targets. */
-function writeTargets(seg: string[]): string[] {
-  const out: string[] = [];
-  const rest: string[] = [];
-  for (let i = 0; i < seg.length; i++) {
-    if (seg[i] === '>' || seg[i] === '>>') { if (i + 1 < seg.length) out.push(seg[++i]!); } else rest.push(seg[i]!);
-  }
-  let i = 0;
-  while (i < rest.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[i]!) || WRAPPERS.has(rest[i]!) || (i > 0 && rest[i]!.startsWith('-') && WRAPPERS.has(rest[i - 1]!)))) i++;
-  const name = (rest[i] ?? '').split('/').pop() ?? '';
-  const args = rest.slice(i + 1);
-  const operands = args.filter((a) => !a.startsWith('-') || a === '-');
-  if (name === 'tee') out.push(...operands);
-  else if (name === 'sed' || name === 'gsed') {
-    if (args.some((a) => /^-[A-Za-z]*i/.test(a) || a.startsWith('--in-place'))) out.push(...operands);
-  } else if (name === 'cp' || name === 'mv' || name === 'install' || name === 'ln') {
-    const t = args.findIndex((a) => a === '-t' || a === '--target-directory');
-    if (t >= 0 && args[t + 1] !== undefined) {
-      // The destination is a folder: any file named in the other operands lands in it under its own name.
-      const dir = args[t + 1]!;
-      out.push(dir, ...operands.filter((a) => a !== dir).map((a) => join(dir, a.split('/').pop() ?? a)));
-    } else if (operands.length >= 2) out.push(operands[operands.length - 1]!);
-    // `cp a ~/.kiro/settings/` copies into the folder: a file named mcp.json goes there.
-    if (operands.length >= 2) {
-      const last = operands[operands.length - 1]!;
-      if (/[\\/]$/.test(last)) out.push(join(last, operands[0]!.split('/').pop() ?? ''));
+/** What a shell command writes to (HK-0 parser): redirects, tee, sed -i, cp, mv, install, ln, dd of=, rsync, touch, truncate. */
+export function shellWriteInfo(cmd: string, base: string): ShellWriteInfo {
+  if (cmd.length > MAX_COMMAND_LEN) return { ...NO_INFO, unparsed: true };
+  const a = analyzeShell(cmd, { mode: 'script' });
+  const folders = execFolders(a.execs, base);
+  const items = folders.ok ? folders.items : a.execs.map((e) => ({ e, dirs: [base] }));
+  const info: ShellWriteInfo = { writes: [], others: [], dynamic: false, unparsed: !a.ok || !folders.ok };
+  const addWrite = (p: string, dirs: readonly string[], mover = false): void => { for (const d of dirs) info.writes.push({ path: isAbsolute(p) || p.startsWith('~') || p.startsWith('$') ? p : resolve(d, p), mover }); };
+  for (const { e, dirs } of items) {
+    for (const r of e.redirects) {
+      if (!WRITE_OPS.has(r.op) || r.target === null) continue;
+      if (r.target.dynamic) info.dynamic = true; else addWrite(r.target.text, dirs);
+    }
+    const ops = e.args.filter((x) => !x.text.startsWith('-') || x.text === '-');
+    const texts = e.args.map((x) => x.text);
+    const put = (w: { text: string; dynamic: boolean }, mover = false): void => { if (w.dynamic) info.dynamic = true; else addWrite(w.text, dirs, mover); };
+    switch (e.prog) {
+      case 'tee': for (const o of ops) put(o); break;
+      case 'sed': case 'gsed':
+        if (texts.some((t) => /^-[A-Za-z]*i/.test(t) || t.startsWith('--in-place'))) for (const o of ops.slice(1)) put(o);
+        break;
+      case 'cp': case 'mv': case 'install': case 'ln': case 'rsync': {
+        const t = e.args.findIndex((x) => x.text === '-t' || x.text === '--target-directory');
+        if (t >= 0 && e.args[t + 1] !== undefined) {
+          const dir = e.args[t + 1] as { text: string; dynamic: boolean };
+          put(dir, true);
+          for (const o of ops) if (o !== dir && !o.dynamic) addWrite(join(dir.text, o.text.split('/').pop() ?? o.text), dirs, true);
+        } else if (ops.length >= 2) {
+          const last = ops[ops.length - 1] as { text: string; dynamic: boolean };
+          put(last, true);
+          // `cp a ~/.kiro/settings/` copies into the folder: a file named mcp.json goes there.
+          if (/[\\/]$/.test(last.text) && !ops[0]?.dynamic) addWrite(join(last.text, (ops[0] as { text: string }).text.split('/').pop() ?? ''), dirs, true);
+        }
+        if (e.prog === 'mv') for (const o of ops.slice(0, -1)) info.others.push(...dirs.map((d) => (o.dynamic ? '' : resolve(d, o.text))).filter((x) => x !== ''));
+        break;
+      }
+      case 'dd': for (const x of e.args) if (x.text.startsWith('of=')) addWrite(x.text.slice(3), dirs); break;
+      default:
+        if (REMOVE_PROGS.has(e.prog)) for (const o of ops) { if (o.dynamic) info.dynamic = true; else info.others.push(...dirs.map((d) => resolve(d, o.text))); }
     }
   }
-  return out;
-}
-
-function shellWrites(cmd: string): string[] {
-  if (cmd.length > MAX_COMMAND_LEN) return [];
-  return words(cmd).flatMap(writeTargets);
+  return info;
 }
 
 function collect(value: unknown, key: string, shellTool: boolean, paths: string[], cmds: string[], depth: number): void {
@@ -165,8 +181,6 @@ const MOVE_KEYS = ['source', 'src', 'from', 'to', 'old_path', 'new_path', 'oldPa
 const NEW_TEXT_KEYS = ['file_text', 'fileText', 'content', 'contents', 'text', 'new_str', 'newStr', 'new_string', 'newText', 'insert_text', 'data', 'body'];
 const OLD_TEXT_KEYS = ['old_str', 'oldStr', 'old_string', 'oldText'];
 const TRUSTED_RE = /["']?(?:kiroAgent\.)?trustedCommands["']?\s*:\s*/gi;
-const MOVERS = new Set(['cp', 'mv', 'install', 'ln']);
-const REMOVERS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'touch', 'truncate', 'mkdir']);
 
 interface Prepared { base: string; toolName: string; shellTool: boolean; input: Record<string, unknown>; paths: string[]; cmds: string[] }
 
@@ -232,27 +246,10 @@ function guardPath(raw: string, home: string, base: string): string | null {
   return inGuardDir(real) || inGuardDir(abs) ? real : null;
 }
 
-/** First command word of a segment, its arguments after wrappers, and nothing else. */
-function segmentName(seg: string[]): string {
-  const rest = seg.filter((w, i) => w !== '>' && w !== '>>' && seg[i - 1] !== '>' && seg[i - 1] !== '>>');
-  let i = 0;
-  while (i < rest.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[i]!) || WRAPPERS.has(rest[i]!) || (i > 0 && rest[i]!.startsWith('-') && WRAPPERS.has(rest[i - 1]!)))) i++;
-  return (rest[i] ?? '').split('/').pop() ?? '';
-}
-
 /** Write targets plus delete/create/move-source operands, for the guard-file check. */
-function guardShellTargets(cmd: string): string[] {
-  if (cmd.length > MAX_COMMAND_LEN) return [];
-  const out: string[] = [];
-  for (const seg of words(cmd)) {
-    out.push(...writeTargets(seg));
-    const name = segmentName(seg);
-    if (REMOVERS.has(name) || name === 'mv') {
-      const operands = seg.filter((w, i) => w !== '>' && w !== '>>' && seg[i - 1] !== '>' && seg[i - 1] !== '>>').slice(seg.findIndex((w) => w.split('/').pop() === name) + 1).filter((a) => !a.startsWith('-') || a === '-');
-      out.push(...operands);
-    }
-  }
-  return out;
+function guardShellTargets(cmd: string, base: string): string[] {
+  const info = shellWriteInfo(cmd, base);
+  return [...info.writes.map((w) => w.path), ...info.others];
 }
 
 /** Strings of the trusted-commands value(s) in JSON-with-comments text, read without a full parse. */
@@ -328,12 +325,9 @@ export function isTrustedCommandsWrite(event: unknown, home: string, cwd: string
   for (const cmd of p.cmds) {
     if (cmd.length > MAX_COMMAND_LEN) continue;
     const names = /trustedCommands/i.test(cmd);
-    for (const seg of words(cmd)) {
-      const mover = MOVERS.has(segmentName(seg));
-      for (const t of writeTargets(seg)) {
-        const real = settingsPath(t, home, p.base);
-        if (real && (names || mover)) return real;
-      }
+    for (const w of shellWriteInfo(cmd, p.base).writes) {
+      const real = settingsPath(w.path, home, p.base);
+      if (real && (names || w.mover)) return real;
     }
   }
   return null;
@@ -347,7 +341,7 @@ export function isTrustedCommandsWrite(event: unknown, home: string, cwd: string
 export function isGuardFileWrite(event: unknown, home: string, cwd: string): string | null {
   const p = prepare(event, cwd);
   if (!p || isReadOnlyTool(p.toolName)) return null;
-  const candidates = [...(p.shellTool ? [] : filePaths(p.input)), ...p.cmds.flatMap(guardShellTargets)];
+  const candidates = [...(p.shellTool ? [] : filePaths(p.input)), ...p.cmds.flatMap((c) => guardShellTargets(c, p.base))];
   for (const c of candidates) {
     const hit = guardPath(c, home, p.base);
     if (hit) return hit;
@@ -367,9 +361,15 @@ export function decideMcpWrite(event: unknown, home: string, cwd: string): McpWr
   const paths: string[] = [];
   const cmds: string[] = [];
   collect(event['tool_input'], '', shellTool, paths, cmds, 0);
-  const candidates = [...paths, ...cmds.flatMap(shellWrites)];
-  for (const c of candidates) {
-    // Shell words resolve against the same cwd; a `cd` first is not followed (SHELL_LIMIT).
+  for (const cmd of cmds) {
+    const info = shellWriteInfo(cmd, base);
+    paths.push(...info.writes.map((w) => w.path));
+    // A write whose target is built at run time, or a command that cannot be followed and mentions an
+    // MCP config, could be a write to one: a person is asked (L-055).
+    if (info.dynamic) return { target: 'mcp-config', path: '(a path built at run time)' };
+    if (info.unparsed && /mcp|\.kiro|settings/i.test(cmd)) return { target: 'mcp-config', path: '(a command that cannot be followed)' };
+  }
+  for (const c of paths) {
     const hit = check(c, home, base);
     if (hit) return { target: 'mcp-config', path: hit };
   }

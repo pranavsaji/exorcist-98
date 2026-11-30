@@ -41,15 +41,13 @@ describe('CM-2 exorcist guard-run-scripts', () => {
     expect(guardRunScriptsCommand('not json', capture())).toBe(0);
     expect(guardRunScriptsCommand('{}', capture())).toBe(0);
   });
-  it('CM-2.5 an unparseable command passes and leaves one line, with no command text, in .exorcist/kiro-hooks.log', () => {
+  it('CM-2.5 an unparseable command is blocked with a reason and no command text (m18 HK-0: it used to pass)', () => {
     const d = tmp();
     put(d, 'package.json', pkg({ pretest: 'node scripts/t.js' }));
-    put(d, '.exorcist/.keep', '');
-    expect(guardRunScriptsCommand(event(d, 'npm test "SECRETWORD'), capture())).toBe(0);
-    const log = readFileSync(join(d, '.exorcist/kiro-hooks.log'), 'utf8');
-    expect(log.trim().split('\n')).toHaveLength(1);
-    expect(log).toContain('guard-run-scripts');
-    expect(log).not.toContain('SECRETWORD');
+    const io = capture();
+    expect(guardRunScriptsCommand(event(d, 'npm test "SECRETWORD'), io)).toBe(2);
+    expect(io.all()).toContain('cannot be parsed');
+    expect(io.all()).not.toContain('SECRETWORD');
   });
 });
 

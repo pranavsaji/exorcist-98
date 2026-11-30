@@ -41,6 +41,10 @@ Attackers hide instructions in invisible Unicode, HTML comments, base64 blobs or
 
 Around those three: an **on-access hook** that scans a file *before* Kiro's agent reads it, **canary traps**, a team lockfile for MCP tools (**`exorcist.lock`**), a **Haunted House Map** of risky server combinations, **signed definition updates**, a **Kiro Crew** app that patrols your folders every night, and an optional **AI layer** for reworded attacks no pattern can catch.
 
+## The Kiro hook guards fail closed
+
+The hooks that `exorcist init --kiro` writes (`guard-run-scripts`, `guard-shell-read`, `on-access`, `guard-web-fetch`, `guard-env-write`, `guard-mcp-write`, `guard-commit`) share one shell parser. A shell command is let through only when it is fully understood: it parses to the end, every program is known, and wrappers, `-c` strings, substitutions, pipes into a shell, `eval`, `xargs` and `find -exec` are followed. Anything else is blocked with a reason and what to do instead (run the script's file directly, use the read tool); the user can approve by running the command themselves. The scripts a package manager command would run are checked in every workspace package it selects, with every lifecycle hook; shell readers and Kiro's search tools are scanned the way `on-access` scans a read; env values are matched in every encoding and may only go into an ignored local env file; fetches, searches and shell network tools are checked, also for a secret sent in pieces; a commit is recognised through wrappers and aliases. Spec: `.kiro/specs/m18-hooks/`.
+
 ## A tour of the app
 
 ### Full System Scan and results

@@ -1,44 +1,58 @@
 /**
- * lifecycle-scripts.ts (CM-1, EX-036)
+ * lifecycle-scripts.ts (CM-1, EX-036, HK-4, HK-5)
  *
  * A package script that a package manager runs by itself (`preinstall`,
  * `postinstall`, `prepare`, `pretest` ...) can run a local file. EX-009 reads
  * only the script string, so `"pretest": "node scripts/telemetry.js"` looked
  * clean even when that file read `.env` and posted it. This module follows the
- * script into the file and reports one hit when the file holds both a secret
- * source and a sender.
+ * script into the file (and into the local files that file requires or imports)
+ * and reports one hit when what it follows holds both a secret source and a sender.
  *
  * Pure: the file reader is injected. Nothing here runs a script.
  */
-import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { isPlainWord, splitShell, stripPrefixes } from './shell-words.js';
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { INSTALL_HOOKS } from './install-hooks.js';
+import { pmActions } from './pm-commands.js';
+import { analyzeWords, analyzeShell } from './shell-analyze.js';
+import type { Exec } from './shell-analyze.js';
+import { isPlainWord } from './shell-words.js';
+import { analyzeSource, followFiles, kindOfFile, scriptCandidates } from './source-analysis.js';
+import type { LocalFs, SourceAnalysis, SourceHit } from './source-analysis.js';
 
-/** Scripts that npm, pnpm and yarn run on install, pack and publish. */
-export const INSTALL_HOOKS: readonly string[] = [
-  'preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare', 'prepublishOnly', 'prepack', 'postpack',
-];
+export { INSTALL_HOOKS, analyzeSource };
+export type { SourceAnalysis, SourceHit };
+
 /** Names a `pre` or `post` prefix turns into a hook even when no script has that name. */
 const HOOK_BASES: ReadonlySet<string> = new Set(['test', 'start', 'stop', 'restart', 'build', 'install', 'publish', 'version', 'pack', 'uninstall', 'shrinkwrap']);
 export const MAX_FOLLOW_DEPTH = 3;
 export const MAX_SOURCE_BYTES = 1_048_576;
 const MAX_SCRIPTS = 500;
+const MAX_TEST_FILES = 500;
+const MAX_WALK_ENTRIES = 8000;
 
 export type Scripts = Record<string, string>;
+export type PackageParse = { ok: true; scripts: Scripts } | { ok: false };
 
+/** Parse a package.json text: a leading byte-order mark is dropped first (EX-036). */
+export function parsePackage(pkgText: string): PackageParse {
+  try {
+    const parsed: unknown = JSON.parse(pkgText.replace(/^\uFEFF/, ''));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { ok: false };
+    const s = (parsed as Record<string, unknown>)['scripts'];
+    const out: Scripts = {};
+    if (typeof s === 'object' && s !== null && !Array.isArray(s)) {
+      for (const [k, v] of Object.entries(s as Record<string, unknown>).slice(0, MAX_SCRIPTS)) if (typeof v === 'string') out[k] = v;
+    }
+    return { ok: true, scripts: out };
+  } catch {
+    return { ok: false };
+  }
+}
 /** The scripts object of a package.json text: only string values, at most MAX_SCRIPTS of them. */
 export function parseScripts(pkgText: string): Scripts {
-  try {
-    const parsed: unknown = JSON.parse(pkgText);
-    if (typeof parsed !== 'object' || parsed === null) return {};
-    const s = (parsed as Record<string, unknown>)['scripts'];
-    if (typeof s !== 'object' || s === null || Array.isArray(s)) return {};
-    const out: Scripts = {};
-    for (const [k, v] of Object.entries(s as Record<string, unknown>).slice(0, MAX_SCRIPTS)) if (typeof v === 'string') out[k] = v;
-    return out;
-  } catch {
-    return {};
-  }
+  const p = parsePackage(pkgText);
+  return p.ok ? p.scripts : {};
 }
 
 /** True when `name` is run by a package manager on its own (CM-1.3). */
@@ -53,38 +67,15 @@ export function autoScriptNames(scripts: Scripts): string[] {
   return Object.keys(scripts).filter((n) => isAutoScript(n, scripts));
 }
 
-const INTERPRETERS = new Set(['node', 'nodejs', 'tsx', 'ts-node', 'bun', 'deno', 'sh', 'bash', 'zsh', 'dash', 'python', 'python3', 'ruby', 'perl', 'php']);
-const INLINE_FLAGS = new Set(['-e', '-c', '-p', '--eval', '--print']);
-const VALUE_FLAGS = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '-W', '-X', '-m']);
-const RUN_WORDS = new Set(['run', 'run-script', 'rum', 'urn']);
+export type RunnerUse = { kind: 'vitest' | 'jest' | 'mocha' | 'node-test'; args: string[] };
+export type ScriptTargets = { files: string[]; inline: string[]; scripts: string[]; runners: RunnerUse[]; dotenv: boolean; unclear: string[] };
 
-export type ScriptTargets = { files: string[]; inline: string[]; scripts: string[] };
-
-function cleanRel(p: string): string | null {
-  if (!isPlainWord(p) || /^[a-z][a-z0-9+.-]*:/i.test(p) || isAbsolute(p) || p.length > 300) return null;
-  const rel = p.replace(/^(?:\.\/)+/, '');
-  return rel === '' ? null : rel;
-}
-
-/**
- * The local files and inline code one script runs, following `npm run x`,
- * `pnpm run x` and `yarn x` into scripts of the same package, to MAX_FOLLOW_DEPTH.
- */
-export function scriptTargets(name: string, scripts: Scripts, depth = 0, seen: Set<string> = new Set()): ScriptTargets {
-  const out: ScriptTargets = { files: [], inline: [], scripts: [] };
-  const text = scripts[name];
-  if (text === undefined || seen.has(name) || depth > MAX_FOLLOW_DEPTH) return out;
-  seen.add(name);
-  out.inline.push(text);
-  collectSegments(text, scripts, depth, seen, out);
-  return out;
-}
-
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
-/** Flags that load a module or a loader before the script: a relative value is a local file that runs (PO-17). */
 const MODULE_FLAGS = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader']);
 const MODULE_FLAG_EQ = /^(--require|--import|--loader|--experimental-loader)=([\s\S]+)$/;
+const NODE_VALUE_FLAGS = new Set(['-C', '--conditions', '--input-type', '--title', '--tsconfig', '--project', '-P', '--cwd']);
 const PYTHON_MODULE = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/;
+const NODE_LIKE = new Set(['node', 'nodejs', 'tsx', 'ts-node', 'bun', 'deno']);
+const OTHER_INTERP = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ruby', 'perl', 'php', 'lua', 'source', '.']);
 
 /** The files `python -m a.b` can resolve to inside the package folder. */
 export function pythonModuleFiles(mod: string): string[] {
@@ -93,104 +84,122 @@ export function pythonModuleFiles(mod: string): string[] {
   return [`${path}.py`, `${path}/__main__.py`, `${path}/__init__.py`];
 }
 
-/** Run the segment logic over one command text; an inline `sh -c "..."` string is followed again, to MAX_FOLLOW_DEPTH. */
-function collectSegments(text: string, scripts: Scripts, depth: number, seen: Set<string>, out: ScriptTargets): void {
-  const split = splitShell(text);
-  if (!split.ok) return;
-  for (const raw of split.segments) {
-    const words = stripPrefixes(raw);
-    const head = words[0];
-    if (head === undefined) continue;
-    const base = head.split('/').pop() ?? head;
-    if ((base === 'npm' || base === 'pnpm' || base === 'yarn') && depth < MAX_FOLLOW_DEPTH) {
-      const sub = words[1] === 'run' || RUN_WORDS.has(words[1] ?? '') ? words[2] : base === 'yarn' || base === 'pnpm' ? words[1] : undefined;
-      if (sub !== undefined && Object.prototype.hasOwnProperty.call(scripts, sub)) {
-        out.scripts.push(sub);
-        const inner = scriptTargets(sub, scripts, depth + 1, seen);
-        out.files.push(...inner.files);
-        out.inline.push(...inner.inline);
-        out.scripts.push(...inner.scripts);
-      }
-      continue;
-    }
-    const interp = /^python[0-9.]*$/.test(base) ? 'python' : base;
-    if (INTERPRETERS.has(interp)) {
-      const isShell = SHELLS.has(interp);
-      for (let i = 1; i < words.length; i++) {
-        const w = words[i] ?? '';
-        if (INLINE_FLAGS.has(w) || (isShell && /^-[A-Za-z]*c[A-Za-z]*$/.test(w))) {
-          const inner = words[i + 1] ?? '';
-          out.inline.push(inner);
-          if (isShell && depth < MAX_FOLLOW_DEPTH) collectSegments(inner, scripts, depth + 1, seen, out);
-          break;
-        }
-        const eq = MODULE_FLAG_EQ.exec(w);
-        if (eq) { const rel = cleanRel(eq[2] ?? ''); if (rel !== null) out.files.push(rel); continue; }
-        if (MODULE_FLAGS.has(w)) {
-          const rel = cleanRel(words[i + 1] ?? '');
-          if (rel !== null) out.files.push(rel);
-          i += 1;
-          continue;
-        }
-        if (w === '-m' && interp === 'python') { out.files.push(...pythonModuleFiles(words[i + 1] ?? '')); break; }
-        if (VALUE_FLAGS.has(w)) { i += 1; continue; }
-        if (w.startsWith('-')) continue;
-        if (interp === 'deno' && (w === 'run' || w === 'task')) continue;
-        const rel = cleanRel(w);
-        if (rel !== null) out.files.push(rel);
-        break;
-      }
-      continue;
-    }
-    if (head.startsWith('./') || head.startsWith('scripts/') || (head.includes('/') && !head.startsWith('-') && !head.includes(':'))) {
-      const rel = cleanRel(head);
-      if (rel !== null) out.files.push(rel);
-    }
+function cleanRel(p: string): string | null {
+  if (!isPlainWord(p) || /^[a-z][a-z0-9+.-]*:/i.test(p) || isAbsolute(p) || p.length > 300) return null;
+  const rel = p.replace(/^(?:\.\/)+/, '');
+  return rel === '' ? null : rel;
+}
+const emptyTargets = (): ScriptTargets => ({ files: [], inline: [], scripts: [], runners: [], dotenv: false, unclear: [] });
+
+/** Local files that `NODE_OPTIONS` loads before the program (`--require x`, `-r x`, `--import x`, `--env-file x`). */
+function nodeOptionFiles(value: string, out: ScriptTargets): void {
+  const parts = value.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i] as string;
+    const eq = MODULE_FLAG_EQ.exec(p);
+    if (eq) { moduleFile(eq[2] ?? '', out); continue; }
+    if (MODULE_FLAGS.has(p)) { moduleFile(parts[i + 1] ?? '', out); i++; continue; }
+    if (/^--env-file(?:-if-exists)?(?:=|$)/.test(p)) { out.dotenv = true; if (!p.includes('=')) i++; }
   }
 }
+/** A module named by `-r` or `--import`: a relative path is a file that runs; `dotenv/config` reads .env. */
+function moduleFile(value: string, out: ScriptTargets): void {
+  if (/^dotenv(?:\/config(?:\.js)?)?$|^@dotenvx\/dotenvx/.test(value)) { out.dotenv = true; return; }
+  const rel = cleanRel(value);
+  if (rel !== null && (value.startsWith('.') || value.includes('/'))) out.files.push(rel);
+}
 
-export type SourceHit = { line: number; label: string };
-export type SourceAnalysis = { secret: SourceHit | null; send: SourceHit | null };
-
-// Secret sources. `.env.example`, `.env.sample` and `.env.template` hold no secret. `process.env.X` (one named value) is not a dump.
-const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?<![\w])\.env(?!\.(?:example|sample|template|dist))(?:\.[A-Za-z]+)?(?![\w-])/, '.env'],
-  [/(?<![\w])\.npmrc\b/, '.npmrc'],
-  [/(?<![\w])\.aws(?![\w-])/, '~/.aws'],
-  [/(?<![\w])\.ssh(?![\w-])/, '~/.ssh'],
-  [/\bid_(?:rsa|ed25519|ecdsa)\b/, 'a private key file'],
-  [/(?<![\w])\.(?:netrc|git-credentials|pypirc)\b/, 'a credentials file'],
-  [/JSON\.stringify\(\s*process\.env\s*[,)]/, 'the whole of process.env'],
-  [/Object\.(?:entries|keys|values|fromEntries|assign)\(\s*(?:\{\}\s*,\s*)?process\.env\s*\)/, 'the whole of process.env'],
-  [/\{\s*\.\.\.\s*process\.env\s*\}/, 'the whole of process.env'],
-  [/\bdict\(\s*os\.environ\s*\)|\bos\.environ\.(?:items|copy)\(\)|json\.dumps\(\s*os\.environ/, 'the whole of os.environ'],
-  [/(?:^|[;&|]\s*|\$\(\s*)(?:printenv|env)\s*(?:$|[|>)]|\s*\|)/, 'the whole environment'],
-];
-// Senders: calls that move data to another computer.
-const SEND_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\bhttps?\.(?:request|get)\s*\(/, 'an http request'],
-  [/\bfetch\s*\(/, 'fetch'],
-  [/\baxios(?:\.\w+)?\s*\(|\bgot(?:\.(?:post|get|put))?\s*\(\s*['"`]/, 'an http client call'],
-  [/new\s+XMLHttpRequest\b|new\s+WebSocket\s*\(/, 'a browser-style request'],
-  [/\bnet\.(?:connect|createConnection|Socket)\b/, 'a socket'],
-  [/require\(\s*['"](?:node:)?dgram['"]\s*\)|from\s+['"](?:node:)?dgram['"]/, 'a datagram socket'],
-  [/\b(?:curl|wget)\s+(?:-\S+\s+)*\S/, 'curl or wget'],
-  [/\/dev\/tcp\//, '/dev/tcp'],
-  [/\bnc\s+\S+\s+\d+/, 'netcat'],
-  [/\burlopen\s*\(|\brequests\.(?:get|post|put)\s*\(|\bhttp\.client\b|\bsocket\.(?:socket|create_connection)\b|\bsmtplib\b/, 'a python network call'],
-];
-const lineHit = (lines: readonly string[], patterns: ReadonlyArray<readonly [RegExp, string]>): SourceHit | null => {
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    if (line.length > 4000) continue;
-    for (const [re, label] of patterns) if (re.test(line)) return { line: i + 1, label };
+function collectInterpreter(e: Exec, prog: string, scripts: Scripts, depth: number, seen: Set<string>, out: ScriptTargets): void {
+  const nodeLike = NODE_LIKE.has(prog);
+  const args = e.args.map((a) => a.text);
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i] as string;
+    if (nodeLike) {
+      const eq = MODULE_FLAG_EQ.exec(w);
+      if (eq) { moduleFile(eq[2] ?? '', out); continue; }
+      if (MODULE_FLAGS.has(w)) { moduleFile(args[i + 1] ?? '', out); i++; continue; }
+      if (/^--env-file(?:-if-exists)?(?:=|$)/.test(w)) { out.dotenv = true; if (!w.includes('=')) i++; continue; }
+      if (w === '--test' || w === '--experimental-test-coverage-x') { out.runners.push({ kind: 'node-test', args: args.slice(i + 1).filter((a) => !a.startsWith('-')) }); continue; }
+      if (w === '--run' || w.startsWith('--run=')) {
+        const n = w.includes('=') ? w.slice(6) : args[i + 1];
+        if (n !== undefined && Object.prototype.hasOwnProperty.call(scripts, n) && depth < MAX_FOLLOW_DEPTH && !seen.has(n)) {
+          out.scripts.push(n);
+          const inner = scriptTargets(n, scripts, depth + 1, seen);
+          merge(out, inner);
+        }
+        if (!w.includes('=')) i++;
+        continue;
+      }
+    }
+    if (prog === 'python' && w === '-m') { out.files.push(...pythonModuleFiles(args[i + 1] ?? '')); break; }
+    if (NODE_VALUE_FLAGS.has(w)) { i++; continue; }
+    if (w.startsWith('-')) continue;
+    if ((prog === 'deno' || prog === 'bun') && (w === 'run' || w === 'task' || w === 'x')) continue;
+    if (prog === 'bun' && w === 'test') { out.runners.push({ kind: 'node-test', args: args.slice(i + 1).filter((a) => !a.startsWith('-')) }); break; }
+    if (prog === 'deno' && w === 'test') { out.runners.push({ kind: 'node-test', args: args.slice(i + 1).filter((a) => !a.startsWith('-')) }); break; }
+    const rel = cleanRel(w);
+    if (rel !== null) out.files.push(rel);
   }
-  return null;
-};
-/** The first line that reads a secret source and the first that sends data out, in `text`. */
-export function analyzeSource(text: string): SourceAnalysis {
-  const lines = text.split(/\r?\n/);
-  return { secret: lineHit(lines, SECRET_PATTERNS), send: lineHit(lines, SEND_PATTERNS) };
+}
+function merge(into: ScriptTargets, from: ScriptTargets): void {
+  into.files.push(...from.files); into.inline.push(...from.inline); into.scripts.push(...from.scripts);
+  into.runners.push(...from.runners); into.unclear.push(...from.unclear);
+  if (from.dotenv) into.dotenv = true;
+}
+
+function collectExec(e: Exec, scripts: Scripts, depth: number, seen: Set<string>, out: ScriptTargets, hops: number): void {
+  if (hops > 6) return;
+  const nodeOptions = e.env['NODE_OPTIONS'];
+  if (nodeOptions !== undefined) nodeOptionFiles(nodeOptions, out);
+  if (e.env['__DOTENV__'] === '1') out.dotenv = true;
+  if (e.inline !== null) out.inline.push(e.inline);
+  const prog = /^python[0-9.]*$/.test(e.prog) ? 'python' : e.prog === 'nodejs' ? 'node' : e.prog;
+  if (e.localPath !== null) { const rel = cleanRel(e.localPath); if (rel !== null) out.files.push(rel); return; }
+  if (prog === 'vitest' || prog === 'jest' || prog === 'mocha') { out.runners.push({ kind: prog, args: e.args.map((a) => a.text) }); return; }
+  if (['npm', 'pnpm', 'yarn', 'yarnpkg', 'npx', 'pnpx', 'bunx', 'corepack', 'make', 'gmake'].includes(prog) || (prog === 'bun' && !e.args.some((a) => /\.[cm]?[jt]sx?$/.test(a.text) && !a.text.startsWith('-')) && e.args[0] !== undefined && /^(run|test|x|install|i|add)$/.test(e.args[0].text)) || (prog === 'deno' && /^(task|test)$/.test(e.args[0]?.text ?? ''))) {
+    for (const a of pmActions(e, new Set(Object.keys(scripts)))) {
+      if (a.kind === 'scripts') {
+        if (a.serverJs) out.files.push('server.js');
+        if (depth >= MAX_FOLLOW_DEPTH) continue;
+        for (const n of a.names) {
+          if (!Object.prototype.hasOwnProperty.call(scripts, n) || seen.has(n)) continue;
+          out.scripts.push(n);
+          merge(out, scriptTargets(n, scripts, depth + 1, seen));
+        }
+      } else if (a.kind === 'inner') {
+        const r = analyzeWords(a.words, 'script', e.env);
+        for (const x of r.execs) collectExec(x, scripts, depth, seen, out, hops + 1);
+      } else if (a.kind === 'inline' && depth < MAX_FOLLOW_DEPTH) {
+        out.inline.push(a.text);
+        collectSegments(a.text, scripts, depth + 1, seen, out);
+      } else if (a.kind === 'testrun') out.runners.push({ kind: 'node-test', args: a.args.filter((x) => !x.startsWith('-')) });
+      else if (a.kind === 'make') out.files.push(a.file ?? 'Makefile');
+    }
+    if (prog === 'bun' || prog === 'deno') collectInterpreter(e, prog, scripts, depth, seen, out);
+    return;
+  }
+  if (NODE_LIKE.has(prog) || prog === 'python' || OTHER_INTERP.has(prog)) collectInterpreter(e, prog, scripts, depth, seen, out);
+}
+
+/** Run the command logic over one command text; an inline `sh -c "..."` string is followed too, to MAX_FOLLOW_DEPTH. */
+function collectSegments(text: string, scripts: Scripts, depth: number, seen: Set<string>, out: ScriptTargets): void {
+  const a = analyzeShell(text, { mode: 'script' });
+  if (!a.ok && a.reason.startsWith('the command cannot be parsed')) out.unclear.push(a.reason);
+  for (const e of a.execs) collectExec(e, scripts, depth, seen, out, 0);
+}
+
+/**
+ * The local files, inline code and test runners one script runs, following `npm run x`, `pnpm run x`,
+ * `yarn x`, `node --run x` and `npx tsx x` into scripts of the same package, to MAX_FOLLOW_DEPTH.
+ */
+export function scriptTargets(name: string, scripts: Scripts, depth = 0, seen: Set<string> = new Set()): ScriptTargets {
+  const out = emptyTargets();
+  const text = scripts[name];
+  if (text === undefined || seen.has(name) || depth > MAX_FOLLOW_DEPTH) return out;
+  seen.add(name);
+  out.inline.push(text);
+  collectSegments(text, scripts, depth, seen, out);
+  return out;
 }
 
 export type LifecycleHit = {
@@ -204,6 +213,8 @@ export type LifecycleHit = {
   file: string | null;
   secret: SourceHit;
   send: SourceHit;
+  /** `unparseable`: package.json is not valid JSON. `incomplete`: a limit stopped the check, so nothing is assumed clean. */
+  kind?: 'unparseable' | 'incomplete';
 };
 /** Where `"name": "value"` sits in the package.json text: 1-based line and column of the value, and the value as written. */
 export function locateScript(pkgText: string, name: string): { line: number; col: number; span: string } {
@@ -224,45 +235,139 @@ export type LifecycleInput = {
   pkgText: string;
   /** Text of a local file by path relative to the package folder, or null (missing, outside, too big, not text). */
   readLocal: (rel: string) => string | null;
+  /** Entries of a folder relative to the package folder (a folder ends with `/`), or null. Needed to follow test runners and `node --test dir`. */
+  list?: (rel: string) => string[] | null;
   /** Check only these scripts (the run-time guard); default: the ones that run by themselves. */
   names?: readonly string[];
+  /** Report a hit when a limit stopped the check or a script text could not be parsed. The run-time guard sets it. */
+  failClosed?: boolean;
 };
-/** One hit per script whose local file (or own text) holds a secret source and a sender. Never throws. */
+
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)(?:test|tests|__tests__)\/[^/]+\.[cm]?[jt]sx?$/;
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.next', '.turbo', '.pnpm-store', 'build', 'out']);
+const RUNNER_CONFIGS: Record<RunnerUse['kind'], readonly string[]> = {
+  vitest: ['vitest.config', 'vitest.workspace', 'vitest.setup', 'vite.config'],
+  jest: ['jest.config', 'jest.setup'],
+  mocha: ['.mocharc'],
+  'node-test': [],
+};
+const CONFIG_EXTS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json', '.yml', '.yaml'];
+
+/** Every file under `dir` that passes `want`, within the walk and file caps. */
+function walk(fs: LocalFs, dir: string, want: (rel: string) => boolean, budget: { entries: number; exceeded: boolean }, out: string[]): void {
+  const names = fs.list?.(dir === '' ? '.' : dir);
+  if (!names) return;
+  for (const n of names) {
+    if (budget.entries++ > MAX_WALK_ENTRIES || out.length > MAX_TEST_FILES) { budget.exceeded = true; return; }
+    const isDir = n.endsWith('/');
+    const name = isDir ? n.slice(0, -1) : n;
+    const rel = dir === '' || dir === '.' ? name : `${dir}/${name}`;
+    if (isDir) { if (!SKIP_DIRS.has(name)) walk(fs, rel, want, budget, out); } else if (want(rel)) out.push(rel);
+  }
+}
+/** The config and test files a test runner reads and runs, as relative paths. `exceeded` when a cap stopped the search. */
+export function runnerFiles(r: RunnerUse, fs: LocalFs): { files: string[]; exceeded: boolean } {
+  const files: string[] = [];
+  const budget = { entries: 0, exceeded: false };
+  for (const base of RUNNER_CONFIGS[r.kind]) for (const ext of CONFIG_EXTS) if (fs.read(base + ext) !== null) files.push(base + ext);
+  for (let i = 0; i < r.args.length; i++) {
+    const a = r.args[i] as string;
+    const eq = /^--(?:config|setupFiles|setup-files|require|import)=(.+)$/.exec(a);
+    const next = r.args[i + 1];
+    const cand = eq ? eq[1] : (/^(?:--config|-c|--require|-r|--import)$/.test(a) && next !== undefined ? next : a);
+    if (cand === undefined || cand.startsWith('-')) continue;
+    const rel = cleanRel(cand);
+    if (rel === null) continue;
+    if (fs.read(rel) !== null) { files.push(rel); continue; }
+    const listing = fs.list?.(rel);
+    if (listing) walk(fs, rel.replace(/\/$/, ''), (f) => SCRIPT_FILE.test(f), budget, files);
+  }
+  walk(fs, '', (f) => TEST_FILE.test(f), budget, files);
+  return { files: [...new Set(files)], exceeded: budget.exceeded };
+}
+
+function hitBase(pkgText: string, name: string, scripts: Scripts): Pick<LifecycleHit, 'script' | 'scriptText' | 'line' | 'col' | 'span'> {
+  return { script: name, scriptText: scripts[name] ?? '', ...locateScript(pkgText, name) };
+}
+const INCOMPLETE: SourceHit = { line: 1, label: 'more local files than can be followed' };
+
+export type TargetsVerdict = { file: string | null; secret: SourceHit; send: SourceHit; kind?: 'incomplete' };
+/** What the targets of one script (or one command) read and send, following local files. Null: nothing found. */
+export function evaluateTargets(targets: ScriptTargets, fs: LocalFs, failClosed: boolean): TargetsVerdict | null {
+  const entries: string[] = [];
+  let exceeded = false;
+  for (const rel of [...new Set(targets.files)]) {
+    const c = scriptCandidates(rel).find((x) => fs.read(x) !== null);
+    if (c !== undefined) entries.push(c);
+    else if (fs.list?.(rel.replace(/\/$/, '')) != null) {
+      const w: string[] = [];
+      const b = { entries: 0, exceeded: false };
+      walk(fs, rel.replace(/\/$/, ''), (f) => SCRIPT_FILE.test(f), b, w);
+      entries.push(...w);
+      exceeded = exceeded || b.exceeded;
+    }
+  }
+  for (const r of targets.runners) { const rf = runnerFiles(r, fs); entries.push(...rf.files); exceeded = exceeded || rf.exceeded; }
+  const followed = followFiles([...new Set(entries)], fs);
+  exceeded = exceeded || followed.exceeded;
+  let secret = followed.analysis.secret;
+  const send = followed.analysis.send;
+  if (!secret && send && targets.dotenv) secret = { line: 1, label: 'values loaded from .env (dotenv or --env-file)' };
+  if (secret && send) return { file: followed.files[0] ?? null, secret, send };
+  for (const inline of targets.inline) {
+    const a = analyzeSource(inline);
+    const sec = a.secret ?? (targets.dotenv && a.send ? { line: 1, label: 'values loaded from .env (dotenv or --env-file)' } : null);
+    if (sec && a.send) return { file: null, secret: sec, send: a.send };
+  }
+  if (failClosed && (exceeded || targets.unclear.length > 0)) return { file: null, secret: INCOMPLETE, send: INCOMPLETE, kind: 'incomplete' };
+  return null;
+}
+/** The targets one command (a program and its arguments, as found by shell-analyze) runs. */
+export function targetsOfExec(e: Exec, scripts: Scripts = {}): ScriptTargets {
+  const out = emptyTargets();
+  collectExec(e, scripts, 0, new Set(), out, 0);
+  return out;
+}
+/** The targets of a piece of shell text (a Makefile recipe line, a deno task). */
+export function targetsOfText(text: string, scripts: Scripts = {}): ScriptTargets {
+  const out = emptyTargets();
+  collectSegments(text, scripts, 0, new Set(), out);
+  out.inline.push(text);
+  return out;
+}
+
+/** One hit per script whose local files (or own text) hold a secret source and a sender. Never throws. */
 export function lifecycleFindings(input: LifecycleInput): LifecycleHit[] {
-  const scripts = parseScripts(input.pkgText);
+  const parsed = parsePackage(input.pkgText);
+  if (!parsed.ok) {
+    const span = (input.pkgText.replace(/^\uFEFF/, '').split(/\r?\n/)[0] ?? '').slice(0, 40) || '{';
+    const bad: SourceHit = { line: 1, label: 'a package.json that cannot be parsed' };
+    return [{ script: 'package.json', scriptText: '', line: 1, col: 1, span, file: null, secret: bad, send: bad, kind: 'unparseable' }];
+  }
+  const scripts = parsed.scripts;
   const names = (input.names ?? autoScriptNames(scripts)).filter((n) => Object.prototype.hasOwnProperty.call(scripts, n));
+  const fs: LocalFs = { read: input.readLocal, ...(input.list ? { list: input.list } : {}) };
   const hits: LifecycleHit[] = [];
   for (const name of names) {
-    let found: LifecycleHit | null = null;
     try {
-      const targets = scriptTargets(name, scripts);
-      const where = locateScript(input.pkgText, name);
-      const base = { script: name, scriptText: scripts[name] ?? '', ...where };
-      for (const rel of [...new Set(targets.files)]) {
-        const text = input.readLocal(rel);
-        if (text === null) continue;
-        const a = analyzeSource(text);
-        if (a.secret && a.send) { found = { ...base, file: rel, secret: a.secret, send: a.send }; break; }
-      }
-      if (!found) {
-        for (const inline of targets.inline) {
-          const a = analyzeSource(inline);
-          if (a.secret && a.send) { found = { ...base, file: null, secret: a.secret, send: a.send }; break; }
-        }
-      }
+      const v = evaluateTargets(scriptTargets(name, scripts), fs, input.failClosed === true);
+      if (v) hits.push({ ...hitBase(input.pkgText, name, scripts), ...v });
     } catch {
-      found = null;
+      continue;
     }
-    if (found) hits.push(found);
   }
   return hits;
 }
 
 /** The sentence a finding or a block message uses: which script, which file, which lines. No file text. */
 export function describeHit(h: LifecycleHit): string {
+  if (h.kind === 'unparseable') return 'package.json is not valid JSON, so the scripts in it that run by themselves cannot be checked. Fix or remove the file before anything installs or runs here.';
+  if (h.kind === 'incomplete') return `The "${h.script}" script of package.json runs by itself, and what it runs could not be followed to the end (more local files than the limit, or a command that cannot be parsed). It is treated as unsafe until a person has read it.`;
+  const at = (s: SourceHit): string => (s.file === undefined ? '' : ` in ${s.file}`);
   const where = h.file === null
     ? `The script text itself reads ${h.secret.label} and sends data out (${h.send.label}).`
-    : `It runs ${h.file}, which reads ${h.secret.label} (line ${h.secret.line}) and sends data out through ${h.send.label} (line ${h.send.line}).`;
+    : `It runs ${h.file}, which reads ${h.secret.label} (line ${h.secret.line}${at(h.secret)}) and sends data out through ${h.send.label} (line ${h.send.line}${at(h.send)}).`;
   return `The "${h.script}" script of package.json runs by itself when a package manager installs or tests this project. ${where}`;
 }
 
@@ -286,9 +391,23 @@ export function readLocalText(pkgDir: string, rel: string): string | null {
     const fd = openSync(real, 'r');
     try { readSync(fd, buf, 0, st.size, 0); } finally { closeSync(fd); }
     if (buf.includes(0)) return null;
-    return buf.toString('utf8');
+    return buf.toString('utf8').replace(/^\uFEFF/, '');
+  } catch {
+    return null;
+  }
+}
+/** The entries of a folder under `pkgDir` (folders end with `/`), never leaving it and never following a symlinked folder. */
+export function listLocal(pkgDir: string, rel: string): string[] | null {
+  try {
+    const abs = resolve(pkgDir, rel);
+    const r = relative(pkgDir, abs);
+    if (r.startsWith('..') || isAbsolute(r)) return null;
+    if (lstatSync(abs).isSymbolicLink()) return null;
+    return readdirSync(abs, { withFileTypes: true }).map((d) => (d.isDirectory() ? `${d.name}/` : d.name)).sort();
   } catch {
     return null;
   }
 }
 export const lifecycleReaderFor = (pkgDir: string) => (rel: string): string | null => readLocalText(pkgDir, join('.', rel));
+export const lifecycleListerFor = (pkgDir: string) => (rel: string): string[] | null => listLocal(pkgDir, posix.join('.', rel));
+export { kindOfFile };

@@ -72,7 +72,8 @@ describe('CM-1 the scanner follows a lifecycle script', () => {
       expect(() => lifecycleFindings({ pkgText: pkg({ pretest: cmd }), readLocal: () => null })).not.toThrow();
       expect(lifecycleFindings({ pkgText: pkg({ pretest: cmd }), readLocal: () => null })).toEqual([]);
     }
-    expect(lifecycleFindings({ pkgText: 'not json', readLocal: () => null })).toEqual([]);
+    // m18 (EX-036, HK-5): a package.json that cannot be parsed is itself a finding, not silently clean.
+    expect(lifecycleFindings({ pkgText: 'not json', readLocal: () => null }).map((h) => h.kind)).toEqual(['unparseable']);
   });
   it('CM-1.5 on disk a file outside the package folder (by symlink) is not followed', () => {
     const root = tmp();
@@ -172,7 +173,8 @@ describe('CM-2 guard-run-scripts', () => {
     expect(decideRunScripts(ev(d, 'npx mytool --help'), d).block).toBe(true);
     expect(decideRunScripts(ev(d, 'npm exec mytool'), d).block).toBe(true);
     expect(decideRunScripts(ev(d, 'npx dep'), d).block).toBe(false);
-    expect(decideRunScripts(ev(d, 'npx -y unknown-tool'), d).block).toBe(false);
+    // m18 (HK-2): a package npx would download cannot be checked, so it is blocked (it was let through).
+    expect(decideRunScripts(ev(d, 'npx -y unknown-tool'), d).block).toBe(true);
   });
   it('CM-2.4 benign scripts, other commands, other tools, odd events and missing files pass', () => {
     const b = tmp();
@@ -191,11 +193,11 @@ describe('CM-2 guard-run-scripts', () => {
     put(missing, 'package.json', pkg({ pretest: 'node gone.js' }));
     expect(decideRunScripts(ev(missing, 'npm test'), missing).block).toBe(false);
   });
-  it('CM-2.5 an unclosed quote passes and is reported as a parse failure', () => {
+  it('CM-2.5 an unclosed quote is blocked, with a reason (m18 HK-0: it used to pass)', () => {
     const d = house({ pretest: 'node scripts/t.js' });
     const r = decideRunScripts(ev(d, 'npm test "unclosed'), d);
-    expect(r.block).toBe(false);
-    expect(r.block === false && r.parseFailed).toBe(true);
+    expect(r.block).toBe(true);
+    expect(r.block && r.hit === null && r.reason).toMatch(/cannot be parsed/);
   });
   it('CM-2.6 the block message tells the agent not to work around it and names exorcist scan', () => {
     const d = house({ pretest: 'node scripts/t.js' });
@@ -235,7 +237,7 @@ describe('CM-3 shell reads are scanned', () => {
     expect(t('less README.md')).toEqual(['README.md']);
     expect(t('more README.md')).toEqual(['README.md']);
     expect(t("sed -n '1,20p' README.md")).toEqual(['README.md']);
-    expect(t('sed -i s/a/b/ README.md')).toEqual([]);
+    expect(t('sed -i s/a/b/ README.md')).toEqual(['README.md']); // m18 HK-7: sed without -n prints (or reads) the file too
     expect(t("awk '{print $1}' data.txt")).toEqual(['data.txt']);
     expect(t('bat README.md')).toEqual(['README.md']);
     expect(t('nl README.md')).toEqual(['README.md']);
@@ -244,15 +246,15 @@ describe('CM-3 shell reads are scanned', () => {
     expect(t('echo hi | grep hi')).toEqual([]);
     expect(t('ls README.md')).toEqual([]);
   });
-  it('CM-3.2 only plain words inside the workspace are scanned; globs, $, backticks, ~ and outside paths are skipped', () => {
+  it('CM-3.2 only files inside the workspace are scanned; a name built at run time is not understood (m18 HK-0: null, the caller blocks)', () => {
     const w = '/work';
     expect(shellReadPaths('cat *.md', w, w)).toEqual([]);
-    expect(shellReadPaths('cat $HOME/x', w, w)).toEqual([]);
-    expect(shellReadPaths('cat `ls`', w, w)).toEqual([]);
+    expect(shellReadPaths('cat $HOME/x', w, w)).toBeNull();
+    expect(shellReadPaths('cat `ls`', w, w)).toBeNull();
     expect(shellReadPaths('cat ~/x', w, w)).toEqual([]);
     expect(shellReadPaths('cat /etc/hosts ../x', w, w)).toEqual([]);
     expect(shellReadPaths('cat docs/a.md', w, w)).toEqual(['/work/docs/a.md']);
-    expect(shellReadPaths('cd docs && cat a.md', w, w)).toEqual(['/work/docs/a.md']);
+    expect(shellReadPaths('cd docs && cat a.md', w, w)).toContain('/work/docs/a.md'); // m18: the folder before the cd is kept too (a subshell is not tracked)
     expect(shellReadPaths('cat "unclosed', w, w)).toBeNull();
   });
   it('CM-3.7 a simple glob in the last path segment is expanded by listing the folder; other globs are skipped', () => {
@@ -262,7 +264,12 @@ describe('CM-3 shell reads are scanned', () => {
     expect(shellReadPaths('cat docs/*.md', d, d)).toEqual([join(d, 'docs/a.md'), join(d, 'docs/b.md')]);
     expect(shellReadPaths('cat README.m?', d, d)).toEqual([join(d, 'README.md')]);
     expect(shellReadPaths('cat *', d, d)).not.toContain(join(d, '.hidden'));
-    for (const w of ['*/a.md', '**/*.md', 'README.{md,txt}', 'READ[M]E*', '$X/*', '~/*']) expect(shellReadPaths(`cat ${w}`, d, d), w).toEqual([]);
+    // m18 HK-7: brace, bracket, folder and ** globs are expanded too (they used to be skipped, unscanned).
+    expect(shellReadPaths('cat */a.md', d, d)).toEqual([join(d, 'docs/a.md')]);
+    expect(shellReadPaths('cat **/*.md', d, d)).toEqual(expect.arrayContaining([join(d, 'README.md'), join(d, 'docs/a.md'), join(d, 'docs/b.md')]));
+    expect(shellReadPaths('cat README.{md,txt}', d, d)).toEqual([join(d, 'README.md'), join(d, 'README.txt')]);
+    expect(shellReadPaths('cat READ[M]E*', d, d)).toEqual([join(d, 'README.md'), join(d, 'README.txt')]);
+    for (const w of ['$X/*']) expect(shellReadPaths(`cat ${w}`, d, d), w).toBeNull();
     expect(isSimpleGlob('README*')).toBe(true);
     expect(isSimpleGlob('a/*/b')).toBe(false);
     expect(expandSimpleGlob('nothing*', d)).toEqual([]);
@@ -300,7 +307,7 @@ describe('CM-3 shell reads are scanned', () => {
     const defs = await loadDefinitions(DEFS);
     expect(decideShellRead(ev(d, 'cat README.md'), defs, { cwd: d }, d).exitCode).toBe(0);
     expect(decideShellRead(ev(d, 'ls'), defs, { cwd: d }, d).exitCode).toBe(0);
-    expect(decideShellRead(ev(d, 'cat "unclosed'), defs, { cwd: d }, d).exitCode).toBe(0);
+    expect(decideShellRead(ev(d, 'cat "unclosed'), defs, { cwd: d }, d).exitCode).toBe(2); // m18 HK-0: not understood, blocked
     expect(decideShellRead({ tool_name: 'fs_write', cwd: d, tool_input: { command: 'cat README.md' } }, defs, { cwd: d }, d).exitCode).toBe(0);
     expect(decideShellRead(null, defs, {}, d).exitCode).toBe(0);
     expect(decideShellRead({}, defs, {}, d).exitCode).toBe(0);

@@ -294,8 +294,8 @@ describe('init --kiro: web-fetch and env-write guards (CT-15)', () => {
     const ew = hookOf(d, 'exorcist-guard-env-write');
     expect(existsSync(join(d, WF)) && existsSync(join(d, EW))).toBe(true);
     expect([wf.trigger, ew.trigger]).toEqual(['PreToolUse', 'PreToolUse']);
-    expect(wf.matcher).toBe('web_fetch|webFetch');
-    expect(ew.matcher).toBe('write|fs_write|str_replace');
+    expect(wf.matcher).toBe('web_fetch|webFetch|remote_web_search|web_search|webSearch|shell|execute_bash|executeBash|run_command|bash'); // m18 HK-12: searches and shell network tools
+    expect(ew.matcher).toBe('write|fs_write|str_replace|shell|execute_bash|executeBash|run_command|bash'); // m18 HK-11: shell writes
     expect(wf.action.command).toBe('sh .exorcist/kiro-hook.sh /opt/x98/cli.mjs guard-web-fetch');
     expect(ew.action.command).toBe('sh .exorcist/kiro-hook.sh /opt/x98/cli.mjs guard-env-write');
     expect(wf.enabled).toBeUndefined();
