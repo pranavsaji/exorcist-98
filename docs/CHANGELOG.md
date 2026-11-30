@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.4 (2026-11-29)
+
+### Web: the desktop cannot be scrolled sideways
+
+- The desktop clips its overflow (`overflow: clip`) instead of hiding it, so `focus()` and `scrollIntoView()` can no longer push the results window off a narrow screen; the browser step checks `main.scrollLeft` (W-032, by Claude Code).
 
 ### m18-fixup7: repeated flags and tool-family unlock
 

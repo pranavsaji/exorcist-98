@@ -75,7 +75,7 @@ Npm has 0.3.3, published on 2026-11-29 from CI with npm provenance, the same ver
 
 ## Measured
 
-- <!--f:tests-->3,535<!--/f--> tests in <!--f:testFiles-->219<!--/f--> files (<!--f:propertyTests-->223<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
+- <!--f:tests-->3,536<!--/f--> tests in <!--f:testFiles-->220<!--/f--> files (<!--f:propertyTests-->223<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
 - A corpus we wrote: <!--f:benchmarkAttacksCaught-->66<!--/f--> of <!--f:benchmarkAttacks-->66<!--/f--> attacks caught, <!--f:benchmarkBenignClean-->60<!--/f--> of <!--f:benchmarkBenign-->60<!--/f--> ordinary look-alikes left alone. It shows coverage of known patterns, not real-world recall.
 - On 5 public repositories never used for tuning (about 9,500 files) the scanner raised 1 finding, and it was correct ([`docs/BENCHMARK.md`](docs/BENCHMARK.md)).
 - A field report on <!--f:fieldReport.repos-->483<!--/f--> public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds. The first round was noisy; after the fixes, serious alerts fell from 4.0 to 0.24 per repository on a fresh set. That set had no real threats, so it shows how quiet the scanner is, not how often an alert is right ([`docs/FIELD_REPORT.md`](docs/FIELD_REPORT.md)).

@@ -299,7 +299,7 @@ export function Desktop() {
 
   return (
     <main
-      className="relative h-screen w-screen overflow-hidden bg-desk"
+      className="relative h-screen w-screen overflow-clip bg-desk"
       data-possessed={possessed ? 'true' : 'false'}
       data-ready={ready ? 'true' : 'false'}
     >

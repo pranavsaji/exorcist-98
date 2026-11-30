@@ -992,14 +992,14 @@ await step('narrow screen (390x844): hero and results summary fit with no horizo
   await p2.waitForSelector('main[data-possessed="false"]', { timeout: 5000 });
   const sum = await p2.evaluate(() => {
     const s = document.querySelector('[data-testid="results-summary"]').getBoundingClientRect();
-    return { s: [Math.round(s.left), Math.round(s.right)], vw: innerWidth, scroll: document.documentElement.scrollWidth };
+    return { s: [Math.round(s.left), Math.round(s.right)], vw: innerWidth, scroll: document.documentElement.scrollWidth, mainScroll: document.querySelector('main').scrollLeft };
   });
   await p2.screenshot({ path: `${SHOTS}/08c-mobile-results.png` });
   await p2.addScriptTag({ content: axeSource });
   const v = await p2.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(' ').slice(0, 120) })));
   axeReports.push({ label: 'results-summary-390px', violations: v });
   await c2.close();
-  if (sum.s[0] < 0 || sum.s[1] > sum.vw || sum.scroll > sum.vw) throw new Error('summary does not fit: ' + JSON.stringify(sum));
+  if (sum.s[0] < 0 || sum.s[1] > sum.vw || sum.scroll > sum.vw || sum.mainScroll !== 0) throw new Error('summary does not fit: ' + JSON.stringify(sum));
   return `hero ${JSON.stringify(hero)}; summary ${JSON.stringify(sum)}; ${v.length} axe violation types`;
 });
 
