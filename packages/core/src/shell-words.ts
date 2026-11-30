@@ -1,74 +1,26 @@
 /**
- * shell-words.ts (CM-2, CM-3): split one shell command line into segments of
- * words, without running anything. Quotes and backslashes are honoured;
- * `;`, `&&`, `||`, `|`, `&`, parentheses and newlines end a segment; a
- * redirection (`> file`, `2>&1`, `< file`) is dropped. A word that holds `$`,
- * a backtick, a glob character or a leading `~` cannot be expanded safely
+ * shell-words.ts (CM-2, CM-3, HK-1): split one shell command line into segments of words, without
+ * running anything. A thin view over the complete parser in shell-parse.ts: quotes, backslashes,
+ * comments (a `#` at the start of a word), substitutions and here-documents are followed there; here
+ * a command is its `VAR=value` words, then its words. A redirection and its target are dropped.
+ * A word that holds `$`, a backtick, a glob character or a leading `~` cannot be expanded safely
  * without a shell, so `isPlainWord` says no to it.
  *
- * An unclosed quote or a trailing backslash is `{ ok: false }`. Never throws.
+ * A line that cannot be parsed to the end (an unclosed quote, a trailing backslash, an unbalanced
+ * substitution, over the size cap) is `{ ok: false }`. Never throws.
  */
-export type ShellSplit = { ok: true; segments: string[][] } | { ok: false };
-const MAX_COMMAND_CHARS = 65_536;
-const REDIRECT = /^\d*[<>]+&?\d*-?$/;
-const REDIRECT_WITH_TARGET = /^\d*[<>]+&?[^\s<>]/;
+import { MAX_COMMAND_CHARS, parseShell } from './shell-parse.js';
+
+export type ShellSplit = { ok: true; segments: string[][] } | { ok: false; reason?: string };
+export { MAX_COMMAND_CHARS };
+
 export function splitShell(command: string): ShellSplit {
-  if (command.length > MAX_COMMAND_CHARS) return { ok: false };
-  const segments: string[][] = [];
-  let words: string[] = [];
-  let cur = '';
-  let started = false;
-  let quote: '"' | "'" | null = null;
-  const endWord = (): void => {
-    if (started) words.push(cur);
-    cur = '';
-    started = false;
-  };
-  const endSegment = (): void => {
-    endWord();
-    const kept: string[] = [];
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i] ?? '';
-      if (REDIRECT.test(w)) { i += 1; continue; } // `>` then its target
-      if (REDIRECT_WITH_TARGET.test(w)) continue; // `2>/dev/null`, `>out`
-      kept.push(w);
-    }
-    if (kept.length > 0) segments.push(kept);
-    words = [];
-  };
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i] ?? '';
-    if (quote === "'") {
-      if (c === "'") quote = null;
-      else cur += c;
-      continue;
-    }
-    if (quote === '"') {
-      if (c === '"') quote = null;
-      else if (c === '\\' && i + 1 < command.length && /["\\$`]/.test(command[i + 1] ?? '')) { cur += command[i + 1] ?? ''; i += 1; } else cur += c;
-      continue;
-    }
-    if (c === '\\') {
-      if (i + 1 >= command.length) return { ok: false };
-      cur += command[i + 1] ?? '';
-      started = true;
-      i += 1;
-    } else if (c === "'" || c === '"') {
-      quote = c;
-      started = true;
-    } else if (c === ' ' || c === '\t') {
-      endWord();
-    } else if (c === ';' || c === '\n' || c === '|' || c === '&' || c === '(' || c === ')') {
-      // `2>&1` and `&>`: an ampersand next to a redirection stays part of the word
-      if (c === '&' && (/[<>]$/.test(cur) || command[i + 1] === '>')) { cur += c; started = true; continue; }
-      endSegment();
-    } else {
-      cur += c;
-      started = true;
-    }
-  }
-  if (quote !== null) return { ok: false };
-  endSegment();
+  const p = parseShell(command);
+  if (!p.ok) return { ok: false, reason: p.reason };
+  const segments = p.commands
+    .filter((c) => !c.sub)
+    .map((c) => [...c.assigns.map((a) => `${a.name}=${a.value.text}`), ...c.words.map((w) => w.text)])
+    .filter((s) => s.length > 0);
   return { ok: true, segments };
 }
 /** A word that is a literal path or name: no variable, command substitution, glob or home shortcut. */

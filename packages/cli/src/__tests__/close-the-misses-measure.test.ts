@@ -92,8 +92,8 @@ describe('CM-6 finish', () => {
   it('CM-6.1 KNOWN_LIMITATIONS closes the lifecycle miss and keeps what is open', () => {
     const t = read('docs/KNOWN_LIMITATIONS.md');
     expect(t).toMatch(/\| L-063 \|[^\n]*Fixed/);
-    expect(t).toMatch(/\| L-064 \|[^\n]*Open/);
-    expect(t).toMatch(/\| L-065 \|[^\n]*Partly fixed/);
+    expect(t).toMatch(/\| L-064 \|[^\n]*Fixed \(m18-hooks\)/);
+    expect(t).toMatch(/\| L-065 \|[^\n]*Fixed \(m18-hooks/);
     expect(t).toMatch(/\| L-066 \|[^\n]*Open/);
   });
   it('CM-6.2 How-Kiro, the README and the log carry the result, and the brief is moved', () => {

@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import { decideEnvWrite, envWriteBlockMessage, loadEnvValues } from '@exorcist-98/core';
+import { decideEnvWrite, envWriteBlockMessage, loadEnvKeys, loadEnvValues } from '@exorcist-98/core';
 import type { Io } from '../util.js';
 export const GUARD_ENV_WRITE_HELP = `Usage: exorcist guard-env-write   (Kiro hook helper)
 Reads a Kiro PreToolUse hook event for a file write (fs_write, str_replace) from
@@ -18,8 +18,9 @@ function projectDir(event: unknown): string {
 export function guardEnvWriteCommand(stdin: string, io: Io): number {
   let event: unknown;
   try { event = JSON.parse(stdin); } catch { return 0; }
-  const envValues = loadEnvValues(projectDir(event));
-  const decision = decideEnvWrite(event, envValues);
+  const cwd = projectDir(event);
+  const envValues = loadEnvValues(cwd);
+  const decision = decideEnvWrite(event, envValues, { cwd, envKeys: loadEnvKeys(cwd) });
   if (!decision.block) return 0;
   io.err(envWriteBlockMessage(decision, envValues));
   return 2;

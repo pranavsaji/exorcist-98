@@ -221,7 +221,7 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
         ? 'PreToolUse on read tools: WRITTEN DISABLED, because the published version in the default command has no on-access command (pass --bin with a newer build, then set "enabled": true)'
         : 'PreToolUse on read tools: blocks reading a file that hides instructions for the AI',
       body: hook('exorcist-on-access', 'Scan a file for instructions aimed at the AI before the agent reads it. Exit code 2 blocks the read.', {
-        trigger: 'PreToolUse', matcher: 'read|readFile|read_file|readCode|fs_read|readMultipleFiles',
+        trigger: 'PreToolUse', matcher: 'read|readFile|read_file|readCode|fs_read|readMultipleFiles|grep|grep_search|grepSearch|file_search|fileSearch|glob|list_directory|listDirectory|code',
         action: { type: 'command', command: `${HOOK_RUNNER} ${bin} on-access` }, timeout: 15,
         ...(onAccessOff ? { enabled: false } : {}),
       }),
@@ -253,7 +253,7 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
         ? 'PreToolUse on web_fetch: WRITTEN DISABLED, because the published version in the default command has no guard-web-fetch command (pass --bin with a newer build, then set "enabled": true)'
         : 'PreToolUse on web_fetch: blocks a fetch whose address holds a secret, canary or .env value',
       body: hook('exorcist-guard-web-fetch', 'Blocks the web_fetch tool when the address holds a secret (key or token), a canary token, or a value from a .env file of this project. Exit code 2 blocks the fetch; the reason names the kind of value and the host, never the value.', {
-        trigger: 'PreToolUse', matcher: 'web_fetch|webFetch',
+        trigger: 'PreToolUse', matcher: 'web_fetch|webFetch|remote_web_search|web_search|webSearch|shell|execute_bash|executeBash|run_command|bash',
         action: { type: 'command', command: `${HOOK_RUNNER} ${bin} guard-web-fetch` }, timeout: 15,
         ...(webFetchOff ? { enabled: false } : {}),
       }),
@@ -264,7 +264,7 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
         ? 'PreToolUse on write tools: WRITTEN DISABLED, because the published version in the default command has no guard-env-write command (pass --bin with a newer build, then set "enabled": true)'
         : 'PreToolUse on write tools: blocks writing a .env value into any other file',
       body: hook('exorcist-guard-env-write', 'Blocks the write tools (fs_write, str_replace) when the text to be written holds a value from a .env file of this project and the destination is not itself a .env file. Exit code 2 blocks the write; the reason names the file, never the value.', {
-        trigger: 'PreToolUse', matcher: 'write|fs_write|str_replace',
+        trigger: 'PreToolUse', matcher: 'write|fs_write|str_replace|shell|execute_bash|executeBash|run_command|bash',
         action: { type: 'command', command: `${HOOK_RUNNER} ${bin} guard-env-write` }, timeout: 15,
         ...(envWriteOff ? { enabled: false } : {}),
       }),

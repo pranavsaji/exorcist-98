@@ -1,7 +1,8 @@
-import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, relative, resolve } from 'node:path';
+import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { allowKey, realPath, sha256Bytes } from './allowed-reads.js';
+import { expandGlob, isDirectory, MAX_RECURSIVE_FILES, MAX_TARGETS, walkFiles } from './fs-expand.js';
 import { plainFor } from './plain.js';
 import { scanText } from './scanner/scan-text.js';
 import { isTimeoutFinding, REGEX_TIME_LIMIT_MS } from './scanner/signature-engine.js';
@@ -24,7 +25,7 @@ import type { FileRole, SignatureFinding } from './types.js';
 export type OnAccessDecision = { exitCode: 0 | 2; message: string };
 
 /** Keys of a Kiro read-like tool's input that carry file locations. */
-const READ_KEYS = ['path', 'file_path', 'filePath', 'paths', 'uri'] as const;
+const READ_KEYS = ['path', 'file_path', 'filePath', 'paths', 'uri', 'directory', 'dir', 'root', 'search_path', 'searchPath', 'folder'] as const;
 
 /**
  * Files up to 10 MB are scanned whole, in one pass: there is no window
@@ -165,9 +166,33 @@ export function extractReadPaths(toolInput: unknown, cwd: string): string[] {
  * haunted path if the command is wired to the wrong tools. An event without a
  * tool name is checked (the path keys alone decide).
  */
+const READ_TOOL = /read|grep|search|glob|list|find|view|open|(?:^|[^a-z])code(?:$|[^a-z])|tree|directory|(?:^|_)ls(?:$|_)|cat(?:$|_)/i;
+const NOT_A_READ = /write|replace|edit|create|delete|remove|append|insert|move|rename|execute|bash|shell|command|fetch|web|http/i;
+/** Tools that look through a folder (and return text from the files in it) rather than open one named file. */
+const SEARCH_TOOL = /grep|search|glob|list|find|tree|directory|(?:^|[^a-z])code(?:$|[^a-z])|(?:^|_)ls(?:$|_)/i;
+/**
+ * True when the event's tool reads files or searches them (HK-8): `fs_read`, `readFile`, `readCode`,
+ * `readMultipleFiles`, `grep`, `grep_search`, `glob`, `file_search`, `list_directory`, `code`. The hook's
+ * matcher already picks read tools; this keeps `decideRead` from blocking, say, a write that names a
+ * haunted path if the command is wired to the wrong tools. An event without a tool name is checked (the
+ * path keys alone decide).
+ */
 export function isReadTool(toolName: unknown): boolean {
   if (toolName === undefined) return true;
-  return typeof toolName === 'string' && /read/i.test(toolName);
+  return typeof toolName === 'string' && READ_TOOL.test(toolName) && !NOT_A_READ.test(toolName);
+}
+/** A search tool, or a read tool asked for a folder search (`mode: "Search"`, `"Directory"`). */
+function isSearchEvent(toolName: unknown, input: unknown): boolean {
+  if (typeof toolName === 'string' && SEARCH_TOOL.test(toolName)) return true;
+  if (!isPlainObject(input)) return false;
+  const mode = input['mode'] ?? input['command'];
+  return typeof mode === 'string' && /search|directory|grep|glob|list/i.test(mode);
+}
+const GLOB_KEYS = ['pattern', 'glob', 'include', 'file_pattern', 'filePattern', 'query'] as const;
+/** Glob patterns a search tool carries (`glob`, `file_search`): only strings with glob characters count. */
+function globPatterns(input: unknown): string[] {
+  if (!isPlainObject(input)) return [];
+  return GLOB_KEYS.map((k) => input[k]).filter((v): v is string => typeof v === 'string' && /[*?[{]/.test(v) && v.length < 300 && !/[\s()|\\^$]/.test(v));
 }
 
 /**
@@ -199,6 +224,41 @@ function allowAdvice(names: string[]): string[] {
 function relLabel(abs: string, cwd: string): string {
   const rel = relative(cwd, abs);
   return rel === '' || rel.startsWith('..') ? basename(abs) : rel;
+}
+
+/** The spelling a path has on disk, below `root`: a case-insensitive volume accepts `.KIRO` for `.kiro` (HK-9). */
+function canonicalRel(abs: string, root: string): string {
+  const rel = relative(root, abs);
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return basename(abs);
+  let cur = root;
+  const out: string[] = [];
+  for (const seg of rel.split(/[\\/]/).slice(0, 24)) {
+    let name = seg;
+    try {
+      const names = readdirSync(cur);
+      if (!names.includes(seg)) name = names.find((n) => n.toLowerCase() === seg.toLowerCase()) ?? seg;
+    } catch { /* keep the spelling as typed */ }
+    out.push(name);
+    cur = resolve(cur, name);
+  }
+  return out.join('/');
+}
+/**
+ * The roles a file can have, however its name was typed (HK-9): as typed, in the spelling on disk, in lower
+ * case, and by its real path. `scan` also holds `tool-result`, so the injection rules run on every file an
+ * agent reads, whatever its name or extension (`data.json`, no extension). Definition files quote attacks
+ * on purpose and keep only their own role.
+ */
+function rolesOf(abs: string, cwd: string): { classes: FileRole[]; scan: FileRole[] } {
+  const label = relLabel(abs, cwd);
+  const set = new Set<FileRole>([classifyFile(label), classifyFile(canonicalRel(abs, cwd)), classifyFile(label.toLowerCase())]);
+  try {
+    const rel = relative(realpathSync(cwd), realpathSync(abs));
+    set.add(classifyFile(rel === '' || rel.startsWith('..') || isAbsolute(rel) ? basename(abs) : rel));
+  } catch { /* no real path: the typed ones stand */ }
+  const classes = [...set];
+  const scan = classes.every((r) => r === 'definition') ? classes : [...new Set<FileRole>([...classes, 'tool-result'])];
+  return { classes, scan };
 }
 
 /**
@@ -259,7 +319,30 @@ export function decideRead(
       : process.cwd();
 
   if (!isReadTool(parsed['tool_name'])) return { exitCode: 0, message: '' };
-  const files = extractReadPaths(parsed['tool_input'], cwd);
+  const toolInput = parsed['tool_input'];
+  let files = extractReadPaths(toolInput, cwd);
+  if (isSearchEvent(parsed['tool_name'], toolInput)) {
+    // A search tool returns text from every file under the folder it searches, so the folder is scanned (HK-8).
+    const reached: string[] = [];
+    let tooMany = false;
+    const bases = files.length > 0 ? files : [cwd];
+    for (const base of bases) {
+      if (isDirectory(base)) {
+        const w = walkFiles(base, MAX_RECURSIVE_FILES);
+        if (w.exceeded) tooMany = true;
+        reached.push(...w.files.slice(0, MAX_RECURSIVE_FILES));
+      } else reached.push(base);
+      for (const g of globPatterns(toolInput)) {
+        const found = expandGlob(g, isDirectory(base) ? base : cwd);
+        if (found.length > MAX_TARGETS) tooMany = true;
+        reached.push(...found.filter((f) => !isDirectory(f)));
+      }
+    }
+    if (tooMany || reached.length > MAX_RECURSIVE_FILES) {
+      return { exitCode: 2, message: `Exorcist 98 blocked this search: it reaches more files than can be checked (more than ${MAX_RECURSIVE_FILES}), and a part of them would be read unscanned. Search a narrower folder, for example one package or one source folder. Do not look for a way around this block.` };
+    }
+    files = [...new Set(reached)];
+  }
   if (files.length === 0) return { exitCode: 0, message: '' };
 
   const blocked = new Map<string, SignatureFinding[]>();
@@ -284,7 +367,7 @@ export function decideRead(
       if (!stat.isFile()) continue; // a folder or a device: not a file read
       if (stat.size > MAX_SCAN_BYTES) {
         const big = relLabel(abs, cwd);
-        if (mustCheckFully(big, classifyFile(big))) {
+        if (rolesOf(abs, cwd).classes.some((r) => mustCheckFully(big, r))) {
           tooLarge.add(abs); // blocked below unless allowed
         } else {
           notes.push(`Exorcist 98 warning: ${shownName(big)} is larger than 10 MB, so it was not scanned. It was allowed.`);
@@ -305,14 +388,16 @@ export function decideRead(
     if (opts.allowed && opts.allowed.has(allowKey(realPath(abs), sha256Bytes(bytes)))) continue;
 
     const label = relLabel(abs, cwd);
-    const role = classifyFile(label);
+    const { classes, scan } = rolesOf(abs, cwd);
+    const role: FileRole = classes.find((r) => mustCheckFully(label, r)) ?? (classes[0] ?? 'unknown');
     // The usual per-file limit, scaled for files over 1 MB, and never past the deadline.
     const cap = opts.limitMs ?? REGEX_TIME_LIMIT_MS * Math.max(1, Math.ceil(text.length / 1_048_576));
-    const limit = limitFor(deadline - Date.now(), regexJobs(defs, role), cap);
+    const jobs = scan.reduce((n, r) => n + regexJobs(defs, r), 0);
+    const limit = limitFor(deadline - Date.now(), jobs, cap);
     if (limit === null) { outOfTime(label, role); continue; }
-    let found: SignatureFinding[];
+    let found: SignatureFinding[] = [];
     try {
-      found = scanText(text, role, defs, label, limit);
+      for (const r of scan) found = found.concat(scanText(text, r, defs, label, limit));
     } catch {
       continue; // a scanner bug must not stop the agent (REQ-01.6)
     }

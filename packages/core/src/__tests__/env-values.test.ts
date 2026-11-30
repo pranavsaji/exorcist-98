@@ -33,11 +33,11 @@ describe('loadEnvValues', () => {
     expect(loadEnvValues(join(tmpdir(), 'x98-env-does-not-exist'))).toEqual([]);
   });
 
-  it('CT-14: does not read .env* files from subfolders', () => {
+  it('CT-14 / m18 HK-13: reads .env* files from subfolders too', () => {
     const dir = workspace({});
     mkdirSync(join(dir, 'sub'));
     writeFileSync(join(dir, 'sub', '.env'), 'A_KEY=EXAMPLE_TOKEN_DO_NOT_USE\n');
-    expect(loadEnvValues(dir)).toEqual([]);
+    expect(loadEnvValues(dir)).toEqual(['EXAMPLE_TOKEN_DO_NOT_USE']);
   });
 
   it('CT-14: drops values that repeat across files', () => {

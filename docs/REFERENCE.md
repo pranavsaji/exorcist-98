@@ -41,6 +41,10 @@ Attackers hide instructions in invisible Unicode, HTML comments, base64 blobs or
 
 Around those three: an **on-access hook** that scans a file *before* Kiro's agent reads it, **canary traps**, a team lockfile for MCP tools (**`exorcist.lock`**), a **Haunted House Map** of risky server combinations, **signed definition updates**, a **Kiro Crew** app that patrols your folders every night, and an optional **AI layer** for reworded attacks no pattern can catch.
 
+## The Kiro hook guards fail closed
+
+The hooks that `exorcist init --kiro` writes (`guard-run-scripts`, `guard-shell-read`, `on-access`, `guard-web-fetch`, `guard-env-write`, `guard-mcp-write`, `guard-commit`) share one shell parser. A shell command is let through only when it is fully understood: it parses to the end, every program is known, and wrappers, `-c` strings, substitutions, pipes into a shell, `eval`, `xargs` and `find -exec` are followed. Anything else is blocked with a reason and what to do instead (run the script's file directly, use the read tool); the user can approve by running the command themselves. The scripts a package manager command would run are checked in every workspace package it selects, with every lifecycle hook; shell readers and Kiro's search tools are scanned the way `on-access` scans a read; env values are matched in every encoding and may only go into an ignored local env file; fetches, searches and shell network tools are checked, also for a secret sent in pieces; a commit is recognised through wrappers and aliases. Spec: `.kiro/specs/m18-hooks/`.
+
 ## A tour of the app
 
 ### Full System Scan and results
@@ -267,7 +271,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 
 ## Measured, not claimed
 
-- **Tests:** <!--f:tests-->2,945<!--/f--> tests in <!--f:testFiles-->199<!--/f--> files (unit, <!--f:propertyTests-->221<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->45<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
+- **Tests:** <!--f:tests-->2,983<!--/f--> tests in <!--f:testFiles-->200<!--/f--> files (unit, <!--f:propertyTests-->221<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->45<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
 - **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->54<!--/f--> of <!--f:benchmarkAttacks-->54<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->48<!--/f--> of <!--f:benchmarkBenign-->48<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
