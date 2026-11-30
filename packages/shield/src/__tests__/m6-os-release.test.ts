@@ -324,6 +324,9 @@ describe('m6-os-release: blockedReason', () => {
     expect(blockedReason({}, 'linux')).toMatch(/not a Mac/u);
     expect(blockedReason({}, 'win32')).toMatch(/not a Mac/u);
     expect(blockedReason({ VITEST: 'true' }, 'darwin')).toMatch(/test run/u);
+    // The test-run and CI guards come first on every platform (the Linux CI run logs the same reason as a Mac).
+    expect(blockedReason({ VITEST: 'true' }, 'linux')).toMatch(/test run/u);
+    expect(blockedReason({ CI: 'true' }, 'win32')).toMatch(/CI run/u);
     expect(blockedReason({ CI: 'true' }, 'darwin')).toMatch(/CI run/u);
     expect(blockedReason({ EXORCIST_OS_AUTH: 'off' }, 'darwin')).toMatch(/EXORCIST_OS_AUTH=off/u);
   });

@@ -26,9 +26,9 @@ export function blockedReason(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): string | null {
-  if (platform !== 'darwin') return 'this is not a Mac, so the system prompt (Touch ID or login password) is not available';
   if (env['VITEST']) return 'this is a test run, so no system prompt is shown';
   if (env['CI']) return 'this is a CI run, so no system prompt is shown';
+  if (platform !== 'darwin') return 'this is not a Mac, so the system prompt (Touch ID or login password) is not available';
   if (env['EXORCIST_OS_AUTH'] === 'off') return 'OS verification was turned off with EXORCIST_OS_AUTH=off';
   return null;
 }
