@@ -803,8 +803,8 @@ describe('exorcist shield, end to end through the real command', () => {
     expect(JSON.stringify(held['result'])).toContain('EX-027');
     expect(readFileSync(logB, 'utf8')).toBe('');
     expect(b.err()).toContain('EX-027 Lethal trifecta in this session');
-    // No system prompt and no desktop notification here, so no code can be shown out of band: the call stays refused.
-    expect(b.err()).toContain('no out-of-band way');
+    // No system prompt here, and no code is shown by default (m18-fixup3): the call stays refused.
+    expect(b.err()).toContain('Held calls stay refused');
     expect(JSON.stringify(held['result'])).toContain('Do not try to release it yourself');
     // The shared state holds facts only.
     const folder = join(dir, 'sessions', 'e2e-session');
