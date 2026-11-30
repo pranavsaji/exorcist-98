@@ -45,6 +45,8 @@ import { cleanText } from './notify.js';
 import { eventHash, loadOrCreateGenesis, readHead, writeHeadAtomic } from './chain.js';
 import { holderAlive, processStart } from './procstart.js';
 import type { Aliveness } from './procstart.js';
+import { resolveLogLocation } from './log-location.js';
+import type { LocationDeps, LogLocation } from './log-location.js';
 
 export const eventsPath = (dir: string): string => join(dir, 'events.jsonl');
 export const oldEventsPath = (dir: string): string => join(dir, 'events.1.jsonl');
@@ -184,6 +186,8 @@ export type EventLogOptions = {
   /** Process checks for the lock and the start event, injectable for tests. */
   alive?: Aliveness;
   startOf?: (pid: number) => string | null;
+  /** Where the log folder is decided (m19-log): probes injectable for tests. Default: the real file-system check. */
+  location?: LocationDeps;
 };
 
 /** About 2.4 s of waiting in all, enough to ride out a loaded machine: the critical section lasts well under a millisecond, so this only runs out when a lock is truly stuck. */
@@ -281,6 +285,11 @@ function withLock<T>(lock: string, attempts: number, fn: () => T, d: LockDeps = 
  */
 export class EventLog {
   readonly path: string;
+  /** The folder that holds the log, its lock and its chain files: the state folder, or a local folder when that one is on a network drive (m19-log). */
+  readonly logDir: string;
+  private loc: LogLocation;
+  private prepared = false;
+  private readonly locDeps: LocationDeps;
   private readonly old: string;
   private readonly lock: string;
   private readonly maxBytes: number;
@@ -292,14 +301,19 @@ export class EventLog {
   private readonly lockAttempts: number;
   private readonly lockDeps: { alive?: Aliveness; startOf?: (pid: number) => string | null };
   private sessionKey: string | undefined;
+  /** Set while the final "logging is off" event is written: the anchor then carries the time. */
+  private offSince: string | undefined;
   /** Events not written because the file was full and could not be rotated. */
   dropped = 0;
   problem: string | null = null;
 
   constructor(readonly dir: string, o: EventLogOptions) {
-    this.path = eventsPath(dir);
-    this.old = oldEventsPath(dir);
-    this.lock = lockPath(dir);
+    this.locDeps = o.location ?? {};
+    this.loc = resolveLogLocation(dir, this.locDeps);
+    this.logDir = this.loc.ok ? this.loc.dir : dir;
+    this.path = eventsPath(this.logDir);
+    this.old = oldEventsPath(this.logDir);
+    this.lock = lockPath(this.logDir);
     this.maxBytes = o.maxBytes ?? MAX_EVENT_BYTES;
     this.pid = o.pid ?? process.pid;
     this.server = cleanText(o.server, NAME_CHARS);
@@ -339,6 +353,8 @@ export class EventLog {
     if (!parsed.success) { this.fail(`an event did not validate (${parsed.error.issues[0]?.message ?? 'invalid'})`); return false; }
     try {
       mkdirSync(this.dir, { recursive: true });
+      const ready = this.prepare();
+      if (ready !== null) { this.fail(ready); return false; }
       if (this.chain) {
         // One critical section per event: read head, compute, append, write head.
         const r = withLock(this.lock, this.lockAttempts, () => this.writeChained(parsed.data), this.lockDeps);
@@ -355,6 +371,41 @@ export class EventLog {
       this.fail(`${this.path} could not be written (${code(err)})`);
       return false;
     }
+  }
+
+  /** Whether the log is in a local folder instead of the state folder, and why (m19-log). */
+  get moved(): { reason: string } | null {
+    return this.loc.ok && this.loc.moved ? { reason: this.loc.reason ?? '' } : null;
+  }
+
+  /** The folder of the log as decided now, for the line the Shield logs (an error when the folder was refused). */
+  get location(): LogLocation {
+    return this.loc;
+  }
+
+  /** Make the local folder (mode 0700) and check it before the first write. A problem in words, or null. */
+  private prepare(): string | null {
+    if (!this.loc.ok) return this.loc.error;
+    if (!this.loc.moved || this.prepared) return null;
+    const r = resolveLogLocation(this.dir, { ...this.locDeps, create: true });
+    if (!r.ok) { this.loc = r; return r.error; }
+    if (r.dir !== this.logDir) return 'the event log folder changed since the Shield started';
+    this.prepared = true;
+    return null;
+  }
+
+  /**
+   * The final event when the user-level setting turns logging off (LG-2.4): written chained, and the anchor
+   * records the time. Written once: when the anchor already holds the time, nothing is added. Returns the time.
+   */
+  writeOff(): { time: string; written: boolean } {
+    const known = readAnchor(this.dir);
+    if (known.ok && known.anchor?.eventsOffSince !== undefined) return { time: known.anchor.eventsOffSince, written: false };
+    const time = this.now().toISOString();
+    this.offSince = time;
+    const written = this.write({ kind: 'alert', severity: 'medium', ruleId: 'SHIELD', message: `Event logging was turned off by your user-level config ("events": "off") at ${time}. No later events are written by a Shield.` });
+    this.offSince = undefined;
+    return { time, written };
   }
 
   private encode(e: ShieldEvent): Buffer | null {
@@ -385,9 +436,9 @@ export class EventLog {
 
   /** The chained write, with the lock held. Falls back to an unchained line when the chain files are unusable. */
   private writeChained(event: ShieldEvent): boolean {
-    const g = loadOrCreateGenesis(this.dir, this.random);
+    const g = loadOrCreateGenesis(this.logDir, this.random);
     if (!g.ok) { this.fail(g.error); return this.append(this.encode(event), true); }
-    const h = readHead(this.dir);
+    const h = readHead(this.logDir);
     // A damaged head counts as "no head yet": the verifier then reports the break instead of the writer hiding it.
     if (!h.ok) this.fail(h.error);
     const head = h.ok ? h.value : null;
@@ -401,14 +452,14 @@ export class EventLog {
     const chained = ShieldEventSchema.safeParse({ ...event, seq, prev, hash });
     if (!chained.success) { this.fail('a chained event did not validate'); return false; }
     if (!this.append(this.encode(chained.data), true)) return false;
-    const w = writeHeadAtomic(this.dir, { v: 1, genesis: g.value, seq, hash });
+    const w = writeHeadAtomic(this.logDir, { v: 1, genesis: g.value, seq, hash });
     if (!w.ok) this.fail(w.error);
     else if (drift) {
       // The log was changed by someone other than a Shield. Do not move the anchor: it keeps the true end of the history.
       this.fail('the event log no longer matches the anchor kept outside the state folder (it was edited or replaced), so the anchor was not moved. Run: exorcist console --verify');
     } else {
       // MS-9: the head is also written, signed, outside the state folder, so a rewrite of the whole folder shows.
-      const anchorProblem = writeAnchor(this.dir, { seq, hash });
+      const anchorProblem = writeAnchor(this.dir, { seq, hash }, this.offSince !== undefined ? { eventsOffSince: this.offSince } : {});
       if (anchorProblem !== null) this.fail(anchorProblem);
     }
     return true;
@@ -495,9 +546,11 @@ export class EventTail {
   private readonly path: string;
   private readonly old: string;
 
-  constructor(readonly dir: string) {
-    this.path = eventsPath(dir);
-    this.old = oldEventsPath(dir);
+  constructor(readonly dir: string, deps: LocationDeps = {}) {
+    // The log folder is derived from the state folder here, never read from the pointer file (LG-1.8). A refused folder reads as empty.
+    const loc = resolveLogLocation(dir, deps);
+    this.path = loc.ok ? eventsPath(loc.dir) : join(dir, 'events.refused');
+    this.old = loc.ok ? oldEventsPath(loc.dir) : join(dir, 'events.1.refused');
   }
 
   read(): ShieldEvent[] {

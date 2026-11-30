@@ -73,6 +73,12 @@ export const PolicySchema = z
      * that asks for it is ignored with a note.
      */
     sessionRelease: z.enum(['os', 'terminal', 'notification-code']).optional(),
+    /**
+     * The event log (m19-log, LG-2). `off` stops the Shield writing events after one final event that says so.
+     * Only the USER-LEVEL policy can set it: a project policy that sets `events` is ignored with a note, and the
+     * environment variable EXORCIST_EVENTS is ignored (an MCP config can set a server's environment).
+     */
+    events: z.enum(['on', 'off']).optional(),
   })
   .strict();
 
@@ -173,6 +179,10 @@ export function loadPolicy(path: string): PolicyResult {
     if (project.raw['sessionRelease'] === 'notification-code') {
       delete project.raw['sessionRelease'];
       notes.push(`Ignored "sessionRelease": "notification-code" in ${path}: only your user-level policy can turn on release by a code in a desktop notification, because the notification database can be read by any program of your user.`);
+    }
+    if (project.raw['events'] !== undefined) {
+      delete project.raw['events'];
+      notes.push(`Ignored "events" in ${path}: only your user-level policy can turn the event log off, so a repository cannot switch it off.`);
     }
     if (isSigned(path, text)) {
       merged = { ...merged, ...project.raw };
