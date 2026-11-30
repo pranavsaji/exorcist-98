@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { SeverityBadge } from './SeverityBadge';
+import { revealName } from '@/lib/snippet';
 import type { Capability, ConfigMapMsg, HauntedMapMsg, MapGhostMsg } from '@/lib/protocol';
 
 // The Haunted House Map (m5-trifecta, REQ-03.2): the three rooms of the
@@ -269,7 +270,8 @@ export function orderConfigs(configs: readonly ConfigMapMsg[]): ConfigMapMsg[] {
 }
 
 export function HauntedHouseMap({ map }: { map: HauntedMapMsg }) {
-  const configs = orderConfigs(map.configs);
+  // WB-5: a config file name that hides characters shows them.
+  const configs = orderConfigs(map.configs).map((c) => ({ ...c, file: revealName(c.file) }));
   const [index, setIndex] = useState(0);
   const selectId = useId();
   const current = configs[Math.min(index, configs.length - 1)];

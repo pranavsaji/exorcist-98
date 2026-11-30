@@ -39,6 +39,6 @@ describe('W-003 scan limits', () => {
     expect(clientKey(new Headers({ 'fly-client-ip': '203.0.113.7' }), {})).toBe('203.0.113.7');
     expect(clientKey(new Headers({ 'x-forwarded-for': '203.0.113.7' }), {})).toBe('shared');
     expect(clientKey(new Headers({ 'fly-client-ip': '<script>' }), {})).toBe('shared');
-    expect(clientKey(new Headers({ 'x-real-ip': '2001:db8::1' }), { EXORCIST_CLIENT_IP_HEADER: 'X-Real-IP' })).toBe('2001:db8::1');
+    expect(clientKey(new Headers({ 'x-real-ip': '2001:db8::1' }), { EXORCIST_CLIENT_IP_HEADER: 'X-Real-IP' })).toBe('2001:db8:0:0::/64'); // WB-2: keyed by its /64
   });
 });

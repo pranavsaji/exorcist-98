@@ -515,10 +515,42 @@ export type TextVerdict = {
 };
 
 /**
+ * What judging one text came to (m18-web, WB-3). `benign`: the first model
+ * called it benign, or the judge did. `inconclusive`: a model said the text
+ * was not benign but the judge's answer could not be used (it did not parse,
+ * or its quote is not in the text), so nobody can say it is clean.
+ */
+export type TextJudgement =
+  | { kind: "benign" }
+  | { kind: "verdict"; verdict: TextVerdict }
+  | { kind: "inconclusive" };
+
+export async function judgeTextDetailed(
+  text: string,
+  label: string,
+  client: BedrockClient,
+  maskedUpstream = 0,
+): Promise<TextJudgement> {
+  const span = text.slice(0, MAX_JUDGED_CHARS);
+  if (span.trim().length === 0) return { kind: "benign" };
+  const triage = await classify(client, "haiku", buildHeuristicPrompt(span, "", label, generateNonce()), maskedUpstream);
+  // No usable triage answer (the call failed or the answer did not parse): never "clean".
+  if (!triage) return { kind: "inconclusive" };
+  if (triage.verdict === "benign") return { kind: "benign" };
+  const verdict = await classify(client, "sonnet", buildHeuristicPrompt(span, "", label, generateNonce(), triage), maskedUpstream);
+  if (!verdict) return { kind: "inconclusive" };
+  if (verdict.verdict === "benign") return { kind: "benign" };
+  const loc = locateQuote(span, verdict.quoted_span);
+  if (!loc) return { kind: "inconclusive" };
+  return { kind: "verdict", verdict: { verdict: verdict.verdict, threatClass: verdict.threat_class, span: loc.shown, rationale: verdict.rationale } };
+}
+
+/**
  * Judge one short text with no signature hit to go on (S-009), such as a tool
  * description the Shield sees for the first time: triage, then the judge. The
  * model only labels; the caller decides what a label means. `null` is "no
- * finding" (benign, unparseable, or a span not found in the text).
+ * finding" (benign, unparseable, or a span not found in the text); callers
+ * that must tell those apart use `judgeTextDetailed`.
  */
 export async function judgeText(
   text: string,
@@ -526,13 +558,6 @@ export async function judgeText(
   client: BedrockClient,
   maskedUpstream = 0,
 ): Promise<TextVerdict | null> {
-  const span = text.slice(0, MAX_JUDGED_CHARS);
-  if (span.trim().length === 0) return null;
-  const triage = await classify(client, "haiku", buildHeuristicPrompt(span, "", label, generateNonce()), maskedUpstream);
-  if (!triage || triage.verdict === "benign") return null;
-  const verdict = await classify(client, "sonnet", buildHeuristicPrompt(span, "", label, generateNonce(), triage), maskedUpstream);
-  if (!verdict || verdict.verdict === "benign") return null;
-  const loc = locateQuote(span, verdict.quoted_span);
-  if (!loc) return null;
-  return { verdict: verdict.verdict, threatClass: verdict.threat_class, span: loc.shown, rationale: verdict.rationale };
+  const r = await judgeTextDetailed(text, label, client, maskedUpstream);
+  return r.kind === "verdict" ? r.verdict : null;
 }

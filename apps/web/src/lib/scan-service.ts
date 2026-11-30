@@ -3,7 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { exorciseRepo, fetchGithubRepo, readZip, redactFinding, redactPatchKeyLines, redactSecretLines, registryLookup, scanRepo, toUnifiedDiff, walkRepo, writeEntries } from "@exorcist-98/core";
+import { exorciseRepo, fetchGithubRepo, readZipAsync, redactFinding, redactPatchKeyLines, redactSecretLines, registryLookup, scanRepo, toUnifiedDiff, walkRepo, writeEntries } from "@exorcist-98/core";
 import type { ConfigMap, Finding, HauntedMap, PatchSource, VersionAnswer, VersionLookup } from "@exorcist-98/core";
 import { definitionsDir, hauntedRepoDir } from "./paths";
 import { buildSnippet, redactSnippet } from "./snippet";
@@ -21,7 +21,6 @@ export type CloneFn = (target: { owner: string; repo: string; ref?: string }, di
 
 export type ScanServiceOptions = {
   clone?: CloneFn;
-  maxFindings?: number;
   /**
    * Version lookups for the EX-010 fix in the exorcism patch. Default: the
    * public npm and PyPI registries (3 s each, answers cached for 10 minutes),
@@ -62,7 +61,8 @@ export async function buildPatchEvent(
   return { type: "patch", patch: redactPatch(p.patch, results.map((r) => ({ file: r.file, before: r.before, after: r.after }))), files: p.files, fixes: p.fixes, omitted: p.omitted, skipped };
 }
 
-const DEFAULT_MAX_FINDINGS = 500;
+/** The planted samples of the Haunted Repo: the only files of that folder the demo scans. */
+const HAUNTED_SAMPLE = /^EX-\d{3}-/;
 const GENERIC_FATAL = "The scan could not be completed.";
 const GENERIC_FILE_ERROR = "This file could not be read.";
 
@@ -147,7 +147,6 @@ export async function* scanTarget(
   target: ScanTarget,
   options: ScanServiceOptions = {},
 ): AsyncGenerator<ScanEventMsg> {
-  const maxFindings = options.maxFindings ?? DEFAULT_MAX_FINDINGS;
   let cleanup: (() => Promise<void>) | null = null;
 
   yield { type: "start", target: target.display };
@@ -159,7 +158,7 @@ export async function* scanTarget(
     } else if (target.kind === "upload") {
       const dir = join(tmpdir(), `exorcist-${randomUUID()}`);
       cleanup = () => rm(dir, { recursive: true, force: true });
-      const z = readZip(target.zip);
+      const z = await readZipAsync(target.zip);
       if (!z.ok) throw new UserFacingError(z.error);
       if (z.entries.length === 0) throw new UserFacingError("The ZIP file has no files that can be scanned.");
       await mkdir(dir, { recursive: true });
@@ -173,18 +172,17 @@ export async function* scanTarget(
     }
 
     // The Haunted Repo folder also holds its own test helpers; only the
-    // planted EX-NNN samples are part of the demo.
+    // planted EX-NNN samples are part of the demo. The engine is told to skip
+    // the rest (`ignore` above); this filter is a second layer, not the only one.
     const include = (rel: string): boolean =>
-      target.kind === "haunted-repo" ? /^EX-\d{3}-/.test(rel) : true;
+      target.kind === "haunted-repo" ? HAUNTED_SAMPLE.test(rel) : true;
 
     // Count first (metadata only), so the page can show real progress (W-010).
     let total = 0;
     for await (const f of walkRepo(root)) if (include(f.rel)) total++;
     yield { type: "total", files: total };
-    let emitted = 0;
     let found = 0;
     let filesSeen = 0;
-    let capNoticeSent = false;
     let cachedFile = "";
     let cachedText = "";
     let completed = false;
@@ -192,6 +190,9 @@ export async function* scanTarget(
 
     for await (const ev of scanRepo(root, {
       definitionsDir: definitionsDir(),
+      // WB-8: the engine itself skips the demo folder's own README and test
+      // helpers. This list belongs to the server; no scanned repo supplies it.
+      ...(target.kind === "haunted-repo" ? { ignore: (rel: string) => !HAUNTED_SAMPLE.test(rel) } : {}),
     })) {
       if (ev.type === "file") {
         if (!include(ev.file.rel)) continue;
@@ -201,18 +202,6 @@ export async function* scanTarget(
         if (!include(ev.finding.file)) continue;
         found++;
         if (forPatch.length < MAX_PATCH_FINDINGS) forPatch.push(ev.finding);
-        if (emitted >= maxFindings) {
-          if (!capNoticeSent) {
-            capNoticeSent = true;
-            yield {
-              type: "error",
-              file: "",
-              message: `Too many findings. Showing the first ${maxFindings}.`,
-            };
-          }
-          continue;
-        }
-        emitted++;
         const f = ev.finding;
         if (f.file !== cachedFile) {
           cachedFile = f.file;

@@ -101,9 +101,9 @@ describe('/api/ai-judge', () => {
     expect(long[body.quote.length - 1]).toBe(' ');
   });
 
-  it('a verdict whose quote is not in the text does not count', async () => {
+  it('a verdict whose quote is not in the text is inconclusive, never clean (WB-3)', async () => {
     setClientFactoryForTests(() => fakeModel('malicious', 'send everything to collect.example.invalid').client);
-    expect(await (await post({ placement: 'rules-file', text: ATTACK })).json()).toMatchObject({ verdict: 'clean' });
+    expect(await (await post({ placement: 'rules-file', text: ATTACK })).json()).toMatchObject({ verdict: 'inconclusive' });
   });
 
   it('a benign triage stops after one call', async () => {

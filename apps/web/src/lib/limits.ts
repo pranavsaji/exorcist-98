@@ -11,12 +11,18 @@
  * The client address comes only from a header the host's proxy sets
  * (`EXORCIST_CLIENT_IP_HEADER`, default `fly-client-ip`). If that header is
  * missing, every request shares one bucket: stricter, never looser.
+ *
+ * m18-web (WB-2): an IPv6 visitor is keyed by its /64 and an IPv4-mapped
+ * address by its IPv4 address. A full table drops only recovered buckets (each
+ * judged by its own policy), least recently used first; a visitor who is
+ * still limited is never reset. A new visitor who finds no room shares one
+ * stricter overflow bucket.
  */
 
-export type ScanKind = 'github' | 'haunted-repo' | 'upload' | 'byoa' | 'ai';
+export type ScanKind = 'github' | 'haunted-repo' | 'upload' | 'byoa' | 'ai' | 'request';
 
-type Bucket = { tokens: number; updated: number };
 type Policy = { capacity: number; refillPerMs: number };
+type Bucket = { tokens: number; updated: number; policy: Policy };
 
 const MINUTE = 60_000;
 export const POLICIES: Record<ScanKind, Policy> = {
@@ -30,33 +36,52 @@ export const POLICIES: Record<ScanKind, Policy> = {
   byoa: { capacity: 20, refillPerMs: 1 / 6_000 },
   // The AI judge costs money per check: 3 at once, then 1 every 3 minutes.
   ai: { capacity: 3, refillPerMs: 1 / (3 * MINUTE) },
+  // Taken before a request body is read at all (WB-4); the body is at most 2 KB: 100 at once, then 1 a second.
+  request: { capacity: 100, refillPerMs: 1 / 1000 },
 };
-export const MAX_CONCURRENT: Record<ScanKind, number> = { github: 3, 'haunted-repo': 8, upload: 3, byoa: 8, ai: 2 };
-const MAX_BUCKETS = 10_000;
+export const MAX_CONCURRENT: Record<ScanKind, number> = { github: 3, 'haunted-repo': 8, upload: 3, byoa: 8, ai: 2, request: 16 };
+export const MAX_BUCKETS = 10_000;
+/** The key every visitor shares when the table has no room for a new one. */
+export const OVERFLOW_KEY = 'overflow';
 
 export type Decision =
   | { ok: true; release: () => void }
   | { ok: false; status: 429 | 503; retryAfterSeconds: number; error: string };
 
-export function createLimiter(o: { policies?: Partial<Record<ScanKind, Policy>>; maxConcurrent?: Partial<Record<ScanKind, number>>; now?: () => number } = {}) {
+const KINDS: ScanKind[] = ['github', 'haunted-repo', 'upload', 'byoa', 'ai', 'request'];
+
+export function createLimiter(o: { policies?: Partial<Record<ScanKind, Policy>>; maxConcurrent?: Partial<Record<ScanKind, number>>; now?: () => number; maxBuckets?: number } = {}) {
   const policies: Record<ScanKind, Policy> = { ...POLICIES, ...o.policies };
   const maxConcurrent: Record<ScanKind, number> = { ...MAX_CONCURRENT, ...o.maxConcurrent };
+  const maxBuckets = o.maxBuckets ?? MAX_BUCKETS;
   const now = o.now ?? (() => Date.now());
+  // A Map keeps insertion order; a bucket is re-inserted on every use, so the first entry is the least recently used.
   const buckets = new Map<string, Bucket>();
-  const running: Record<ScanKind, number> = { github: 0, 'haunted-repo': 0, upload: 0, byoa: 0, ai: 0 };
+  const running: Record<ScanKind, number> = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<ScanKind, number>;
 
-  function take(key: string, p: Policy, t: number): number {
+  const refilled = (b: Bucket, t: number): number => Math.min(b.policy.capacity, b.tokens + (t - b.updated) * b.policy.refillPerMs);
+
+  /** Drop every recovered bucket (judged by its own policy). */
+  function dropRecovered(t: number): void {
+    for (const [k, v] of buckets) if (refilled(v, t) >= v.policy.capacity) buckets.delete(k);
+  }
+
+  function take(kind: ScanKind, client: string, p: Policy, t: number): number {
+    let key = `${kind}:${client}`;
     let b = buckets.get(key);
     if (!b) {
-      if (buckets.size >= MAX_BUCKETS) {
-        // Drop full buckets first; they carry no state worth keeping.
-        for (const [k, v] of buckets) if (Math.min(p.capacity, v.tokens + (t - v.updated) * p.refillPerMs) >= p.capacity) buckets.delete(k);
-        if (buckets.size >= MAX_BUCKETS) buckets.clear();
+      if (buckets.size >= maxBuckets) dropRecovered(t);
+      // Still no room: every bucket belongs to a visitor who is limited. Never reset one.
+      if (buckets.size >= maxBuckets) key = `${kind}:${OVERFLOW_KEY}`;
+      b = buckets.get(key);
+      if (!b) {
+        b = { tokens: p.capacity, updated: t, policy: p };
+        buckets.set(key, b);
       }
-      b = { tokens: p.capacity, updated: t };
-      buckets.set(key, b);
     }
-    b.tokens = Math.min(p.capacity, b.tokens + (t - b.updated) * p.refillPerMs);
+    buckets.delete(key); // move to the recent end
+    buckets.set(key, b);
+    b.tokens = refilled(b, t);
     b.updated = t;
     if (b.tokens >= 1) { b.tokens -= 1; return 0; }
     return Math.ceil((1 - b.tokens) / p.refillPerMs / 1000);
@@ -67,7 +92,7 @@ export function createLimiter(o: { policies?: Partial<Record<ScanKind, Policy>>;
       if (running[kind] >= maxConcurrent[kind]) {
         return { ok: false, status: 503, retryAfterSeconds: 15, error: 'The scanner is busy with other scans. Try again in a few seconds.' };
       }
-      const wait = take(`${kind}:${client}`, policies[kind], now());
+      const wait = take(kind, client, policies[kind], now());
       if (wait > 0) {
         const mins = Math.ceil(wait / 60);
         return {
@@ -87,14 +112,74 @@ export function createLimiter(o: { policies?: Partial<Record<ScanKind, Policy>>;
     },
     /** For tests and diagnostics. */
     running: () => ({ ...running }),
+    size: () => buckets.size,
   };
+}
+
+/** Parse an IPv6 address into 8 groups, or null. */
+function parseIpv6(raw: string): number[] | null {
+  let s = raw;
+  let tail: number[] = [];
+  const dot = s.lastIndexOf('.');
+  if (dot !== -1) {
+    const colon = s.lastIndexOf(':');
+    const v4 = ipv4Octets(s.slice(colon + 1));
+    if (!v4) return null;
+    tail = [(v4[0]! << 8) | v4[1]!, (v4[2]! << 8) | v4[3]!];
+    s = `${s.slice(0, colon + 1)}0:0`; // two placeholder groups, replaced below
+  }
+  const halves = s.split('::');
+  if (halves.length > 2) return null;
+  const groups = (part: string): number[] | null => {
+    if (part === '') return [];
+    const out: number[] = [];
+    for (const g of part.split(':')) {
+      if (!/^[0-9a-fA-F]{1,4}$/.test(g)) return null;
+      out.push(parseInt(g, 16));
+    }
+    return out;
+  };
+  const head = groups(halves[0]!);
+  const rest = halves.length === 2 ? groups(halves[1]!) : [];
+  if (!head || !rest) return null;
+  let all: number[];
+  if (halves.length === 2) {
+    const missing = 8 - head.length - rest.length;
+    if (missing < 1) return null;
+    all = [...head, ...Array<number>(missing).fill(0), ...rest];
+  } else {
+    all = head;
+  }
+  if (all.length !== 8) return null;
+  if (tail.length === 2) { all[6] = tail[0]!; all[7] = tail[1]!; }
+  return all;
+}
+
+function ipv4Octets(raw: string): number[] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
+  if (!m) return null;
+  const o = m.slice(1).map(Number);
+  return o.every((n) => n <= 255) ? o : null;
+}
+
+/** The bucket key for one address: IPv4 as is, IPv4-mapped IPv6 as its IPv4, other IPv6 as its /64. Null when it is not an address. */
+export function normalizeClient(raw: string): string | null {
+  if (!/^[0-9a-fA-F:.]{2,45}$/.test(raw)) return null;
+  const v4 = ipv4Octets(raw);
+  if (v4) return v4.join('.');
+  const g = parseIpv6(raw);
+  if (!g) return null;
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return [g[6]! >> 8, g[6]! & 255, g[7]! >> 8, g[7]! & 255].join('.');
+  }
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
 }
 
 /** The client address, from the one header the hosting proxy sets. */
 export function clientKey(headers: Headers, env: Record<string, string | undefined> = process.env): string {
   const name = (env['EXORCIST_CLIENT_IP_HEADER'] ?? 'fly-client-ip').toLowerCase();
   const raw = headers.get(name)?.split(',')[0]?.trim() ?? '';
-  return /^[0-9a-fA-F:.]{2,45}$/.test(raw) ? raw : 'shared';
+  return normalizeClient(raw) ?? 'shared';
 }
 
 /** One limiter per server process. */

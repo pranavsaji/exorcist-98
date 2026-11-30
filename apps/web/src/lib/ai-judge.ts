@@ -32,6 +32,38 @@ export function aiJudgeConfig(env: Record<string, string | undefined> = process.
   return { enabled: true, client: { region, credentials: sessionToken ? { accessKeyId, secretAccessKey, sessionToken } : { accessKeyId, secretAccessKey } }, dailyCalls };
 }
 
+/**
+ * A per-visitor cap on judgements per UTC day (WB-2). The repo has no shared
+ * store (no KV or edge config), so this sits next to the site-wide budget and
+ * stops one actor from spending all of it. A visitor who finds the table full
+ * shares one overflow entry: stricter, never looser.
+ */
+export const CLIENT_DAILY_JUDGEMENTS = 10;
+const MAX_CLIENT_ENTRIES = 10_000;
+export function createClientDailyCap(limit: number = CLIENT_DAILY_JUDGEMENTS, now: () => number = () => Date.now()) {
+  let day = '';
+  const used = new Map<string, number>();
+  return {
+    /** Count one judgement for `client`; false (nothing counted) when the visitor has used the day's share. */
+    take(client: string): boolean {
+      const d = new Date(now()).toISOString().slice(0, 10);
+      if (d !== day) { day = d; used.clear(); }
+      let key = client;
+      if (!used.has(key) && used.size >= MAX_CLIENT_ENTRIES) key = 'overflow';
+      const n = used.get(key) ?? 0;
+      if (n >= limit) return false;
+      used.set(key, n + 1);
+      return true;
+    },
+    /** Give one back (the judgement was not made). */
+    refund(client: string): void {
+      const key = used.has(client) ? client : 'overflow';
+      const n = used.get(key);
+      if (n !== undefined) used.set(key, Math.max(0, n - 1));
+    },
+  };
+}
+
 /** A per-process budget of model calls per UTC day. */
 export function createDailyBudget(limit: number, now: () => number = () => Date.now()) {
   let day = '';
