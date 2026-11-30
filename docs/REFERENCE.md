@@ -313,7 +313,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 
 ## Measured, not claimed
 
-- **Tests:** <!--f:tests-->3,492<!--/f--> tests in <!--f:testFiles-->217<!--/f--> files (unit, <!--f:propertyTests-->223<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
+- **Tests:** <!--f:tests-->3,524<!--/f--> tests in <!--f:testFiles-->218<!--/f--> files (unit, <!--f:propertyTests-->223<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
 - **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->66<!--/f--> of <!--f:benchmarkAttacks-->66<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->60<!--/f--> of <!--f:benchmarkBenign-->60<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
@@ -488,6 +488,15 @@ pnpm --filter @exorcist-98/web exec next start
 pnpm test        # unit, property-based and real-process tests
 pnpm e2e         # drives Chrome against a running web app, with an axe accessibility scan
 ```
+
+## Developer tools the run guard knows (m18-fixup6)
+
+`guard-run-scripts` lets an agent run a short list of common developer tools, and only their read and plain forms. The list is deliberately small: every added rule widens what a reviewer has to trust, so the table shrinks and everything else fails closed with a message that names `~/.config/exorcist-98/known-programs.json`. A list inside a repository is never read.
+
+- **In the table:** docker, podman, nerdctl and compose (`ps`, `images`, `logs`, `build` inside the project, `run` and `create` with a short flag list and no mount), kubectl (`get` with the plain table or `-o wide|name`, `describe`, `logs`, and a few read forms), helm (`list`, `status`, `history`, `show`, `search`, `repo list`), kind, minikube, terraform and tofu (`fmt`, `version`, help), gh (`pr`, `issue`, `run`, `repo`, `release` and `workflow` read verbs, `auth status`), brew, and the system package managers with plain names.
+- **A word built at run time blocks the command.** A variable, a substitution, a backtick or a glob in any argument of a table tool is refused, because the guard cannot read what it will become.
+- **Environment variables of these tools are blocked** whatever their value (`KUBE*`, `HELM_*`, `DOCKER_*`, `APT_*`, `HOMEBREW_*`, `GH_*`, `TF_*` and the others of each family), unless the owning program is in `known-programs.json`. `HELM_PLUGINS` is always blocked. `GIT_CONFIG*` keeps its value check.
+- **aws, gcloud and az are not in the table, on purpose.** Their read-looking operations can return secrets (function environment values, connection details, access details, API keys, app settings), and thousands of operations cannot be checked exactly. They are blocked with the `known-programs.json` hint; the person can run them in their own terminal or list them there. The same holds for pulumi, cdk, sam, serverless, `docker inspect`, `docker exec`, `helm get`, `gh api` and `kubectl config view`. The reasons are in [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) (FX6-1 to FX6-6).
 
 ## Status and known limits
 

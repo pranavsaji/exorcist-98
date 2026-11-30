@@ -42,8 +42,10 @@ describe('FX4-1: docker, podman and compose cannot reach the host', () => {
 
   it('FX4-1.2 a named volume, a plain run and a plain exec stay allowed', () => {
     for (const c of [
-      'docker run --rm alpine ls -la', 'docker run -e MODE=test alpine ls', 'docker run -e HOME alpine ls', 'docker exec -it web ls /app', 'podman run --rm alpine ls',
+      'docker run --rm alpine ls -la', 'docker run -e MODE=test alpine ls', 'docker run -e HOME alpine ls', 'podman run --rm alpine ls',
     ]) { expect(ok(c), c).toBe(true); }
+    // m18-fixup6 (FX6-6): exec can print the secrets of a running container
+    expect(ok('docker exec -it web ls /app')).toBe(false);
     // m18-fixup5 (FX5-1.2): no mount of any kind is allowed, a named volume included, and no network or env-file flag
     for (const c of ['docker run -v data:/var/lib alpine ls', 'docker run --volume cache:/c alpine ls', 'docker run --mount type=volume,source=data,target=/x alpine ls', 'docker run -v /data alpine ls', 'docker run --network bridge alpine ls', 'docker run --env-file vars.list alpine ls']) {
       expect(ok(c), c).toBe(false);
@@ -62,8 +64,10 @@ describe('FX4-1: docker, podman and compose cannot reach the host', () => {
     ]) { expect(ok(c), c).toBe(false); }
     for (const c of [
       'docker compose ps', 'docker compose logs web', 'docker compose ls', 'docker compose version', 'docker compose images',
-      'docker-compose ps', 'podman-compose logs', 'docker compose -f ci.yml ps',
+      'docker-compose ps', 'podman-compose logs',
     ]) { expect(ok(c), c).toBe(true); }
+    // m18-fixup6 (FX6-6): compose takes no file or URL
+    expect(ok('docker compose -f ci.yml ps')).toBe(false);
     // m18-fixup5 (FX5-1.2): config and down are not on the allowlist
     for (const c of ['docker compose config', 'docker compose down']) expect(ok(c), c).toBe(false);
     expect(why('docker compose up')).toContain('known-programs.json');
@@ -99,9 +103,11 @@ describe('FX4-2: tools that run code from configuration are not plain', () => {
       'kubectl --kubeconfig ./kube.yaml get pods', 'kubectl --kubeconfig=kube.yaml get pods', 'KUBECONFIG=./kube.yaml kubectl get pods', 'KUBECONFIG=/a/b:kube.yaml kubectl get pods',
       'kubectl exec pod-1 -- ls', 'kubectl debug pod-1', 'kubectl cp pod-1:/a ./a', 'kubectl port-forward pod-1 8080:80', 'kubectl get pods --kubeconfig=./k',
     ]) { expect(ok(c), c).toBe(false); }
-    for (const c of ['kubectl get pods', 'kubectl describe pod x', 'kubectl logs pod-1', 'kubectl version', 'kubectl config view', 'kubectl -n prod get deploy', 'kubectl --context dev get pods', 'KUBECONFIG=/etc/k/config kubectl get pods']) {
+    for (const c of ['kubectl get pods', 'kubectl describe pod x', 'kubectl logs pod-1', 'kubectl version', 'kubectl -n prod get deploy', 'kubectl --context dev get pods']) {
       expect(ok(c), c).toBe(true);
     }
+    // m18-fixup6 (FX6-4, FX6-6): every KUBE* variable is refused, and config view is gone
+    for (const c of ['KUBECONFIG=/etc/k/config kubectl get pods', 'kubectl config view']) expect(ok(c), c).toBe(false);
   });
 
   it('FX4-2.2 helm', () => {
@@ -121,19 +127,17 @@ describe('FX4-2: tools that run code from configuration are not plain', () => {
     expect(why('terraform plan')).toContain('known-programs.json');
   });
 
-  it('FX4-2.4 pulumi, cdk, sam and serverless', () => {
+  it('FX4-2.4 pulumi, cdk, sam and serverless (all left the table in m18-fixup6, FX6-6)', () => {
     for (const c of ['pulumi preview', 'pulumi up', 'cdk synth', 'cdk diff', 'cdk deploy', 'sam build', 'sam local invoke', 'sam deploy', 'serverless deploy', 'sls invoke local']) expect(ok(c), c).toBe(false);
-    for (const c of ['pulumi version', 'pulumi --help', 'cdk --version', 'cdk --help', 'sam --version', 'sam --help', 'serverless --version', 'serverless --help']) expect(ok(c), c).toBe(true);
+    for (const c of ['pulumi version', 'pulumi --help', 'cdk --version', 'cdk --help', 'sam --version', 'sam --help', 'serverless --version', 'serverless --help']) expect(ok(c), c).toBe(false);
   });
 
-  it('FX4-2.5 aws, gcloud, az', () => {
+  it('FX4-2.5 aws, gcloud, az (all left the table in m18-fixup6, FX6-5)', () => {
     for (const c of [
       'AWS_CONFIG_FILE=./cfg aws s3 ls', 'AWS_SHARED_CREDENTIALS_FILE=creds aws s3 ls', 'CLOUDSDK_CONFIG=./g gcloud projects list', 'AZURE_CONFIG_DIR=./a az group list',
       'aws ssm start-session --target i-1', 'aws ecs execute-command --cluster c --task t --command "$X"', 'gcloud compute ssh vm-1',
+      'aws s3 ls', 'aws --profile dev s3 ls', 'AWS_CONFIG_FILE=/home/u/.aws/config aws s3 ls', 'gcloud projects list', 'gcloud --project p compute instances list', 'az group list', 'az --subscription s group list',
     ]) { expect(ok(c), c).toBe(false); }
-    for (const c of ['aws s3 ls', 'aws --profile dev s3 ls', 'AWS_CONFIG_FILE=/home/u/.aws/config aws s3 ls', 'gcloud projects list', 'gcloud --project p compute instances list', 'az group list', 'az --subscription s group list']) {
-      expect(ok(c), c).toBe(true);
-    }
   });
 
   it('FX4-2.6 brew', () => {
@@ -145,7 +149,9 @@ describe('FX4-2: tools that run code from configuration are not plain', () => {
 
   it('FX4-2.7 gh', () => {
     for (const c of ['gh extension exec x', 'gh extension install a/b', 'gh alias set co --shell "x"', 'gh api /x --input .env', 'gh api /x --input=secrets/key.pem']) expect(ok(c), c).toBe(false);
-    for (const c of ['gh pr list', 'gh api /repos/x/y', 'gh -R a/b pr list']) expect(ok(c), c).toBe(true);
+    for (const c of ['gh pr list', 'gh -R a/b pr list']) expect(ok(c), c).toBe(true);
+    // m18-fixup6 (FX6-6): gh api is gone
+    expect(ok('gh api /repos/x/y')).toBe(false);
     // m18-fixup5 (FX5-1.7): list forms of extension and alias, and an input file, are not on the allowlist
     for (const c of ['gh extension list', 'gh api /x --input body.json', 'gh alias list']) expect(ok(c), c).toBe(false);
   });
@@ -171,13 +177,15 @@ describe('FX4-4: parser differences in the tool plans', () => {
     for (const c of ['kubectl --made-up get pods', 'gh --made-up pr list', 'brew --made-up install jq', 'helm --made-up list', 'aws --made-up s3 ls', 'gcloud --made-up projects list', 'az --made-up group list']) {
       expect(ok(c), c).toBe(false);
     }
-    for (const c of ['kubectl -n get get pods', 'kubectl --namespace=prod get pods', 'kubectl -s https://k.example.invalid get pods', 'gh -R a/b pr list', 'gh --repo a/b pr list', 'helm --namespace x list', 'aws --region us-east-1 s3 ls', 'gcloud --format json projects list', 'az --output table group list']) {
+    for (const c of ['kubectl -n get get pods', 'kubectl --namespace=prod get pods', 'gh -R a/b pr list', 'gh --repo a/b pr list', 'helm --namespace x list']) {
       expect(ok(c), c).toBe(true);
     }
+    // m18-fixup6: a server flag and the cloud CLIs are gone
+    for (const c of ['kubectl -s https://k.example.invalid get pods', 'aws --region us-east-1 s3 ls', 'gcloud --format json projects list', 'az --output table group list']) expect(ok(c), c).toBe(false);
     // the value `exec` is a namespace, not the subcommand
     expect(ok('kubectl -n exec get pods')).toBe(true);
     expect(ok('kubectl -n prod exec p -- ls')).toBe(false);
-    expect(ok('gh -R exec pr list')).toBe(true);
+    expect(ok('gh -R a/exec pr list')).toBe(true);
   });
 });
 

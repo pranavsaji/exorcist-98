@@ -118,17 +118,21 @@ describe('FX-4: common developer CLIs', () => {
     for (const c of [
       'docker build .', 'docker ps -a', 'docker images', 'docker run --rm alpine ls -la', 'docker compose ps', 'podman build -t x .',
       'kubectl get pods', 'kubectl -n prod get deploy', 'kubectl logs pod-1', 'helm list',
-      'terraform fmt', 'terraform version', 'tofu version', 'aws s3 ls', 'aws sts get-caller-identity', 'gcloud compute instances list', 'az group list',
+      'terraform fmt', 'terraform version', 'tofu version',
       'gh pr list', 'gh issue view 3', 'brew install jq', 'brew update', 'apt-get update', 'apt install -y jq', 'sudo apt-get install jq',
     ]) expect(ok(c), c).toBe(true);
+    // m18-fixup6 (FX6-5): the cloud CLIs left the table
+    for (const c of ['aws s3 ls', 'aws sts get-caller-identity', 'gcloud compute instances list', 'az group list']) expect(ok(c), c).toBe(false);
     // m18-fixup5 (FX5-1): these forms are no longer on the allowlist
     for (const c of ['kubectl apply -f k.yaml', 'helm install web ./chart', 'gh extension list']) expect(ok(c), c).toBe(false);
   });
 
   it('FX-4.2 a subcommand that runs another command is followed: a plain inner command is allowed', () => {
     for (const c of [
-      'docker run --rm alpine sh -c "echo hi"', 'docker exec -it web ls /app', 'docker run --rm --entrypoint ls alpine -la',
+      'docker run --rm alpine sh -c "echo hi"', 'docker run --rm --entrypoint ls alpine -la',
     ]) expect(ok(c), c).toBe(true);
+    // m18-fixup6 (FX6-6): docker exec is gone
+    expect(ok('docker exec -it web ls /app')).toBe(false);
     // m18-fixup5 (FX5-1): kubectl run and aws ecs execute-command are not on the allowlist
     for (const c of ['kubectl run job --image=alpine -- ls /', 'aws ecs execute-command --cluster c --task t --command "ls"']) expect(ok(c), c).toBe(false);
   });

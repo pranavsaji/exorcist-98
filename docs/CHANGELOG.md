@@ -2,6 +2,16 @@
 
 ## 0.3.3 (2026-11-29)
 
+### m18-fixup6: a smaller developer-tool table
+
+- **FX6-1.** In any command of a table tool, a word built at run time (a variable, a substitution, a backtick or a glob) blocks it, whether it is the subcommand, a second word, a positional or a flag value.
+- **FX6-2.** The project check expands `~`, `~/x` and `~+`, resolves `..`, and treats `~-` and `~user` as inside.
+- **FX6-3.** A bracket glob the key-folder guard cannot read (a POSIX class, an equivalence class, a collating symbol, a backslash) is matched by its literal prefix, so it is blocked when the prefix could start the key-folder name.
+- **FX6-4.** Any variable in the family of a table tool (`KUBE*`, `HELM_*`, `DOCKER_*`, `APT_*`, `HOMEBREW_*`, `GH_*`, `TF_*`, `PULUMI_*` and others) is blocked whatever its value, unless the owning program is in `known-programs.json`. `HELM_PLUGINS` is always blocked. `GIT_CONFIG*` keeps its value check.
+- **FX6-5.** `aws`, `gcloud` and `az` left the built-in table. They are blocked with the `known-programs.json` hint and allowed when listed there.
+- **FX6-6.** Also removed: `docker inspect`, `docker exec`, `kubectl get` output other than `wide` or `name`, `kubectl config view`, the kubectl server flag, `helm get`, `gh api`, the gh host flags, the compose file flag, and pulumi, cdk, sam, serverless and sls.
+- Changed on purpose: `aws s3 ls`, `docker exec`, `docker inspect`, `kubectl config view`, `gh api` and `KUBECONFIG=/path kubectl get pods` used to pass; they are now blocked unless the person runs them or lists the program.
+
 ### m18-fixup5: developer-tool plans become allowlists
 
 - **FX5-1.** Every tool in the table now has an allowlist of subcommands and, per subcommand, of flags. Any other subcommand, an unknown flag on an allowed subcommand and an unknown global flag are blocked with the `known-programs.json` hint. docker and podman `run`, `create` and `exec` take only `--rm`, `-i`, `-t`, `--name`, a literal non-secret `-e`, `-p`, `-w` and `--entrypoint`, with no mount of any kind and the inner command followed strictly. `volume create`, `buildx bake`, `plugin`, `context`, `--config` and every compose start form are blocked. kubectl, helm, terraform, tofu, pulumi, cdk, sam, serverless, aws, gcloud, az, gh, brew and the system package managers follow the lists in `docs/REFERENCE.md`. gh models `-R/--repo` and `-h/--hostname` as value flags.

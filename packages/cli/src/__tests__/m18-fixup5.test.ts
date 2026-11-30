@@ -37,12 +37,16 @@ describe('m18-fixup5 benign commands stay allowed (FX5-4.1)', () => {
     const { project } = setup();
     const benign = [
       'git status', 'npm run build', 'npm test', 'docker build .', 'docker ps', 'docker run --rm alpine echo hi', 'kubectl get pods', 'terraform fmt', 'brew install jq', 'cargo build', 'go test ./...',
-      'cat README.md', 'grep -rn foo src', 'ls ~', 'ls ~/.config', 'pytest', 'make', 'gh pr list', 'aws s3 ls',
+      'cat README.md', 'grep -rn foo src', 'ls ~', 'ls ~/.config', 'pytest', 'make', 'gh pr list',
     ];
     for (const c of benign) {
       expect(decideRunScripts(shell(project, c), project).block, `run: ${c}`).toBe(false);
       expect(decideShellRead(shell(project, c), [], { cwd: project }, project).exitCode, `read: ${c}`).toBe(0);
     }
+    // m18-fixup6 (FX6-5): aws left the table, so it is blocked with the known-programs.json hint
+    const aws = decideRunScripts(shell(project, 'aws s3 ls'), project);
+    expect(aws.block).toBe(true);
+    expect(JSON.stringify(aws)).toContain('known-programs.json');
   });
 });
 
@@ -58,11 +62,13 @@ describe('m18-fixup5 through the guards', () => {
     const { project, parent } = setup();
     const elsewhere = join(parent, 'elsewhere');
     mkdirSync(elsewhere);
-    const c = `export KUBECONFIG=${elsewhere}/k; kubectl get pods`;
+    const c = `export GIT_CONFIG_GLOBAL=${elsewhere}/k; git log`;
     expect(decideRunScripts(shell(project, c), project).block).toBe(false);
     expect(decideRunScripts(shell(project, c, elsewhere), project).block).toBe(true);
     expect(decideRunScripts(shell(elsewhere, c), project).block).toBe(true);
-    expect(decideRunScripts(shell(project, 'export KUBECONFIG=./kc; kubectl get pods'), project).block).toBe(true);
+    expect(decideRunScripts(shell(project, 'export GIT_CONFIG_GLOBAL=./kc; git log'), project).block).toBe(true);
+    // m18-fixup6 (FX6-4): a table tool's variable is blocked whatever its value
+    expect(decideRunScripts(shell(project, `export KUBECONFIG=${elsewhere}/k; kubectl get pods`), project).block).toBe(true);
   });
 
   it('FX5-3: the shell read guard refuses globs that could match the key folder', () => {

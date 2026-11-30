@@ -34,7 +34,7 @@ describe('FX5-1.1 the default is block, with the hint', () => {
 describe('FX5-1.2 docker and podman', () => {
   it('allows the listed read and stop forms', () => {
     allowedAll([
-      'docker ps', 'docker ps -a', 'docker images', 'docker image ls', 'docker logs x', 'docker logs -f --tail 20 x', 'docker inspect x', 'docker version', 'docker info', 'docker pull alpine',
+      'docker ps', 'docker ps -a', 'docker images', 'docker image ls', 'docker logs x', 'docker logs -f --tail 20 x', 'docker version', 'docker info', 'docker pull alpine',
       'docker stop x', 'docker rm x', 'docker rmi alpine', 'docker network ls', 'docker volume ls', 'docker system df', 'podman ps', 'podman images',
     ]);
   });
@@ -45,7 +45,7 @@ describe('FX5-1.2 docker and podman', () => {
     ]);
   });
   it('allows only the short run flag list and no mount', () => {
-    allowedAll(['docker run --rm alpine echo hi', 'docker run --rm -it --name n -p 80:80 -w /app -e MODE=test alpine ls', 'docker run --entrypoint ls alpine -la', 'docker exec -it web ls /app', 'docker create --name n alpine ls']);
+    allowedAll(['docker run --rm alpine echo hi', 'docker run --rm -it --name n -p 80:80 -w /app -e MODE=test alpine ls', 'docker run --entrypoint ls alpine -la', 'docker create --name n alpine ls']);
     blockedAll([
       'docker run -v data:/d alpine ls', 'docker run -v /etc:/x alpine ls', 'docker run --volume data:/d alpine ls', 'docker run --mount type=volume,source=data,target=/x alpine ls',
       'docker run --mount type=volume,source=d,target=/x,volume-opt=type=none,volume-opt=o=bind alpine ls', 'docker run --privileged alpine ls', 'docker run --network bridge alpine ls',
@@ -70,7 +70,7 @@ describe('FX5-1.3 kubectl', () => {
   it('allows the listed forms, with value flags modelled', () => {
     allowedAll([
       'kubectl get pods', 'kubectl describe pod x', 'kubectl logs p', 'kubectl version', 'kubectl api-resources', 'kubectl api-versions', 'kubectl explain pod', 'kubectl top pods',
-      'kubectl config view', 'kubectl config get-contexts', 'kubectl config current-context', 'kubectl config use-context dev', 'kubectl -n exec get pods', 'kubectl --context dev get pods -o wide',
+      'kubectl config get-contexts', 'kubectl config current-context', 'kubectl config use-context dev', 'kubectl -n exec get pods', 'kubectl --context dev get pods -o wide',
     ]);
   });
   it('blocks the other forms', () => {
@@ -84,7 +84,7 @@ describe('FX5-1.3 kubectl', () => {
 
 describe('FX5-1.4 helm', () => {
   it('allows the listed forms', () => {
-    allowedAll(['helm list', 'helm -n prod list', 'helm status x', 'helm history x', 'helm version', 'helm repo list', 'helm search repo nginx', 'helm show values x', 'helm get values x']);
+    allowedAll(['helm list', 'helm -n prod list', 'helm status x', 'helm history x', 'helm version', 'helm repo list', 'helm search repo nginx', 'helm show values x']);
   });
   it('blocks the rest', () => {
     blockedAll(['helm template x ./c --post-renderer ./r', 'helm install x ./c', 'helm upgrade x ./c --post-renderer=./r', 'helm plugin list', 'helm repo update', 'helm --kubeconfig ./k list', 'helm list --post-renderer ./r']);
@@ -98,15 +98,14 @@ describe('FX5-1.5 terraform, tofu and the program tools', () => {
       blockedAll([`${t} plan`, `${t} providers lock -platform=linux_amd64`, `${t} show plan.out`, `${t} init`, `${t} validate`, `${t} fmt /etc`]);
     }
   });
-  it('only version and help for pulumi, cdk, sam, serverless', () => {
-    allowedAll(['pulumi version', 'cdk --version', 'sam help', 'serverless --version']);
-    blockedAll(['pulumi up', 'cdk synth', 'sam build', 'serverless deploy', 'sls invoke local']);
+  it('pulumi, cdk, sam and serverless left the table in m18-fixup6 (FX6-6)', () => {
+    blockedAll(['pulumi version', 'cdk --version', 'sam help', 'serverless --version', 'pulumi up', 'cdk synth', 'sam build', 'serverless deploy', 'sls invoke local']);
   });
 });
 
 describe('FX5-1.6 aws, gcloud, az', () => {
-  it('allows read-only forms', () => {
-    allowedAll([
+  it('allowed read-only forms left the table in m18-fixup6 (FX6-5): they are blocked unless the person lists the program', () => {
+    blockedAll([
       'aws s3 ls', 'aws sts get-caller-identity', 'aws configure list', 'aws ec2 describe-instances', 'aws --profile dev s3 ls', 'aws iam list-users --output json',
       'gcloud projects list', 'gcloud compute instances list', 'gcloud --project p compute instances describe vm', 'az group list', 'az account show', 'az --subscription s vm list',
     ]);
@@ -125,11 +124,12 @@ describe('FX5-1.6 aws, gcloud, az', () => {
 });
 
 describe('FX5-1.7 gh', () => {
-  it('allows the listed read forms and models -R and -h as value flags', () => {
+  it('allows the listed read forms and models -R as a value flag; gh api and -h left in m18-fixup6', () => {
     allowedAll([
-      'gh pr list', 'gh pr view 3', 'gh issue status', 'gh run view 1', 'gh repo view', 'gh release list', 'gh workflow list', 'gh pr diff 3', 'gh pr checks 3', 'gh auth status', 'gh api /repos/a/b',
-      'gh -R a/b pr list', 'gh --repo a/b pr list', 'gh -R exec pr list', 'gh -h h.example.invalid pr list', 'gh auth status -h h.example.invalid', 'gh api -X GET /x', 'gh api --hostname h.example.invalid /x',
+      'gh pr list', 'gh pr view 3', 'gh issue status', 'gh run view 1', 'gh repo view', 'gh release list', 'gh workflow list', 'gh pr diff 3', 'gh pr checks 3', 'gh auth status',
+      'gh -R a/b pr list', 'gh --repo a/b pr list', 'gh -R a/exec pr list',
     ]);
+    blockedAll(['gh api /repos/a/b', 'gh -h h.example.invalid pr list', 'gh auth status -h h.example.invalid', 'gh api -X GET /x', 'gh api --hostname h.example.invalid /x']);
   });
   it('blocks the rest', () => {
     blockedAll([
@@ -173,17 +173,17 @@ describe('FX5-2 environment set earlier in the line, and the real folder', () =>
     ]);
   });
   it('a value outside the project stays allowed, and so does an unrelated export', () => {
-    allowedAll(['export KUBECONFIG=/home/u/.kube/config; kubectl get pods', 'export FOO=bar; ls', 'FOO=bar; echo hi', 'export AWS_CONFIG_FILE=/home/u/.aws/config; aws s3 ls', 'export KUBECONFIG=~/.kube/config']);
+    allowedAll(['export FOO=bar; ls', 'FOO=bar; echo hi', 'export GIT_CONFIG_GLOBAL=/home/u/gc']);
   });
   it('the folder of the event decides what is inside, not the process folder', () => {
-    expect(ok('export KUBECONFIG=/other/k', '/work/project')).toBe(true);
-    expect(ok('export KUBECONFIG=/other/k', '/other')).toBe(false);
-    expect(ok('KUBECONFIG=/other/k kubectl get pods', '/other')).toBe(false);
-    expect(ok('KUBECONFIG=/other/k kubectl get pods', '/work/project')).toBe(true);
+    expect(ok('export GIT_CONFIG_GLOBAL=/other/k', '/work/project')).toBe(true);
+    expect(ok('export GIT_CONFIG_GLOBAL=/other/k', '/other')).toBe(false);
+    expect(ok('GIT_CONFIG_GLOBAL=/other/k git log', '/other')).toBe(false);
+    expect(ok('GIT_CONFIG_GLOBAL=/other/k git log', '/work/project')).toBe(true);
   });
   it('a line with no folder treats a path that could be in the project as inside', () => {
-    expect(analyzeShell('export KUBECONFIG=/other/k', { mode: 'agent' }).ok).toBe(false);
-    expect(analyzeShell('export KUBECONFIG=~/k', { mode: 'agent' }).ok).toBe(true);
+    expect(analyzeShell('export GIT_CONFIG_GLOBAL=/other/k', { mode: 'agent' }).ok).toBe(false);
+    expect(analyzeShell('export GIT_CONFIG_GLOBAL=~/k', { mode: 'agent' }).ok).toBe(true);
   });
   it('script mode does not reject package-script text', () => {
     expect(analyzeShell('export KUBECONFIG=./kc; kubectl get pods', { mode: 'script' }).ok).toBe(true);

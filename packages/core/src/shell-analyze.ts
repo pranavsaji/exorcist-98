@@ -265,6 +265,7 @@ function resolveWords(words: readonly SWord[], f: Frame, ctx: Ctx): void {
   if (prog in WRAP_SPECS) {
     const env = { ...f.env };
     let i = skipFlags(words, 1, WRAP_SPECS[prog] as FlagSpec, prog, prog === 'env' || prog === 'sudo' || prog === 'doas' ? env : undefined);
+    if (prog === 'env' || prog === 'sudo' || prog === 'doas') for (const [k, v] of Object.entries(env)) if (f.env[k] !== v) checkAssign(ctx, k, v, /[$`]/.test(v));
     if (prog === 'timeout') { if (words[i] === undefined || words[i]?.dynamic) reject('timeout has no fixed duration'); i++; }
     if (prog === 'flock') { i++; if (words[i]?.text === '-c') { const s = words[i + 1]; if (s === undefined || s.dynamic) return reject('flock -c has a command built at run time'); parseAndResolve(s.text, f, ctx, 'flock -c'); return; } }
     if (prog === 'command' && words.slice(1).some((w) => w.text === '-v' || w.text === '-V')) return;

@@ -16,6 +16,7 @@
  *   inside the project or to a value built at run time. The folder comes from the event, never from the process.
  */
 import { readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import type { SWord } from './shell-parse.js';
@@ -46,8 +47,8 @@ const blocked = (tool: string, what: string, why: string): DevPlan => ({
 
 /** Tools in the table. */
 export const DEV_TOOLS: ReadonlySet<string> = new Set([
-  'docker', 'podman', 'nerdctl', 'docker-compose', 'podman-compose', 'kubectl', 'helm', 'kind', 'minikube', 'terraform', 'tofu', 'pulumi',
-  'aws', 'gcloud', 'az', 'gh', 'brew', 'apt', 'apt-get', 'dpkg', 'yum', 'dnf', 'apk', 'cdk', 'sam', 'serverless', 'sls',
+  'docker', 'podman', 'nerdctl', 'docker-compose', 'podman-compose', 'kubectl', 'helm', 'kind', 'minikube', 'terraform', 'tofu',
+  'gh', 'brew', 'apt', 'apt-get', 'dpkg', 'yum', 'dnf', 'apk',
 ]);
 
 const t = (w: SWord): string => w.text;
@@ -55,14 +56,29 @@ const set = (s: string): ReadonlySet<string> => new Set(s.split(' ').filter(Bool
 
 // ---- paths and environment ------------------------------------------------------------------------
 
-/** A path the project can supply (relative, under the working folder, or built at run time). With no folder given, any path but `~` counts. */
+/** Expand a leading `~`: `~`, `~/x`, `~+` (the working folder). Null when the target is unknown (`~-`, `~user`, `~+` with no folder). */
+function expandTilde(raw: string, cwd?: string): string | null {
+  const m = /^~([^/]*)(\/[\s\S]*)?$/.exec(raw);
+  if (m === null) return null;
+  const rest = m[2] ?? '';
+  if (m[1] === '') return homedir() + rest;
+  if (m[1] === '+' && cwd !== undefined) return cwd + rest;
+  return null;
+}
+
+/** A path the project can supply (relative, under the working folder, or built at run time). With no folder given, any path that could be in the project counts. */
 function insideProject(raw: string, cwd?: string): boolean {
   if (raw === '') return false;
   if (/[$`]/.test(raw)) return true;
-  if (raw.startsWith('~')) return false;
-  if (!isAbsolute(raw)) return true;
-  if (cwd === undefined) return true;
-  const rel = relative(cwd, raw);
+  let p = raw;
+  if (raw.startsWith('~')) {
+    const expanded = expandTilde(raw, cwd);
+    if (expanded === null) return true;
+    p = expanded;
+  }
+  if (!isAbsolute(p)) return true;
+  if (cwd === undefined) return !raw.startsWith('~');
+  const rel = relative(cwd, resolve(p));
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 /** A path that stays inside the project folder. */
@@ -74,11 +90,47 @@ function withinProject(raw: string, cwd?: string): boolean {
 }
 const anyInside = (list: string, cwd?: string): boolean => list.split(/[:;]/).some((p) => insideProject(p, cwd));
 
-/** Variables that point a tool at a config file, a plugin folder or a daemon. */
-const RISK_ENV = /^(?:KUBECONFIG|HELM_.*|AWS_.*_FILE|AWS_CONFIG_FILE|AWS_SHARED_CREDENTIALS_FILE|CLOUDSDK_CONFIG|AZURE_CONFIG_DIR|DOCKER_CONFIG|DOCKER_HOST|GIT_CONFIG.*)$/;
+/** Variables that point a tool at a config file, a plugin folder or a daemon: refused when set inside the project or to a value built at run time. */
+const RISK_ENV = /^(?:AWS_.*_FILE|AWS_CONFIG_FILE|AWS_SHARED_CREDENTIALS_FILE|CLOUDSDK_CONFIG|AZURE_CONFIG_DIR|GIT_CONFIG.*)$/;
 
-/** Why setting this variable is refused, or null. Refused: a tool-config variable set inside the project or to a value built at run time. */
-export function envAssignRisk(name: string, value: string, cwd: string | undefined, dynamic = false): string | null {
+/**
+ * The environment families of the tools in the table (m18-fixup6 FX6-4): config files, plugin folders, endpoints, CA bundles, auth
+ * helpers and overrides all change what a tool runs or trusts, so any variable of a family is refused, whatever its value. Each
+ * family names the programs that own it: a person who lists one of them in `known-programs.json` takes the family on.
+ */
+const ENV_FAMILIES: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
+  [/^KUBE/, ['kubectl', 'helm', 'kind', 'minikube']],
+  [/^HELM_/, ['helm']],
+  [/^(?:DOCKER_|COMPOSE_|BUILDKIT_|BUILDX_)/, ['docker', 'docker-compose']],
+  [/^(?:PODMAN_|CONTAINERS_|CONTAINER_HOST$)/, ['podman', 'podman-compose']],
+  [/^NERDCTL_/, ['nerdctl']],
+  [/^MINIKUBE_/, ['minikube']],
+  [/^KIND_/, ['kind']],
+  [/^(?:TF_|TERRAFORM_)/, ['terraform']],
+  [/^TOFU_/, ['tofu']],
+  [/^PULUMI_/, ['pulumi']],
+  [/^(?:GH_|GITHUB_TOKEN$|GITHUB_ENTERPRISE_TOKEN$)/, ['gh']],
+  [/^HOMEBREW_/, ['brew']],
+  [/^(?:APT_|DPKG_)/, ['apt', 'apt-get', 'dpkg']],
+  [/^(?:DNF_|YUM_)/, ['dnf', 'yum']],
+  [/^APK_/, ['apk']],
+];
+
+/** The programs that own the family this variable belongs to, or null when it is in no family. */
+function envFamilyOwners(name: string): readonly string[] | null {
+  for (const [re, owners] of ENV_FAMILIES) if (re.test(name)) return owners;
+  return null;
+}
+
+/** Why setting this variable is refused, or null. Refused: any variable of a table tool's family; a tool-config variable set inside the project or to a value built at run time. */
+export function envAssignRisk(name: string, value: string, cwd: string | undefined, dynamic = false, known?: ReadonlySet<string>): string | null {
+  const owners = envFamilyOwners(name);
+  if (owners !== null) {
+    if (name === 'HELM_PLUGINS') return 'HELM_PLUGINS names a folder of helm plugins, which are programs, and the guard always refuses it. The person can run it in their own terminal';
+    const list = known ?? userKnownPrograms();
+    if (owners.some((o) => list.has(o))) return null;
+    return `${name} belongs to the environment of ${owners[0]}, and its variables change what the tool runs or trusts (config files, plugins, endpoints, certificates, helpers). The guard refuses them whatever the value. To allow it, add "${owners[0]}" to the list of programs in your own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`;
+  }
   if (!RISK_ENV.test(name)) return null;
   if (dynamic || anyInside(value, cwd)) {
     return `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
@@ -187,6 +239,8 @@ type Tool = {
   never?: ReadonlyMap<string, string>;
   /** A first word handled by its own plan. */
   delegate?: ReadonlyMap<string, (rest: readonly SWord[], c: PlanCtx) => DevPlan>;
+  /** A check of the flags given before the subcommand. */
+  globalCheck?: (opts: readonly Opt[]) => string | null;
 };
 
 const ent = (value = '', bool = '', check?: Check, stop?: number): Entry => ({
@@ -210,6 +264,8 @@ function route(tool: Tool, args: readonly SWord[], c: PlanCtx): DevPlan {
   }
   const p = findSub(args, tool.globals);
   if (typeof p === 'string') return blocked(n, `${n}:`, p);
+  const gbad = tool.globalCheck?.(p.opts) ?? null;
+  if (gbad !== null) return blocked(n, n, gbad);
   const sw = args[p.at];
   if (sw === undefined) return plain;
   const first = t(sw);
@@ -270,7 +326,6 @@ const dockerEntries: ReadonlyArray<readonly [string, Entry]> = [
   ['ps|container ls|container ps|container list', ent('-f --filter --format -n --last', '-a --all -q --quiet --no-trunc -s --size -l --latest')],
   ['images|image ls|image list', ent('-f --filter --format', '-a --all -q --quiet --no-trunc --digests')],
   ['logs|container logs', ent('--tail --since --until -n', '-f --follow -t --timestamps --details')],
-  ['inspect|container inspect|image inspect', ent('-f --format --type', '-s --size')],
   ['version|info', ent('-f --format')],
   ['pull|image pull', ent('--platform', '-q --quiet -a --all-tags --disable-content-trust')],
   ['stop|container stop', ent('-t --time -s --signal')],
@@ -280,12 +335,12 @@ const dockerEntries: ReadonlyArray<readonly [string, Entry]> = [
   ['volume ls', ent('-f --filter --format', '-q --quiet')],
   ['system df', ent('--format', '-v --verbose')],
   ['build|buildx build|image build|builder build', ent('-t --tag -f --file --build-arg --target --platform --progress', '--no-cache --pull -q --quiet --rm --load', buildCheck)],
-  ['run|container run|create|container create|exec|container exec', ent('-e --env -p --publish -w --workdir --name --entrypoint', '--rm -i --interactive -t --tty', runCheck, 1)],
+  ['run|container run|create|container create', ent('-e --env -p --publish -w --workdir --name --entrypoint', '--rm -i --interactive -t --tty', runCheck, 1)],
 ];
 
 const COMPOSE_TOOL: Tool = {
   name: 'docker-compose',
-  globals: flags('-f --file -p --project-name --profile', '--help -h --version'),
+  globals: flags('-p --project-name --profile', '--help -h --version'),
   after: DOCKER_AFTER,
   tree: tree([
     ['ps', ent('--format --filter --status', '-a --all -q --quiet --services')],
@@ -312,15 +367,24 @@ function dockerTool(name: string): Tool {
 
 // ---- kubectl --------------------------------------------------------------------------------------
 
-const KUBE_FLAGS = flags('-n --namespace --context --cluster --user --as --as-group --request-timeout -v --v -s --server', '--help -h --version');
-const KUBE_NEVER = new Map([['--kubeconfig', 'was given a kubeconfig file, and a kubeconfig can name a program to run']]);
+const KUBE_FLAGS = flags('-n --namespace --context --cluster --user --as --as-group --request-timeout -v --v', '--help -h --version');
+const KUBE_NEVER = new Map([
+  ['--kubeconfig', 'was given a kubeconfig file, and a kubeconfig can name a program to run'],
+  ['-s', 'was given a server address, and the request would carry your credentials to it'],
+  ['--server', 'was given a server address, and the request would carry your credentials to it'],
+]);
+/** `kubectl get` prints a table only: yaml, json and templates return secret values and the environment of pods. */
+const tableOutputOnly: Check = (_pos, opts) => {
+  const o = opts.find((x) => x.name === '-o' || x.name === '--output');
+  return o === undefined || (o.value !== undefined && ['wide', 'name'].includes(t(o.value))) ? null : 'was asked for an output format other than the plain table (wide or name), and yaml, json and templates return secret values';
+};
 const KUBECTL_TOOL: Tool = {
   name: 'kubectl',
   globals: KUBE_FLAGS,
   after: KUBE_FLAGS,
   never: KUBE_NEVER,
   tree: tree([
-    ['get', ent('-o --output -l --selector --field-selector --sort-by -L --label-columns --chunk-size --template', '-A --all-namespaces --show-labels --no-headers --ignore-not-found -w --watch --show-kind')],
+    ['get', ent('-o --output -l --selector --field-selector --sort-by -L --label-columns --chunk-size', '-A --all-namespaces --show-labels --no-headers --ignore-not-found -w --watch --show-kind', tableOutputOnly)],
     ['describe', ent('-l --selector', '-A --all-namespaces --show-events')],
     ['logs', ent('-c --container --tail --since --since-time -l --selector --limit-bytes --max-log-requests', '-f --follow --timestamps -p --previous --all-containers --prefix')],
     ['version', ent('-o --output', '--client --short')],
@@ -328,7 +392,6 @@ const KUBECTL_TOOL: Tool = {
     ['api-versions', ent()],
     ['explain', ent('--api-version', '--recursive')],
     ['top', ent('-l --selector --sort-by', '-A --all-namespaces --containers --no-headers')],
-    ['config view', ent('-o --output', '--minify --flatten')],
     ['config get-contexts', ent('-o --output', '--no-headers')],
     ['config current-context', ent()],
     ['config use-context', ent()],
@@ -348,13 +411,12 @@ const HELM_TOOL: Tool = {
   ]),
   tree: tree([
     ['list|ls', ent('-o --output -f --filter -l --selector --date --max --offset', '-a --all -A --all-namespaces -q --short --reverse --failed --pending --superseded --uninstalled --uninstalling --deployed -d')],
-    ['status', ent('-o --output --revision', '--show-desc --show-resources')],
+    ['status', ent('--revision', '--show-desc')],
     ['history', ent('-o --output --max')],
     ['version', ent('--template', '--short')],
     ['repo list', ent('-o --output')],
     ['search repo|search hub', ent('-o --output --version --max-col-width -r --regexp', '-l --versions --devel')],
     ['show chart|show values|show readme|show all|show crds', ent('--version', '--devel')],
-    ['get all|get values|get manifest|get notes|get hooks|get metadata', ent('--revision -o --output --template', '-a --all')],
   ]),
 };
 
@@ -380,13 +442,6 @@ function iacPlan(tool: string, args: readonly SWord[], c: PlanCtx): DevPlan {
   }
   return blocked(tool, `${tool} ${f.slice(0, 30)}`, 'is not on the list of allowed subcommands: it loads the configuration, providers or program of the project, which is code the project supplies');
 }
-function versionOnlyPlan(tool: string, args: readonly SWord[]): DevPlan {
-  const first = args[0];
-  if (first === undefined) return plain;
-  if (!first.dynamic && ['version', '--version', '-version', 'help', '--help', '-h', '-help'].includes(t(first)) && args.length <= 2) return plain;
-  return blocked(tool, `${tool} ${t(first).slice(0, 30)}`, 'is not on the list of allowed subcommands: it runs the code of the project (its program, stack or functions)');
-}
-
 // ---- kind, minikube -------------------------------------------------------------------------------
 
 const KIND_TOOL: Tool = {
@@ -402,82 +457,24 @@ const MINIKUBE_TOOL: Tool = {
   tree: tree([['status', ent('-o --output')], ['version', ent('-o --output', '--short')], ['ip|help', ent()]]),
 };
 
-// ---- cloud CLIs -----------------------------------------------------------------------------------
-
-const REMOTE_VALUE = /^(?:file|fileb|https?|ftp):\/\//i;
-const valuesPlan = (tool: string, what: string, words: readonly SWord[]): DevPlan | null => {
-  const hit = words.find((w) => w.dynamic || REMOTE_VALUE.test(t(w)) || /^(?:file|fileb):/i.test(t(w)));
-  return hit === undefined ? null : blocked(tool, what, 'was given a value that reads a file, a URL or text built at run time');
-};
-const optWords = (opts: readonly Opt[]): SWord[] => opts.flatMap((o) => (o.value === undefined ? [] : [o.value]));
-const LONG_FLAG = /^--[a-z][a-z0-9-]*$/;
-
-const AWS_G = flags('--profile --region --output --query --color --cli-read-timeout --cli-connect-timeout', '--debug --no-paginate --no-cli-pager --version --help -h');
-const AWS_DENY = '--cli-input-json --cli-input-yaml --endpoint-url --ca-bundle --flags-file';
-const AWS_SECRET_OP = /secret|password|token|credential|login|get-object|decrypt|private|key-pair|session/i;
-const AWS_DENY_SERVICES = set('ssm ssm-guiconnect ssm-sap secretsmanager ec2-instance-connect cloudshell sso');
-function awsPlan(args: readonly SWord[], _c: PlanCtx): DevPlan {
-  const p = findSub(args, AWS_G);
-  if (typeof p === 'string') return blocked('aws', 'aws:', p);
-  const sw = args[p.at];
-  if (sw === undefined) return plain;
-  const svc = t(sw);
-  if (svc === 'help') return plain;
-  const opW = args[p.at + 1];
-  if (opW === undefined || opW.dynamic) return blocked('aws', `aws ${svc.slice(0, 30)}`, 'has no readable operation, and only read-only operations are on the allowlist');
-  const op = t(opW);
-  const named = (svc === 's3' && op === 'ls') || (svc === 'sts' && op === 'get-caller-identity') || (svc === 'configure' && (op === 'list' || op === 'list-profiles'));
-  const readOnly = !AWS_DENY_SERVICES.has(svc) && /^(?:describe|list|get)-[a-z0-9-]+$/.test(op) && !AWS_SECRET_OP.test(op);
-  if (!named && !readOnly) return blocked('aws', `aws ${svc.slice(0, 30)} ${op.slice(0, 30)}`, 'is not on the allowlist, which is read-only describe, list and get forms, sts get-caller-identity, s3 ls and configure list');
-  const parsed = parseArgs(args, p.at + 2, flags('', '', LONG_FLAG, AWS_DENY));
-  if (typeof parsed === 'string') return blocked('aws', `aws ${svc} ${op}:`, parsed);
-  const words = [...parsed.pos.filter((w) => !(svc === 's3' && t(w).startsWith('s3://'))), ...optWords(parsed.opts)];
-  return valuesPlan('aws', `aws ${svc} ${op}`, words) ?? plain;
-}
-
-const GCLOUD_G = flags('--project --account --configuration --format --verbosity --billing-project --filter --sort-by --limit --page-size --flatten', '--quiet -q --help -h --version --no-user-output-enabled --user-output-enabled');
-const GCLOUD_DENY_FLAGS = '--flags-file --access-token-file --impersonate-service-account --log-http';
-const GCLOUD_DENY_WORDS = set('ssh scp cloud-shell start-iap-tunnel connect-to-serial-port print-access-token print-identity-token');
-function verbPlan(tool: string, args: readonly SWord[], gl: Flags, denyFlags: string, verbs: ReadonlySet<string>, denyWords: ReadonlySet<string>, named: (path: string[]) => boolean): DevPlan {
-  const p = findSub(args, gl);
-  if (typeof p === 'string') return blocked(tool, `${tool}:`, p);
-  if (args[p.at] === undefined) return plain;
-  const parsed = parseArgs(args, p.at, merge(gl, flags('', '', LONG_FLAG, denyFlags)));
-  if (typeof parsed === 'string') return blocked(tool, `${tool}:`, parsed);
-  const path = parsed.pos.map(t);
-  const dynamic = parsed.pos.some((w) => w.dynamic);
-  const idx = path.findIndex((x) => verbs.has(x));
-  const prefix = idx < 0 ? path : path.slice(0, idx);
-  const readForm = idx > 0 && prefix.length <= 5 && prefix.every((x) => /^[a-z][a-z0-9-]*$/.test(x) && !denyWords.has(x));
-  if (dynamic || (!readForm && !named(path))) return blocked(tool, `${tool} ${path.slice(0, 3).join(' ').slice(0, 40)}`, 'is not on the allowlist, which is read-only list, describe and show forms');
-  return valuesPlan(tool, tool, optWords(parsed.opts)) ?? plain;
-}
-function gcloudPlan(args: readonly SWord[]): DevPlan {
-  return verbPlan('gcloud', args, GCLOUD_G, GCLOUD_DENY_FLAGS, set('list describe get-value'), GCLOUD_DENY_WORDS, (p) => (p.length === 1 && (p[0] === 'version' || p[0] === 'info')) || p.length === 0);
-}
-const AZ_G = flags('--subscription --output -o --query -g --resource-group -n --name', '--debug --verbose --only-show-errors --help -h --version');
-const AZ_DENY_WORDS = set('ssh run-command exec invoke extension login logout keyvault secret keys key credential cloud-shell');
-function azPlan(args: readonly SWord[]): DevPlan {
-  return verbPlan('az', args, AZ_G, '--ids', set('list show'), AZ_DENY_WORDS, (p) => p.length === 1 && p[0] === 'version');
-}
-
 // ---- gh -------------------------------------------------------------------------------------------
 
-const GH_FLAGS = flags('-R --repo -h --hostname', '--help --version');
+// No `-h`/`--hostname` (a request to another host) and no `gh api` (it reaches any endpoint of the account).
+const GH_FLAGS = flags('-R --repo', '--help --version');
+/** `-R` names OWNER/REPO on github.com. HOST/OWNER/REPO would send the request to another host. */
+const ghRepoOnly = (opts: readonly Opt[]): string | null => {
+  const bad = opts.find((o) => (o.name === '-R' || o.name === '--repo') && (o.value === undefined || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(t(o.value))));
+  return bad === undefined ? null : 'was given a repository that is not plain OWNER/REPO, and another host would receive the request';
+};
 const GH_READ = ent(
   '-L --limit -s --state -a --author -A --assignee -l --label -B --base -H --head -S --search --json -q --jq -t --template -b --branch -e --event -u --user --workflow -m --milestone --app --language --topic --visibility',
   '-c --comments --log --log-failed -v --verbose --exit-status --name-only --patch --color --compact --required --archived --no-archived --fork --source --draft -d --no-color',
+  (_pos, opts) => ghRepoOnly(opts),
 );
-const ghApiCheck: Check = (pos, opts) => {
-  const m = opts.find((o) => o.name === '-X' || o.name === '--method')?.value;
-  if (m !== undefined && t(m).toUpperCase() !== 'GET') return 'uses a method other than GET';
-  return pos.length > 1 ? 'was given more than one endpoint' : null;
-};
 const GH_ROWS: Array<readonly [string, Entry]> = [];
 for (const noun of ['pr', 'issue', 'run', 'repo', 'release', 'workflow']) for (const verb of ['list', 'view', 'status', 'diff', 'checks']) GH_ROWS.push([`${noun} ${verb}`, GH_READ]);
-GH_ROWS.push(['auth status', ent('-h --hostname', '--active')]);
-GH_ROWS.push(['api', ent('-X --method -H --header -q --jq -t --template -h --hostname --cache -p --preview', '--paginate --slurp -i --include --silent --verbose', ghApiCheck)]);
-const GH_TOOL: Tool = { name: 'gh', globals: GH_FLAGS, after: GH_FLAGS, tree: tree(GH_ROWS) };
+GH_ROWS.push(['auth status', ent('', '--active')]);
+const GH_TOOL: Tool = { name: 'gh', globals: GH_FLAGS, after: GH_FLAGS, tree: tree(GH_ROWS), globalCheck: ghRepoOnly };
 
 // ---- brew, system package managers ----------------------------------------------------------------
 
@@ -537,17 +534,15 @@ export function devToolPlan(prog: string, args: readonly SWord[], ctx: Partial<P
   const c: PlanCtx = { env: ctx.env ?? {}, known: ctx.known ?? userKnownPrograms(), ...(ctx.cwd === undefined ? {} : { cwd: ctx.cwd }) };
   if (c.known.has(prog)) return plain;
   for (const [k, v] of Object.entries(c.env)) {
-    const risk = envAssignRisk(k, v, c.cwd);
+    const risk = envAssignRisk(k, v, c.cwd, false, c.known);
     if (risk !== null) return blocked(prog, prog, `was given ${risk}`);
   }
+  const unreadable = args.find((w) => w.dynamic || w.glob);
+  if (unreadable !== undefined) return blocked(prog, prog, 'was given a word built at run time (a variable, a substitution or a pattern), and the guard cannot read what it will be');
   switch (prog) {
     case 'docker': case 'podman': case 'nerdctl': return route(dockerTool(prog), args, c);
     case 'docker-compose': case 'podman-compose': return composePlan(args, c);
     case 'terraform': case 'tofu': return iacPlan(prog, args, c);
-    case 'pulumi': case 'cdk': case 'sam': case 'serverless': case 'sls': return versionOnlyPlan(prog, args);
-    case 'aws': return awsPlan(args, c);
-    case 'gcloud': return gcloudPlan(args);
-    case 'az': return azPlan(args);
     case 'dpkg': return dpkgPlan(args);
     default: {
       const tool = TOOLS[prog];

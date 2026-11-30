@@ -136,9 +136,12 @@ function segmentSource(pattern: string): string | null {
       while (j < pattern.length && pattern[j] !== ']') j++;
       if (j >= pattern.length) return null;
       let body = pattern.slice(i + 1, j);
+      // A bracket that holds `[` (a POSIX class, an equivalence class, a collating symbol) or a backslash cannot be read with certainty.
+      if (body.includes('[') || body.includes('\\')) return null;
       let neg = '';
       if (body[0] === '!' || body[0] === '^') { neg = '^'; body = body.slice(1); }
-      r += `[${neg}${body.replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/\]/g, '\\]')}]`;
+      if (body === '') return null;
+      r += `[${neg}${body.replace(/\]/g, '\\]')}]`;
       i = j;
     } else if (ch === '{' || ch === '}') return null;
     else r += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
