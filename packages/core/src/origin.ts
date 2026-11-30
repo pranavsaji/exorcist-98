@@ -479,7 +479,7 @@ export const OriginStatusSchema = z.enum(['log-s', 'blame', 'uncommitted', 'not-
 /** One threat on the timeline, as it is reported. */
 export const TimelineThreatSchema = z.object({
   ruleId:   z.string(),
-  severity: z.enum(['critical', 'high', 'medium', 'low']),
+  severity: z.enum(['critical', 'high', 'medium', 'low', 'info']),
   file:     z.string(),
   line:     z.number().int().positive(),
   title:    z.string(),

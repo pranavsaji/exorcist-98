@@ -183,7 +183,7 @@ const SCAN_AS: Record<ByoaPlacement, { roles: FileRole[]; label: string }> = {
   'call-arguments': { roles: ['config'], label: 'arguments.json' },
 };
 
-const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
 function scan(placement: ByoaPlacement, text: string, defs: VirusDefinition[]): ByoaFinding[] {
   const { roles, label } = SCAN_AS[placement];

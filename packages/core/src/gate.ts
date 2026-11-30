@@ -16,7 +16,7 @@ import type { FileRole, Severity, SignatureFinding } from './types.js';
 
 export type GateThreshold = Severity;
 
-const RANK: Readonly<Record<Severity, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
+const RANK: Readonly<Record<Severity, number>> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
 const SCANNED_ROLES: ReadonlySet<FileRole> = new Set<FileRole>(['instruction', 'memory', 'hook', 'mcp-config', 'power']);
 

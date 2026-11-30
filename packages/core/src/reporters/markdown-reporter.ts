@@ -3,7 +3,7 @@ import { plural } from '../plural.js';
 import { verdictForFindings } from '../verdict.js';
 import type { Finding, ScanStats, Severity } from '../types.js';
 
-const ORDER: Severity[] = ['critical', 'high', 'medium', 'low'];
+const ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
 function cell(s: string): string {
   return s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');

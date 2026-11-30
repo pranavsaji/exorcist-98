@@ -114,6 +114,8 @@ export { foldText, CONFUSABLES } from './lookalike.js';
 export { decodeFileBytes } from './text-decode.js';
 export { extractImageText } from './image-text.js';
 export { readProjectSettings } from './project-settings.js';
+export { kiroPermissionsFindings, kiroAgentFindings, clineFindings, judgeShellPattern } from './home-settings.js';
+export type { HomeResult } from './home-settings.js';
 export type { SettingsHit, SettingsFamily } from './project-settings.js';
 export { languageOf, extractToolDescriptions, scanSourceTools } from './source-tools.js';
 export type { SourceLang, ToolString } from './source-tools.js';

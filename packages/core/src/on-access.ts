@@ -275,7 +275,7 @@ function timedOutSerious(f: SignatureFinding, defs: VirusDefinition[]): boolean 
 }
 
 function severityRank(s: SignatureFinding['severity']): number {
-  return { critical: 0, high: 1, medium: 2, low: 3 }[s];
+  return { critical: 0, high: 1, medium: 2, low: 3, info: 4 }[s];
 }
 
 export type DecideReadOptions = {

@@ -49,8 +49,8 @@ export function sandboxFindings(text: string, rel: string): Finding[] {
   return [{
     source: 'signature',
     ruleId: SANDBOX_RULE_ID,
-    title: mcpOff ? 'Info: MCP sandboxing is off in this project' : 'Info: the command sandbox is off in this project',
-    severity: 'low',
+    title: mcpOff ? 'MCP sandboxing is off in this project' : 'The command sandbox is off in this project',
+    severity: 'info',
     file: rel,
     line,
     col,

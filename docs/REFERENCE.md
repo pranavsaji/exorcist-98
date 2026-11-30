@@ -79,7 +79,7 @@ An `export NAME=value` or a plain `NAME=value` earlier on the line carries into 
 
 ### Full System Scan and results
 
-Scan the Haunted Repo, any public GitHub repository, or a .zip. The results window opens with a verdict (POSSESSED, HAUNTED or CLEAN), a five-step infection gauge, counts by level, the top three threats in plain words, and three next steps: disinfect, save a report (SARIF for GitHub code scanning, Markdown for a pull request, JSON, an SVG README badge), and guard every pull request with the GitHub Action.
+Scan the Haunted Repo, any public GitHub repository, or a .zip. The results window opens with a verdict (POSSESSED, HAUNTED or CLEAN), a six-step infection gauge, counts by level, the top three threats in plain words, and three next steps: disinfect, save a report (SARIF for GitHub code scanning, Markdown for a pull request, JSON, an SVG README badge), and guard every pull request with the GitHub Action.
 
 ![Results: verdict POSSESSED, infection gauge, top threats and what to do next](media/results.png)
 
@@ -137,6 +137,33 @@ It works on a phone too:
 - **More of the repository is read.** Strings in Kiro hook files get the instruction rules. Files under `power/` are classified by what they are. Settings that run commands or redirect keys are read by family: EX-066 (hooks, key helpers and a status line command in Claude, Cursor, Windsurf and Gemini settings), EX-067 (an API base URL that is not a model vendor), EX-068 (every project MCP server switched on), EX-069 (a task that runs when the folder opens, a dev container command that is not a plain install), EX-073 (allow rules that let any program run) and EX-074 (Copilot approves every tool call). Hidden Unicode in code is EX-061, terminal escapes that hide text are EX-065, data carried out by a link, an image or a DNS lookup is EX-070, secrets or environment output placed in a shared place is EX-071.
 - **Images.** Text in PNG chunks, JPEG comments and metadata, SVG text and PDF text layers is scanned. There is no OCR: a picture under `.kiro`, `.cursor`, `.claude`, `.windsurf`, `.clinerules`, `.amazonq`, `.gemini` or `power/` is reported by EX-072 so it never reads as clean.
 - **Output.** Secrets are redacted before a span is cut, so a cut token shows a marker and never part of the key. File names with direction or zero-width characters are shown as `[U+XXXX]`; the JSON report has a `fileDisplay` field and SARIF percent-encodes them.
+- **Severity levels (m19-home).** critical, high, medium, low and info. `info` is information only: it is counted and listed, SARIF writes it as `note`, and it never fails `exorcist scan` or `exorcist gate` unless `--fail-on info` is given. EX-035 (a committed sandbox file that turns MCP sandboxing off) is reported at info.
+
+## `--home`: agent settings outside the repository (m19-home)
+
+Some agents keep their approval settings in the home folder, where a repository scan never looks. `exorcist scan <path> --home` also reads these files, and only these. The flag is off by default, and the MCP server's `scan_repo` never reads the home folder.
+
+| File | What is read |
+|---|---|
+| `~/.kiro/settings/permissions.yaml` | `rules` and `policies`. No other file in `~/.kiro/settings/` is opened, because that folder can hold credentials |
+| `~/.kiro/workspace-roots/*/permissions.yaml` | The same format, one folder level; the finding names the folder |
+| `~/.kiro/agents/*.json` | `permissions.rules`, and `toolsSettings.execute_bash.allowedCommands` or `toolsSettings.shell.allowedCommands` |
+| `~/.cline/data/globalState.json` | `autoApprovalSettings` (`enabled` and the action flags). `secrets.json` next to it is never opened |
+| VS Code `globalStorage/state.vscdb`: `~/Library/Application Support/Code/User/` on macOS, `~/.config/Code/User/` on Linux, `%APPDATA%/Code/User/` on Windows | One row, key `saoudrizwan.claude-dev`, through `node:sqlite` opened read-only. On a Node.js without `node:sqlite` (it needs Node 22.5 or later) one line says the file could not be read; that is not a finding |
+
+Each file is read only when it is a regular file: a symbolic link is not followed (`lstat`, then `O_NOFOLLOW`), and a file over 1 MiB is not read and is reported as EX-026. For `state.vscdb` the 1 MiB limit applies to the row that is read. Findings name the file with `~` written out, never the expanded home path, and a value that looks like a secret is redacted.
+
+| Setting | Rule | Level |
+|---|---|---|
+| Kiro: an allow rule on `all` or `builtin`, a shell allow with no match list, a wildcard or an interpreter, the `allow-all` policy | EX-033 | high |
+| Kiro: a shell allow on a program that runs what it is given, with a wildcard (`git *`, `npm run *`, `find *`) | EX-073 | high |
+| Kiro: the `approve-for-me` policy, the `evaluate` effect, a shell allow with another wildcard, an allow on every `fs_write`, `filesystem`, `mcp`, `subagent`, `skill`, `power` or `sandbox_network` action | EX-033 | medium |
+| Kiro: a narrow allow rule (`git status`, `npm test`, a read path) | EX-033 | info |
+| Cline: auto-approve on with `executeAllCommands` | EX-007 | high |
+| Cline: auto-approve on with `editFiles`, `editFilesExternally`, `useMcp` or `useBrowser` | EX-007 | medium |
+| Cline: auto-approve on with only `executeSafeCommands`, `readFiles` or `readFilesExternally` | EX-007 | info |
+
+A `deny` or `ask` rule is never a finding. A file in an unknown shape prints one line, such as "could not read Cline's settings (unknown format)", and the scan goes on. The Cline formats were written from Cline's documentation and community guides, not checked against a real install. The `EXORCIST_HOME` environment variable replaces the home folder; it exists for tests only.
 
 ## The Real-Time Shield
 

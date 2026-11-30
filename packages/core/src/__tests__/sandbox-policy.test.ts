@@ -29,7 +29,8 @@ describe('CT-18: sandboxFindings', () => {
   });
   it('CT-18: severity is the lowest level and below the default gate threshold', () => {
     const [f] = sandboxFindings('{"enabled":true,"mcpSandboxing":false}', REL);
-    expect(f!.severity).toBe('low');
+    // m19-home (HM-1): the lowest level is now info, below low.
+    expect(f!.severity).toBe('info');
   });
   it('CT-18: comments are allowed and a commented-out line does not count', () => {
     const text = '{\n  // "mcpSandboxing": false\n  "enabled": true, /* x */\n  "mcpSandboxing": true,\n}';
@@ -68,7 +69,7 @@ describe('CT-18: Property 8', () => {
       const off = mcp === false || enabled === false;
       expect(out.length).toBe(off ? 1 : 0);
       for (const f of out) {
-        expect(f.severity).toBe('low');
+        expect(f.severity).toBe('info');
         expect(text.split('\n')[f.line - 1]!.includes(f.span)).toBe(true);
       }
     }), { numRuns: 200 });

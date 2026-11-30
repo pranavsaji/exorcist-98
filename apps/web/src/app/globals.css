@@ -171,6 +171,9 @@ body {
   .sev-low {
     background: #6bd0ff;
   }
+  .sev-info {
+    background: #ffffff;
+  }
   .sev-clean {
     background: #8dffb4;
   }
@@ -1270,7 +1273,8 @@ html[data-boot="on"] .boot {
   background: #ffe1e8;
 }
 .summary[data-level="medium"] .summary-word,
-.summary[data-level="low"] .summary-word {
+.summary[data-level="low"] .summary-word,
+.summary[data-level="info"] .summary-word {
   color: #5a3800;
   background: #fff3c4;
 }
@@ -1281,7 +1285,7 @@ html[data-boot="on"] .boot {
 
 .gauge {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
 }
 .gauge-seg {
@@ -1311,6 +1315,7 @@ html[data-boot="on"] .boot {
   border-color: #120b22;
 }
 .gauge-seg[data-on="true"][data-sev="clean"] .gauge-box { background: #8dffb4; }
+.gauge-seg[data-on="true"][data-sev="info"] .gauge-box { background: #ffffff; }
 .gauge-seg[data-on="true"][data-sev="low"] .gauge-box { background: #6bd0ff; }
 .gauge-seg[data-on="true"][data-sev="medium"] .gauge-box { background: #ffd93c; }
 .gauge-seg[data-on="true"][data-sev="high"] .gauge-box { background: #ff9a3c; }

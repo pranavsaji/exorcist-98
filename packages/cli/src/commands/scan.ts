@@ -8,8 +8,10 @@ import { DEFAULT_DETONATE_MAX, EX024, makeChamberClient, parseDetonateMax, runDe
 import { findDefinitionsDir, parse, str, strs } from '../util.js';
 import { usesCustomDefinitions, warnIfStale } from '../stale.js';
 import type { Io } from '../util.js';
+import { homeFolder, scanHome } from '../home.js';
+import type { HomeScanOptions, HomeScanResult } from '../home.js';
 
-const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 /** Severity ranking shared with other commands (lower is worse). */
 export const SEVERITY_RANK: Readonly<Record<string, number>> = RANK;
 const FORMATS = ['text', 'json', 'sarif', 'markdown', 'badge'] as const;
@@ -26,8 +28,9 @@ Options:
   --format <text|json|sarif|markdown|badge>
                                         Output format (default: text). "badge" writes an
                                         SVG README badge: "exorcised" or "possessed".
-  --fail-on <critical|high|medium|low|none>
-                                        Exit 1 if a finding is at least this bad (default: high)
+  --fail-on <critical|high|medium|low|info|none>
+                                        Exit 1 if a finding is at least this bad (default: high).
+                                        Info findings never fail a scan unless --fail-on info is given.
   --ignore <path>                       Skip a path prefix (repeatable).
   --ignore-file <file>                  Skip the path prefixes listed in a file you name, one per
                                         line. The file should live outside the scanned folder.
@@ -52,6 +55,8 @@ Options:
                                         harmful. Nothing is executed. Needs AWS credentials and AWS_REGION;
                                         at most 2 model calls per file. Off by default.
   --detonate-max <n>                    Detonate at most n files (default ${DEFAULT_DETONATE_MAX})
+  --home                                Opt-in, off by default: also read Kiro and Cline agent settings in your home folder.
+                                        Only a fixed list of files is read (see REFERENCE, "--home").
 Inline suppression (only with --trust-repo-ignores): a comment on the same line as a finding, or on the line
 before it, silences one rule on that line, and the reason is listed in the report:
   // exorcist-ignore EX-012: reviewed, this is documentation
@@ -124,7 +129,7 @@ function renderText(findings: Finding[], stats: ScanStats, suppressed: Suppresse
     if (f.source === 'heuristic' && f.ruleId === EX024) lines.push(`         chamber: ${displayMessage(f.rationale)}`);
     lines.push(`         fix:   ${f.fix.replace(/\s+/g, ' ').trim()}`);
   }
-  const counts = (['critical', 'high', 'medium', 'low'] as const)
+  const counts = (['critical', 'high', 'medium', 'low', 'info'] as const)
     .map((s) => ({ s, n: findings.filter((f) => f.severity === s).length }))
     .filter((c) => c.n > 0)
     .map((c) => `${c.n} ${c.s}`)
@@ -303,13 +308,13 @@ const REJECT_WHY: Record<RejectCause, string> = {
   'timeout': 'the scan timed out on that line, so it cannot be silenced',
 };
 
-export async function scanCommand(argv: string[], io: Io, deps: { chamber?: ChamberClient } = {}): Promise<number> {
+export async function scanCommand(argv: string[], io: Io, deps: { chamber?: ChamberClient; homeScan?: (o: HomeScanOptions) => Promise<HomeScanResult> } = {}): Promise<number> {
   const p = parse(argv, {
     format: { type: 'string' }, 'fail-on': { type: 'string' }, ignore: { type: 'string', multiple: true },
     definitions: { type: 'string' }, output: { type: 'string' }, help: { type: 'boolean', short: 'h' },
     baseline: { type: 'string' }, 'ignore-file': { type: 'string' }, 'trust-repo-ignores': { type: 'boolean' },
     ai: { type: 'boolean' }, 'ai-max-calls': { type: 'string' },
-    detonate: { type: 'boolean' }, 'detonate-max': { type: 'string' },
+    detonate: { type: 'boolean' }, 'detonate-max': { type: 'string' }, home: { type: 'boolean' },
   });
   if (!p.ok) { io.err(`${p.error}\n\n${SCAN_HELP}`); return 2; }
   if (p.values['help']) { io.out(SCAN_HELP); return 0; }
@@ -318,7 +323,7 @@ export async function scanCommand(argv: string[], io: Io, deps: { chamber?: Cham
   const format = (str(p.values['format']) ?? 'text') as Format;
   if (!FORMATS.includes(format)) { io.err(`Unknown format "${format}". Use one of: ${FORMATS.join(', ')}.`); return 2; }
   const failOn = str(p.values['fail-on']) ?? 'high';
-  if (failOn !== 'none' && !(failOn in RANK)) { io.err(`Unknown --fail-on "${failOn}". Use critical, high, medium, low or none.`); return 2; }
+  if (failOn !== 'none' && !(failOn in RANK)) { io.err(`Unknown --fail-on "${failOn}". Use critical, high, medium, low, info or none.`); return 2; }
   // The baseline is read first: a bad file must never fall back to a scan without it.
   const baselinePath = str(p.values['baseline']);
   let baseline: Baseline | null = null;
@@ -376,6 +381,15 @@ export async function scanCommand(argv: string[], io: Io, deps: { chamber?: Cham
   // scan -> inline directives -> baseline on what is left. A directive that comes with the scanned
   // folder silences nothing unless --trust-repo-ignores is given; each one is reported (EX-060).
   const inline = applyInline(findings, makeRootReader(root));
+  // --home (m19-home): added after the inline pass, so a comment in the scanned folder can never silence them.
+  if (p.values['home'] === true) {
+    const home = await (deps.homeScan ?? scanHome)({ home: homeFolder() });
+    for (const n of home.notes) io.err(n);
+    io.err(`Home settings (--home): read ${plural(home.read.length, 'file')}.`);
+    findings.push(...home.findings);
+    inline.active.push(...home.findings);
+    stats = { ...stats, findingsTotal: findings.length };
+  }
   let working: Finding[] = inline.active;
   const honoured = trust ? inline.suppressed : [];
   if (!trust) {

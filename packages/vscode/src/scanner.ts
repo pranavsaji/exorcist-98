@@ -21,14 +21,14 @@ import type { CapabilityRule, FileRole, Finding, Severity, VirusDefinition } fro
  */
 export const HARD_LIMIT_CHARS = 10 * 1_048_576;
 
-export const SEVERITY_ORDER: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+export const SEVERITY_ORDER: Record<Severity, number> = { info: -1, low: 0, medium: 1, high: 2, critical: 3 };
 
 export function meetsThreshold(severity: Severity, minimum: Severity): boolean {
   return SEVERITY_ORDER[severity] >= SEVERITY_ORDER[minimum];
 }
 
 export function isSeverity(v: unknown): v is Severity {
-  return v === 'low' || v === 'medium' || v === 'high' || v === 'critical';
+  return v === 'info' || v === 'low' || v === 'medium' || v === 'high' || v === 'critical';
 }
 
 export class GhostScanner {

@@ -1,14 +1,15 @@
 import type { Severity } from './protocol';
 
-export const SEVERITY_ORDER: readonly Severity[] = ['critical', 'high', 'medium', 'low'];
+export const SEVERITY_ORDER: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
-export type Shape = 'diamond' | 'triangle' | 'square' | 'circle';
+export type Shape = 'diamond' | 'triangle' | 'square' | 'circle' | 'ring';
 
 export const SEVERITY_INFO: Record<Severity, { label: string; shape: Shape; rank: number }> = {
   critical: { label: 'CRITICAL', shape: 'diamond',  rank: 0 },
   high:     { label: 'HIGH',     shape: 'triangle', rank: 1 },
   medium:   { label: 'MEDIUM',   shape: 'square',   rank: 2 },
   low:      { label: 'LOW',      shape: 'circle',   rank: 3 },
+  info:     { label: 'INFO',     shape: 'ring',     rank: 4 },
 };
 
 type Sortable = { severity: Severity; file: string; line: number };

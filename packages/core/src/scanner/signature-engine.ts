@@ -495,7 +495,7 @@ export function runSignatures(
 // ── Precision round 2 helpers ──────────────────────────────────────────────────
 
 type Candidate = { at: number; text: string; span?: string };
-const SEVERITY_RANK: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+const SEVERITY_RANK: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
 
 /**
  * Rules in one `same_line_group` (for example "remote code in hook" and

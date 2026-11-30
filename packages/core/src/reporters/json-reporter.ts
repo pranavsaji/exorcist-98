@@ -15,7 +15,7 @@ const FindingSchema = z.object({
   source:   z.enum(['signature', 'heuristic']),
   ruleId:   z.string(),
   title:    z.string(),
-  severity: z.enum(['critical', 'high', 'medium', 'low']),
+  severity: z.enum(['critical', 'high', 'medium', 'low', 'info']),
   file:     z.string(),
   // The file name with bidi, zero-width and control characters shown as [U+XXXX] (m18-scanner SC-19).
   fileDisplay: z.string().optional(),

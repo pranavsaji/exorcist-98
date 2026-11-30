@@ -4,7 +4,7 @@ import type { Severity } from './types.js';
 export type VerdictLevel = Severity | 'clean';
 export type Verdict = { word: 'CLEAN' | 'HAUNTED' | 'POSSESSED'; line: string };
 
-const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
 export function verdictFor(level: VerdictLevel): Verdict {
   if (level === 'clean') return { word: 'CLEAN', line: 'Nothing here tries to give your AI agent orders.' };

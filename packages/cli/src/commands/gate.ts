@@ -9,7 +9,7 @@ import { readHead } from '@exorcist-98/shield';
 import { findDefinitionsDir, parse, stateDir, str } from '../util.js';
 import type { Io } from '../util.js';
 
-export const GATE_HELP = `Usage: exorcist gate [dir] [--fail-on <critical|high|medium|low>] [--dir <state folder>]
+export const GATE_HELP = `Usage: exorcist gate [dir] [--fail-on <critical|high|medium|low|info>] [--dir <state folder>]
 The gate for the end of an agent's turn. It looks only at the files an AI agent
 obeys (steering, specs, hooks, custom agents, MCP configs, AGENTS.md and the
 other rule files, READMEs) that changed since the last commit, and exits 1 with
@@ -23,7 +23,7 @@ printed too (see "exorcist verify-log").
 The Kiro hook written by "exorcist init" runs it when the agent stops.
 `;
 
-const THRESHOLDS: readonly GateThreshold[] = ['critical', 'high', 'medium', 'low'];
+const THRESHOLDS: readonly GateThreshold[] = ['critical', 'high', 'medium', 'low', 'info'];
 const GIT_MS = 10_000;
 
 /** The log's current head hash as one plain line, or null when there is no head file (or it is unreadable). */

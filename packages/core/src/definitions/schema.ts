@@ -134,7 +134,7 @@ const MatchSchema = z
 export const VirusDefinitionSchema = z.object({
   id:          z.string().regex(/^EX-\d{3}$/, 'id must match EX-NNN'),
   title:       z.string().min(1, 'title must not be empty'),
-  severity:    z.enum(['critical', 'high', 'medium', 'low']),
+  severity:    z.enum(['critical', 'high', 'medium', 'low', 'info']),
   applies_to:  z.array(z.string()).min(1, 'applies_to must have at least one entry'),
   match:       MatchSchema,
   owasp:       z.array(z.string()).min(1, 'owasp must have at least one reference'),

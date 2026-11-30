@@ -4,9 +4,9 @@ import type { Finding, Severity } from '../types.js';
 
 export type BadgeStatus = { label: string; message: string; color: string; worst: Severity | 'clean' };
 
-const ORDER: Severity[] = ['critical', 'high', 'medium', 'low'];
+const ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 const COLORS: Record<Severity | 'clean', string> = {
-  clean: '#2e9e5b', critical: '#b0123b', high: '#c2410c', medium: '#8a6d00', low: '#2563a8',
+  clean: '#2e9e5b', critical: '#b0123b', high: '#c2410c', medium: '#8a6d00', low: '#2563a8', info: '#5b6472',
 };
 
 /** "exorcised" when nothing is found; otherwise "possessed" with the worst level and a count. */

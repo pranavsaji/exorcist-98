@@ -10,7 +10,7 @@ import type { Severity } from '@/lib/protocol';
 type Level = Severity | 'clean';
 
 /** The gauge, mildest to worst. */
-const GAUGE: Level[] = ['clean', 'low', 'medium', 'high', 'critical'];
+const GAUGE: Level[] = ['clean', 'info', 'low', 'medium', 'high', 'critical'];
 
 export { verdictFor };
 

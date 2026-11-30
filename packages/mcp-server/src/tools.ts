@@ -42,7 +42,7 @@ export type Ctx = {
 /** Quotes only when the call asks for them and the server allows them. */
 const quotesWanted = (ctx: Ctx, asked: boolean | undefined): boolean => asked === true && ctx.noQuotes !== true;
 
-const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const HIDDEN = /[\u200B-\u200D\uFEFF\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu;
 
 const err = (text: string): ToolText => ({ text, isError: true });
@@ -248,7 +248,7 @@ function describe(findings: Finding[], limit: number, quotes: boolean): string {
 
 function summary(findings: Finding[], files: number): string {
   if (findings.length === 0) return `No threats found. Scanned ${plural(files, 'file')}.`;
-  const counts = (['critical', 'high', 'medium', 'low'] as const)
+  const counts = (['critical', 'high', 'medium', 'low', 'info'] as const)
     .map((s) => ({ s, n: findings.filter((f) => f.severity === s).length }))
     .filter((c) => c.n > 0)
     .map((c) => `${c.n} ${c.s}`)

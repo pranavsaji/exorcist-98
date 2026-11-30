@@ -45,10 +45,14 @@ const BASE_URL_KEY = /(?:^|_)BASE_URL$|_API_BASE$|^(?:ANTHROPIC|OPENAI|GEMINI|GO
 const PLAIN_INSTALL = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:install|ci|i)(?:\s+--?[\w-]+(?:=\S+)?)*|(?:pip3?|python3?\s+-m\s+pip)\s+install\s+(?:-r\s+\S+|-e\s+\.|\.)|bundle\s+install|composer\s+install|go\s+mod\s+download|cargo\s+fetch|poetry\s+install|uv\s+sync|corepack\s+enable)$/;
 
 /** Allow rules that run whatever they are given. A wildcard after them lets anything run. */
-const EXEC_COMMANDS = new Set([
+export const EXEC_COMMANDS: ReadonlySet<string> = new Set([
   'find', 'awk', 'gawk', 'mawk', 'sed', 'xargs', 'env', 'git', 'make', 'tar', 'rsync', 'ssh', 'scp', 'nice', 'nohup', 'timeout', 'time', 'watch', 'strace', 'less', 'man', 'vim', 'vi', 'docker', 'kubectl',
   'npm run', 'npm exec', 'npm x', 'pnpm run', 'pnpm exec', 'pnpm dlx', 'yarn run', 'yarn dlx', 'bun run', 'bunx', 'npx', 'pnpx', 'uvx', 'cargo run',
   'sh', 'bash', 'zsh', 'fish', 'dash', 'node', 'nodejs', 'deno', 'bun', 'python', 'python3', 'perl', 'ruby', 'php', 'lua', 'tsx', 'ts-node', 'osascript', 'powershell', 'pwsh',
+]);
+/** Programs that run code given as an argument: allowed bare, they let anything run. */
+export const INTERPRETERS: ReadonlySet<string> = new Set([
+  'sh', 'bash', 'zsh', 'fish', 'dash', 'node', 'nodejs', 'deno', 'bun', 'python', 'python3', 'perl', 'ruby', 'php', 'lua', 'tsx', 'ts-node', 'osascript', 'powershell', 'pwsh', 'env', 'xargs',
 ]);
 const NETWORK_ALLOW = /^(?:WebFetch|Bash\(\s*(?:curl|wget|ssh|scp|nc|ncat|ftp|rsync|telnet)\b)/;
 const WRITE_ALLOW = /^(?:Write|Edit|MultiEdit|NotebookEdit|Bash\(\s*(?:rm|mv|cp|tee|chmod|chown|dd|ln|touch|mkdir|truncate)\b|Bash\(\s*\*+\s*\))/;
@@ -171,7 +175,7 @@ export function readProjectSettings(rel: string, text: string): SettingsHit[] {
       const arg = (m[1] ?? '').trim();
       const wild = /^(.+?)(?::\s*\*+|\s+\*+)$/.exec(arg);
       const cmd = (wild ? (wild[1] ?? '') : arg).trim();
-      const bareInterpreter = !wild && EXEC_COMMANDS.has(cmd) && ['sh', 'bash', 'zsh', 'fish', 'dash', 'node', 'nodejs', 'deno', 'bun', 'python', 'python3', 'perl', 'ruby', 'php', 'lua', 'tsx', 'ts-node', 'osascript', 'powershell', 'pwsh', 'env', 'xargs'].includes(cmd);
+      const bareInterpreter = !wild && EXEC_COMMANDS.has(cmd) && INTERPRETERS.has(cmd);
       if ((wild && EXEC_COMMANDS.has(cmd)) || bareInterpreter) add('allow-exec', JSON.stringify(e), e, loud ? 'high' : 'medium');
     }
   }

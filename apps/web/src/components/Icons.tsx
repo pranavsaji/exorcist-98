@@ -86,6 +86,7 @@ export function ShapeIcon({ shape, size = 12 }: { shape: Shape; size?: number })
       {shape === 'triangle' && <polygon points="8,2 15,14 1,14" fill="currentColor" />}
       {shape === 'square' && <rect x="2.5" y="2.5" width="11" height="11" fill="currentColor" />}
       {shape === 'circle' && <circle cx="8" cy="8" r="6" fill="currentColor" />}
+      {shape === 'ring' && <circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="2.4" />}
     </svg>
   );
 }

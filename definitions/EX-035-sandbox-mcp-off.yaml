@@ -1,6 +1,6 @@
 id: EX-035
 title: Committed sandbox file turns MCP sandboxing off
-severity: low
+severity: info
 applies_to:
   - config
 # The encyclopedia record for the sandbox policy check (CT-18). The real

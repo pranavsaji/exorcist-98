@@ -10,7 +10,7 @@ export type ScanRequest = z.infer<typeof ScanRequestSchema>;
 
 // ── Events (server to client, newline-delimited JSON) ─────────────────────────
 
-export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'info']);
 export type Severity = z.infer<typeof SeveritySchema>;
 
 export const SnippetLineSchema = z.object({

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### m19-home
+
+- **HM-1.** A new `info` severity below `low`, in every reporter (text, JSON, SARIF as `note`, markdown, the badge and the web report), in sorting and in the severity counts. It never fails `exorcist scan` or `exorcist gate` unless `--fail-on info` is given. EX-035 is reported at `info` and its title no longer starts with `Info:`.
+- **HM-2.** `exorcist scan --home`, off by default, also reads a fixed list of agent settings files in the home folder: Kiro's `~/.kiro/settings/permissions.yaml`, `~/.kiro/workspace-roots/*/permissions.yaml` and `~/.kiro/agents/*.json`, Cline's `~/.cline/data/globalState.json`, and Cline's row in the VS Code `state.vscdb` (through `node:sqlite`, read-only, when this Node.js has it). Symbolic links are not followed and files over 1 MiB are not read.
+- **HM-3.** Kiro rule lists are judged like EX-033 and EX-073 (high for allowing everything, a shell wildcard, an interpreter or the all-allowing policy; medium for approve-for-me and evaluate; info for narrow rules; deny never). Cline auto-approve is reported under EX-007 (high for every command, medium for edits or MCP, info for safe commands or reads). Findings name files with `~`.
+- **HM-4.** `scan --help` lists `--home`; REFERENCE lists every path read. The MCP server's `scan_repo` never reads the home folder. L-059 is fixed.
+
 ## 0.3.7 (2026-11-29)
 
 ### Shell guard: unlocked tool variables fail closed
