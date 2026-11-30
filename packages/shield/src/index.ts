@@ -1,16 +1,22 @@
-export { canonicalJson, toolFingerprint } from './hash.js';
+export { canonicalJson, toolFingerprint, trustHints, trustGain, toolShapeProblem } from './hash.js';
 export type { ToolDef } from './hash.js';
 export { LineSplitter, parseLine, errorResponse, toolErrorResult, JsonRpcMessageSchema } from './jsonrpc.js';
 export type { JsonRpcMessage } from './jsonrpc.js';
-export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed } from './policy.js';
-export type { Policy } from './policy.js';
+export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed, signPolicyFile, policySigPath, policyIsSigned } from './policy.js';
+export type { Policy, PolicyResult } from './policy.js';
+export { userConfigDir, getUserKey, signText, verifyText, ensurePrivateDir, forgetUserKeys } from './userkey.js';
+export { ApprovalStore, callDigest, newCode, normalizeCode, HOLD_TTL_MS } from './approval.js';
+export { writeAnchor, readAnchor, checkAnchor, anchorPath, folderId } from './anchor.js';
+export type { Anchor, AnchorCheck } from './anchor.js';
+export { selectOsMethod, polkitCommand, powershellCommand, polkitAuth, windowsHelloAuth, defaultOsAuth, commandOnPath, METHOD_NAMES, POLKIT_PROGRAM, WINDOWS_AVAILABLE_SCRIPT, WINDOWS_VERIFY_SCRIPT } from './os-auth-platform.js';
+export type { OsMethod, Selection, Command, PlatformAuthOptions } from './os-auth-platform.js';
 export {
   StateSchema, emptyState, loadState, saveState, serverState, appendAlert, approveTool, approveHost, approveServer,
   statePath, policyPath, alertsPath, vaultPath,
 } from './state.js';
 export type { State, ServerState, Alert, ApproveResult } from './state.js';
 export { inspectCall, inspectResult, inspectTool, collectStrings, hostsIn, extractResultText } from './inspect.js';
-export { ShieldEngine, readsSensitivePath } from './engine.js';
+export { ShieldEngine, readsSensitivePath, MAX_PENDING_REQUESTS } from './engine.js';
 export {
   SessionGuard, MemorySessionStore, FileSessionStore, SessionRecordSchema, assessSession, grantSession, liveSessions, sessionSummary, boundFacts,
   resolveSessionKey, psLookup, isLauncher, isSessionKey, sessionsPath, SESSION_RULE_ID, SESSION_TTL_MS,
@@ -39,7 +45,7 @@ export type { Notifier } from './notify.js';
 export { findDefinitionsDir, findStateDir } from './locate.js';
 export type { DefinitionsLookup } from './locate.js';
 export type { ProxyOptions } from './proxy.js';
-export { quarantineServer, quarantineFile, listEntries, getEntry, diffEntry, restoreEntry, backupAndRewrite } from './vault.js';
+export { quarantineServer, quarantineFile, listEntries, getEntry, diffEntry, restoreEntry, backupAndRewrite, ensureSafeVault } from './vault.js';
 export type { VaultEntry, VaultResult, EditedFile } from './vault.js';
 export { wrapConfig, unwrapConfig, isWrapped } from './wrap.js';
 export type { McpConfig, WrapOptions } from './wrap.js';

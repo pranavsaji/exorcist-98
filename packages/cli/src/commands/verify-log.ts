@@ -1,4 +1,5 @@
-import { verifyLogDir } from '@exorcist-98/shield';
+import { unlinkSync } from 'node:fs';
+import { anchorPath, verifyLogDir } from '@exorcist-98/shield';
 import type { ChainStatus, VerifyOptions } from '@exorcist-98/shield';
 import { DEFAULT_DIR, parse, stateDir, str } from '../util.js';
 import type { Io } from '../util.js';
@@ -15,6 +16,12 @@ shows up as the first event that no longer fits.
                    the hash of event number <seq> (still valid after the log grows).
                    This is what catches a rewrite of the whole folder.
   --json           print the result as one JSON object instead of text
+  --reset-anchor   after you wiped the log on purpose: forget the signed anchor kept outside
+                   the state folder (interactive terminal only)
+
+Besides the chain, the log is checked against that anchor: the head is signed with your user key
+after every event and kept in your own config folder. A rewrite of the whole state folder no
+longer matches it and is reported as tampering.
 
 Exit codes: 0 the log is intact, or has no chain yet ("not chained", an old log);
             1 the log is broken, or --expect was given and could not be matched;
@@ -75,12 +82,19 @@ function describe(s: ChainStatus, expecting: boolean): string {
 
 export async function verifyLogCommand(argv: string[], io: Io): Promise<number> {
   const p = parse(argv, {
-    dir: { type: 'string' }, expect: { type: 'string' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+    dir: { type: 'string' }, expect: { type: 'string' }, json: { type: 'boolean' }, 'reset-anchor': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   });
   if (!p.ok) { io.err(`${p.error}\n\n${VERIFY_LOG_HELP}`); return 2; }
   if (p.values['help'] === true) { io.out(VERIFY_LOG_HELP); return 0; }
   if (p.positionals.length > 0) { io.err(`Unexpected argument "${plain(p.positionals[0] ?? '')}".\n\n${VERIFY_LOG_HELP}`); return 2; }
 
+  if (p.values['reset-anchor'] === true) {
+    // After a log was wiped on purpose, forget the anchor so a new log can start. Only a person at a terminal.
+    if (process.stdin.isTTY !== true) { io.err('--reset-anchor only runs in an interactive terminal. Nothing was changed.'); return 1; }
+    try { unlinkSync(anchorPath(stateDir(str(p.values['dir'])))); } catch { /* none to remove */ }
+    io.out('The log anchor for this state folder was removed. The next logged event starts a new one.');
+    return 0;
+  }
   let expect: Expect | null = null;
   const rawExpect = str(p.values['expect']);
   if (rawExpect !== undefined) {

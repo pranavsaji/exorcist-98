@@ -32,8 +32,9 @@ describe('toolFingerprint', () => {
     expect(toolFingerprint({ name: 'a' })).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('treats a missing description and schema as empty', () => {
-    expect(toolFingerprint({ name: 'a' })).toBe(toolFingerprint({ name: 'a', description: '', inputSchema: {} }));
+  it('hashes every field of the tool, so a missing description is not the same as an empty one (m18-shield MS-3)', () => {
+    expect(toolFingerprint({ name: 'a' })).not.toBe(toolFingerprint({ name: 'a', description: '', inputSchema: {} }));
+    expect(toolFingerprint({ name: 'a', description: '' })).toBe(toolFingerprint({ description: '', name: 'a' }));
   });
 
   it('PBT-SHD-01: ignores key order', () => {

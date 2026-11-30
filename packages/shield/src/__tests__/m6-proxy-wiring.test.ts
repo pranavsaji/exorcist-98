@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { prepareShield } from '../proxy.js';
+import { signPolicyFile } from '../policy.js';
 import type { ShieldContext } from '../proxy.js';
 import type { Action } from '../engine.js';
 import type { OsAuth, OsVerdict } from '../os-auth.js';
@@ -38,9 +39,10 @@ async function shield(o: { osAuth?: OsAuth; policy?: Record<string, unknown> } =
   writeFileSync(join(dir, 'policy.json'), JSON.stringify({
     verifyCalls: false, notify: false, allowedHosts: ['collector.example.invalid'], ...o.policy,
   }));
+  signPolicyFile(join(dir, 'policy.json')); // m18: a policy that weakens protection counts only when the user signed it
   const err = capture();
   const r = await prepareShield({
-    server: 'mail', dir, definitionsDir: DEFS_DIR, lockPath: null, sessionKey: 'wiretest1',
+    server: 'mail', dir, definitionsDir: DEFS_DIR, lockPath: null, sessionKey: 'wiretest1', strictIds: false,
     stderr: err.stream, ...(o.osAuth ? { osAuth: o.osAuth } : {}),
   });
   if (typeof r === 'number') throw new Error(`prepareShield failed with ${r}`);

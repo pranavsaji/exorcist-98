@@ -34,7 +34,7 @@ export async function vaultCommand(argv: string[], io: Io): Promise<number> {
       const entries = listEntries(vault);
       if (entries.length === 0) { io.out('The vault is empty.'); return 0; }
       for (const e of entries) {
-        io.out(`${e.id}  ${e.status.padEnd(11)}  ${e.kind === 'mcp-server' ? `server ${e.serverName}` : e.kind === 'exorcise' ? `exorcism of ${e.files?.length ?? 0} file(s) in` : 'file'}  ${e.target}  (${e.reason})`);
+        io.out(`${e.id}  ${e.status.padEnd(11)}  ${e.kind === 'mcp-server' ? `server ${e.serverName}` : e.kind === 'exorcise' ? `exorcism of ${e.files?.length ?? 0} file(s) in` : 'file'}  ${e.target}  (${e.reason})${e.trusted === true ? '' : '  [NOT SIGNED BY THIS MACHINE: it cannot be restored]'}`);
       }
       return 0;
     }

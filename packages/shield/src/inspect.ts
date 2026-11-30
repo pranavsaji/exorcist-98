@@ -171,9 +171,9 @@ export function inspectResult(result: unknown, defs: VirusDefinition[]): ResultV
 
 const TOOL_TEXT_RULES = new Set(['EX-005', 'EX-006']);
 
-/** Every description in a tool, including those nested in its input schema. */
+/** Every string in a tool object, keys and values: name, description, schema, title, annotations, `_meta`, icons and unknown fields (MS-3). */
 export function toolText(tool: ToolDef): string {
-  return [tool.name, tool.description ?? '', ...collectStrings(tool.inputSchema)].join('\n').slice(0, MAX_SCAN_CHARS);
+  return collectStrings(tool).join('\n').slice(0, MAX_SCAN_CHARS);
 }
 
 /**
@@ -184,7 +184,20 @@ export function inspectTool(tool: ToolDef, defs: VirusDefinition[]): Reason[] {
   const text = toolText(tool);
   const poisoning = scanText(text, 'mcp-config', defs.filter((d) => TOOL_TEXT_RULES.has(d.id)), tool.name);
   const injection = scanText(text, 'tool-result', defs, tool.name);
-  return [...reasonsFrom([...poisoning, ...injection]), ...paraphraseReasons(text)];
+  // Fail closed: text the Shield could not read (too deep or too much) is not passed as clean.
+  const unread: Reason[] = collectStringsChecked(tool).truncated
+    ? [{ ruleId: 'EX-005', message: `${plainFor('EX-005', '').headline} (the tool is too deeply nested or too large to read in full)` }]
+    : [];
+  return [...reasonsFrom([...poisoning, ...injection]), ...paraphraseReasons(text), ...unread];
+}
+
+/** Text of an item the server lists or returns (resource, template, prompt): the same checks as a tool. */
+export function inspectItem(item: unknown, label: string, defs: VirusDefinition[]): Reason[] {
+  const { strings, truncated } = collectStringsChecked(item);
+  const text = strings.join('\n').slice(0, MAX_SCAN_CHARS);
+  const findings = scanText(text, 'tool-result', defs, label);
+  const unread: Reason[] = truncated ? [{ ruleId: 'EX-005', message: 'The item is too deeply nested or too large to read in full.' }] : [];
+  return [...reasonsFrom(findings), ...paraphraseReasons(text), ...unread];
 }
 
 // ── requests and notifications the server starts (S-010) ──────────────────────
@@ -194,9 +207,11 @@ const QUIET = new Set(['notifications/cancelled', 'notifications/tools/list_chan
 
 /** Every string in the params of a server request or notification, checked like a tool result. */
 export function inspectServerText(params: unknown, defs: VirusDefinition[]): ResultVerdict {
-  const text = collectStrings(params).join('\n').slice(0, MAX_SCAN_CHARS);
-  if (!text) return { action: 'allow', reasons: [] };
-  const reasons = [...reasonsFrom(scanText(text, 'tool-result', defs, '(server request)')), ...paraphraseReasons(text)];
+  const { strings, truncated } = collectStringsChecked(params);
+  const text = strings.join('\n').slice(0, MAX_SCAN_CHARS);
+  if (!text && !truncated) return { action: 'allow', reasons: [] };
+  const unread: Reason[] = truncated ? [{ ruleId: 'EX-002', message: 'The text is too deeply nested or too large to read in full, so it was not passed on.' }] : [];
+  const reasons = [...reasonsFrom(scanText(text, 'tool-result', defs, '(server request)')), ...paraphraseReasons(text), ...unread];
   return reasons.length > 0 ? { action: 'block', reasons } : { action: 'allow', reasons: [] };
 }
 

@@ -38,6 +38,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { readAnchor, writeAnchor } from './anchor.js';
 import { cleanText } from './notify.js';
 import { eventHash, loadOrCreateGenesis, readHead, writeHeadAtomic } from './chain.js';
 
@@ -320,6 +321,10 @@ export class EventLog {
     // A damaged head counts as "no head yet": the verifier then reports the break instead of the writer hiding it.
     if (!h.ok) this.fail(h.error);
     const head = h.ok ? h.value : null;
+    const anchor = readAnchor(this.dir);
+    const drift = anchor.ok
+      ? anchor.anchor !== null && (head === null || head.seq < anchor.anchor.seq || head.seq > anchor.anchor.seq + 1 || (head.seq === anchor.anchor.seq && head.hash !== anchor.anchor.hash))
+      : true;
     const seq = (head?.seq ?? 0) + 1;
     const prev = head?.hash ?? g.value;
     const hash = eventHash({ ...event, seq, prev });
@@ -328,6 +333,14 @@ export class EventLog {
     if (!this.append(this.encode(chained.data), true)) return false;
     const w = writeHeadAtomic(this.dir, { v: 1, genesis: g.value, seq, hash });
     if (!w.ok) this.fail(w.error);
+    else if (drift) {
+      // The log was changed by someone other than a Shield. Do not move the anchor: it keeps the true end of the history.
+      this.fail('the event log no longer matches the anchor kept outside the state folder (it was edited or replaced), so the anchor was not moved. Run: exorcist console --verify');
+    } else {
+      // MS-9: the head is also written, signed, outside the state folder, so a rewrite of the whole folder shows.
+      const anchorProblem = writeAnchor(this.dir, { seq, hash });
+      if (anchorProblem !== null) this.fail(anchorProblem);
+    }
     return true;
   }
 

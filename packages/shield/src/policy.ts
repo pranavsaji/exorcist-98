@@ -1,5 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
+import { getUserKey, signText, userConfigDir, verifyText } from './userkey.js';
 
 export const PolicySchema = z
   .object({
@@ -73,23 +75,101 @@ export type Policy = z.infer<typeof PolicySchema>;
 
 export const DEFAULT_POLICY: Policy = { allowedHosts: [], mode: 'enforce', autoQuarantine: false, firstUse: 'pin', notify: true, verifyCalls: true, launchPin: 'block', aiReview: false, sessionGuard: 'hold' };
 
-export type PolicyResult = { ok: true; policy: Policy } | { ok: false; error: string };
+export type PolicyResult = { ok: true; policy: Policy; /** Plain-words notes: settings that were ignored, and why (MS-2). */ notes: string[] } | { ok: false; error: string };
 
-/** A missing file means the defaults. A present but invalid file is an error (fail closed). */
-export function loadPolicy(path: string): PolicyResult {
-  if (!existsSync(path)) return { ok: true, policy: DEFAULT_POLICY };
-  let json: unknown;
+export const policySigPath = (policyFile: string): string => policyFile.replace(/\.json$/, '') + '.sig';
+const POLICY_DOMAIN = 'exorcist-98:policy:v1';
+
+/** Rank of each value of a setting: a higher rank is a stricter Shield. */
+const RANK: { [K in keyof Policy]?: (v: Policy[K]) => number } = {
+  mode: (v) => (v === 'enforce' ? 1 : 0),
+  sessionGuard: (v) => ({ off: 0, monitor: 1, hold: 2, block: 3 })[v ?? 'hold'],
+  launchPin: (v) => ({ off: 0, warn: 1, block: 2 })[v],
+  verifyCalls: (v) => (v ? 1 : 0),
+  firstUse: (v) => (v === 'review' ? 1 : 0),
+  aiReview: (v) => (v ? 1 : 0),
+  autoQuarantine: (v) => (v ? 1 : 0),
+  notify: (v) => (v ? 1 : 0),
+  sessionRelease: (v) => (v === 'os' ? 2 : v === undefined ? 1 : 0),
+};
+
+/** Sign the policy file as it is now (run by the user, through `exorcist approve policy`). */
+export function signPolicyFile(path: string): { ok: true } | { ok: false; error: string } {
+  const key = getUserKey({ create: true });
+  if (!key.ok) return { ok: false, error: `The policy could not be signed: ${key.error}.` };
+  let text: string;
+  try { text = readFileSync(path, 'utf8'); } catch { return { ok: false, error: `Could not read ${path}.` }; }
   try {
-    json = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return { ok: false, error: `The policy file ${path} is not valid JSON.` };
-  }
-  const parsed = PolicySchema.safeParse(json);
-  if (!parsed.success) {
-    return { ok: false, error: `The policy file ${path} is invalid: ${parsed.error.issues[0]?.message ?? 'unknown problem'}` };
-  }
-  return { ok: true, policy: parsed.data };
+    writeFileSync(policySigPath(path), `${signText(key.key, POLICY_DOMAIN, text)}\n`, { mode: 0o600 });
+  } catch { return { ok: false, error: 'The policy signature could not be written.' }; }
+  return { ok: true };
 }
+
+export function policyIsSigned(path: string): boolean {
+  try { return isSigned(path, readFileSync(path, 'utf8')); } catch { return false; }
+}
+
+function isSigned(path: string, text: string): boolean {
+  const key = getUserKey();
+  if (!key.ok) return false;
+  try { return verifyText(key.key, POLICY_DOMAIN, text, readFileSync(policySigPath(path), 'utf8').trim()); } catch { return false; }
+}
+
+function parsePolicyText(path: string, text: string): { ok: true; raw: Record<string, unknown> } | { ok: false; error: string } {
+  let json: unknown;
+  try { json = JSON.parse(text); } catch { return { ok: false, error: `The policy file ${path} is not valid JSON.` }; }
+  const parsed = PolicySchema.safeParse(json);
+  if (!parsed.success) return { ok: false, error: `The policy file ${path} is invalid: ${parsed.error.issues[0]?.message ?? 'unknown problem'}` };
+  return { ok: true, raw: json as Record<string, unknown> };
+}
+
+/** The user-level policy file, which may weaken protection (MS-2.3). */
+function loadUserPolicy(notes: string[]): { ok: true; raw: Record<string, unknown> } | { ok: false; error: string } {
+  const file = join(userConfigDir(), 'policy.json');
+  let st;
+  try { st = lstatSync(file, { throwIfNoEntry: false }); } catch { return { ok: true, raw: {} }; }
+  if (st === undefined) return { ok: true, raw: {} };
+  const me = typeof process.getuid === 'function' ? process.getuid() : undefined;
+  if (!st.isFile() || (me !== undefined && st.uid !== me)) {
+    notes.push(`The user-level policy ${file} is not a plain file of yours, so it was ignored.`);
+    return { ok: true, raw: {} };
+  }
+  return parsePolicyText(file, readFileSync(file, 'utf8'));
+}
+
+/**
+ * A missing file means the defaults. A present but invalid file is an error (fail closed).
+ * The project's policy counts in full only when `policy.sig` matches this user's key. An
+ * unsigned one may only make the Shield stricter: a setting that weakens protection is
+ * ignored with a note (MS-2). The user-level policy folder is trusted in full.
+ */
+export function loadPolicy(path: string): PolicyResult {
+  const notes: string[] = [];
+  const user = loadUserPolicy(notes);
+  if (!user.ok) return user;
+  let merged: Record<string, unknown> = { ...user.raw };
+  if (existsSync(path)) {
+    let text: string;
+    try { text = readFileSync(path, 'utf8'); } catch { return { ok: false, error: `The policy file ${path} could not be read.` }; }
+    const project = parsePolicyText(path, text);
+    if (!project.ok) return project;
+    if (isSigned(path, text)) {
+      merged = { ...merged, ...project.raw };
+    } else {
+      const base = PolicySchema.parse(merged) as Record<string, unknown>;
+      for (const [k, v] of Object.entries(project.raw)) {
+        const rank = (RANK as Record<string, ((x: unknown) => number) | undefined>)[k];
+        if (rank !== undefined && rank(v) >= rank(base[k])) { merged[k] = v; continue; }
+        if (JSON.stringify(v) === JSON.stringify(base[k])) continue;
+        notes.push(`Ignored "${k}" in ${path}: the file is not signed by you, and this setting would weaken protection. Review it, then run: exorcist approve policy`);
+      }
+    }
+  }
+  const parsed = PolicySchema.safeParse(merged);
+  if (!parsed.success) return { ok: false, error: `The policy is invalid: ${parsed.error.issues[0]?.message ?? 'unknown problem'}` };
+  return { ok: true, policy: parsed.data, notes };
+}
+
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 

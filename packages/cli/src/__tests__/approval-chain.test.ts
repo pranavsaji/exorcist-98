@@ -113,7 +113,7 @@ describe('who can run approve and allow-read', () => {
     writeFileSync(f, 'x\n');
     expect(await allowReadCommand([f], io().io, term)).toBe(1);
     writeFileSync(join(store, 'policy.json'), JSON.stringify({ sessionRelease: 'terminal' }));
-    expect(await approveCommand(['session', 'p1-key', '--dir', store], io().io, term, { available: async () => false, verify: async () => 'error' })).toBe(1);
+    expect(await approveCommand(['call', 'a'.repeat(12), '--dir', store], io().io, term, { available: async () => false, verify: async () => 'error' })).toBe(1);
     expect(asked).toEqual([]);
     expect(() => readFileSync(eventsPath(store))).toThrow();
   });

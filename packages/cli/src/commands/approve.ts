@@ -1,80 +1,81 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { alertsPath, readHead, loadPolicy, macOsAuth, policyPath, resolveRelease, approveHost, approveServer, approveTool, grantSession, liveSessions, sessionSummary, loadState, saveState, statePath } from '@exorcist-98/shield';
-import { DEFAULT_DIR, stateDir, parse, str } from '../util.js';
+import { alertsPath, readHead, approveHost, approveServer, approveTool, loadState, saveState, statePath, policyPath, signPolicyFile, ApprovalStore } from '@exorcist-98/shield';
+import { stateDir, parse, str } from '../util.js';
 import type { Io } from '../util.js';
-import { personConfirms, processTerminal } from './on-access.js';
+import { processTerminal } from './on-access.js';
 import type { Terminal } from './on-access.js';
 import type { OsAuth } from '@exorcist-98/shield';
 
 export const APPROVE_HELP = `Usage: exorcist approve tool <server> <tool> [--dir <folder>]
        exorcist approve host <server> <host> [--dir <folder>]
        exorcist approve server <server> [--dir <folder>]
-       exorcist approve session <key> [--dir <folder>]
+       exorcist approve call [<call id>]
+       exorcist approve policy [--dir <folder>]
        exorcist alerts [--dir <folder>] [--last <n>]
 
-approve tool    Accept the changed version of a tool the shield hid (re-pins it).
+approve tool    Accept the changed version of a tool the shield hid (re-pins it). Also a resource,
+                resource template or prompt: name it resource:<uri>, template:<uri template> or
+                prompt:<name>.
 approve host    Let a server send data to a host (a name like api.example.com, or *.example.com).
 approve server  Accept a changed program behind a server (new code or arguments) and pin it.
-approve session Let an agent session the Session Guard (EX-027) is holding send data out again.
-                The key is in the alert. It asks again after new untrusted text or private data.
-                On macOS the Shield releases it itself, in a system prompt (Touch ID or your
-                login password), so this command writes nothing then. If the policy sets
-                "sessionRelease": "terminal", or the system prompt is unavailable, a person
-                runs it in an interactive terminal, then clicks a native dialog (macOS).
-                Elsewhere it falls back to a typed one-time code, which an agent driving a
-                real terminal could read: weaker.
+approve call    Release ONE call the Session Guard (EX-027) is holding, once. The Shield shows a
+                one-time code in a desktop notification (never to the agent); run this in your own
+                terminal and type it. The release covers exactly that call (server, tool and
+                arguments), expires after five minutes and works once. Without a code from the
+                notification nothing can release the call from a terminal. On a machine with a
+                system prompt (Touch ID, polkit, Windows Hello) the Shield asks that instead and
+                this command is not needed.
+approve policy  Sign the policy file in the state folder so the Shield honours all of it. An unsigned
+                policy can only make the Shield stricter. Run it in your own terminal.
 alerts          Show recent shield alerts.
+
+Session-wide release ("approve session") was removed: a release must belong to one call.
 
 The running shield picks the change up on the next request. Your AI client may
 need to refresh its tool list (reconnect the MCP server) to see a restored tool.
 `;
 
-const NO_OS_AUTH: OsAuth = { available: async () => false, verify: async () => 'error' };
-export async function approveCommand(argv: string[], io: Io, term: Terminal = processTerminal(), osAuth: OsAuth = macOsAuth()): Promise<number> {
+export async function approveCommand(argv: string[], io: Io, term: Terminal = processTerminal(), _osAuth?: OsAuth, store: ApprovalStore = new ApprovalStore()): Promise<number> {
   const p = parse(argv, { dir: { type: 'string' }, help: { type: 'boolean', short: 'h' } });
   if (!p.ok) { io.err(`${p.error}\n\n${APPROVE_HELP}`); return 2; }
   if (p.values['help']) { io.out(APPROVE_HELP); return 0; }
   const [kind, server, name] = p.positionals;
   if (kind === 'session') {
-    const dir = stateDir(str(p.values['dir']));
+    io.err('exorcist approve session was removed. A release now belongs to one call: use exorcist approve call <call id>, with the one-time code the Shield showed in a desktop notification.');
+    return 2;
+  }
+  if (kind === 'call') {
+    // Only a person at a real terminal: the agent's shell tool has no terminal.
+    if (!term.interactive) {
+      io.err('exorcist approve call only runs in an interactive terminal: the user must run it themselves. Nothing was released.');
+      return 1;
+    }
     if (!server) {
-      const live = liveSessions(dir);
-      io.err(live.length > 0
-        ? `Say which session. Sessions with facts in ${dir}: ${live.join(', ')}\n`
-        : `There is no live session in ${dir}.\n`);
+      const open = store.openHolds();
+      io.err(open.length > 0
+        ? `Say which call. Held calls: ${open.map((h) => `${h.digest.slice(0, 12)} (${h.secondsLeft} s left)`).join(', ')}\n`
+        : 'There is no held call waiting for a code.\n');
       return 2;
     }
-    // With OS release the Shield asks the system itself. A file written here
-    // could be forged by any program, so nothing is written.
-    const policy = loadPolicy(policyPath(dir));
-    if (!policy.ok) { io.err(policy.error); return 1; }
-    const release = await resolveRelease(policy.policy.sessionRelease, osAuth);
-    if (release.mode === 'os') {
-      io.out("This session is released in the system prompt (Touch ID or your login password) that the Shield shows when the agent's call is held. Nothing was written here.");
-      return 1;
-    }
-    // The agent the guard is holding has a shell tool too, and the refusal it
-    // got names this command, so only a person may complete it.
+    const code = await term.ask('One-time code from the desktop notification: ');
+    const r = store.redeem(server, code);
+    if (!r.ok) { io.err(r.error); return 1; }
+    io.out('Approved this one call. Ask the agent to try it again within five minutes; the approval is used up by that one call.');
+    return 0;
+  }
+  if (kind === 'policy') {
     if (!term.interactive) {
-      io.err('exorcist approve session only runs in an interactive terminal: the user must run it themselves. Nothing was released.');
+      io.err('exorcist approve policy only runs in an interactive terminal: the user must run it themselves. Nothing was signed.');
       return 1;
     }
-    const asOf = new Date();
-    const what = sessionSummary(dir, server, asOf);
-    for (const w of what) io.out(`  - ${w}`);
-    const msg = `Let this AI agent session send data out again?\n\nSession ${server}\n${what.map((w) => `- ${w}`).join('\n')}\n\nOnly release it if you asked for what it is trying to send.`;
-    // Here the release is the terminal one (policy "terminal", or no system prompt
-    // on this machine): the system prompt is asked by the Shield itself in "os"
-    // mode, so this command never asks it a second time.
-    const asker: Terminal = { ...term, osAuth: NO_OS_AUTH };
-    if (!term.dialog || process.platform !== 'darwin') {
-      io.err('Note: there is no native dialog here, so this uses a typed code. An agent that drives a real terminal could read it; only type it yourself.');
-    }
-    if (!(await personConfirms(asker, io, msg, `Let AI agent session ${server} send data out again`, { dir, subject: 'approve session', detail: server }))) return 1;
-    const g = grantSession(dir, server, new Date(), asOf);
-    if (!g.ok) { io.err(g.error); return 1; }
-    io.out(g.message);
+    const file = policyPath(stateDir(str(p.values['dir'])));
+    if (!existsSync(file)) { io.err(`There is no policy file at ${file}.`); return 1; }
+    io.out(readFileSync(file, 'utf8'));
+    const answer = await term.ask('Sign this policy so the Shield honours all of it? Type yes: ');
+    if (answer.trim().toLowerCase() !== 'yes') { io.err('Not signed.'); return 1; }
+    const r = signPolicyFile(file);
+    if (!r.ok) { io.err(r.error); return 1; }
+    io.out('Signed. The Shield reads the policy in full the next time it starts.');
     return 0;
   }
   const known = kind === 'server' ? Boolean(server) : (kind === 'tool' || kind === 'host') && Boolean(server && name);
@@ -85,6 +86,7 @@ export async function approveCommand(argv: string[], io: Io, term: Terminal = pr
   const path = statePath(stateDir(str(p.values['dir'])));
   const loaded = loadState(path);
   if (!loaded.ok) { io.err(loaded.error); return 1; }
+  if (loaded.foreign) io.err(`Note: ${loaded.foreign}.`);
   const r = kind === 'server' ? approveServer(loaded.state, server)
     : kind === 'tool' ? approveTool(loaded.state, server, name as string) : approveHost(loaded.state, server, name as string);
   if (!r.ok) { io.err(r.error); return 1; }
