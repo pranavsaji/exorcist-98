@@ -16,6 +16,10 @@ import { basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { parseShell } from './shell-parse.js';
 import type { RawCommand, Redirect, SWord } from './shell-parse.js';
+import { DEV_TOOLS, devToolPlan, userKnownPrograms } from './dev-tools.js';
+
+/** Where the user's own list of extra programs lives, for the block message. */
+export const KNOWN_PROGRAMS_HINT = '~/.config/exorcist-98/known-programs.json (a JSON list of program names, or EXORCIST_USER_DIR/known-programs.json)';
 
 export type { SWord, Redirect } from './shell-parse.js';
 export type Exec = {
@@ -118,7 +122,7 @@ export function progName(raw: string): string {
 const wordsText = (ws: readonly SWord[]): string[] => ws.map((w) => w.text);
 const anyDynamic = (ws: readonly SWord[]): boolean => ws.some((w) => w.dynamic);
 
-type Ctx = { mode: AnalyzeMode; execs: Exec[]; depth: number };
+type Ctx = { mode: AnalyzeMode; execs: Exec[]; depth: number; lenient: number };
 type Frame = {
   env: Record<string, string>; redirects: Redirect[]; cmd: RawCommand;
   stdinText: string | null; stdinOther: boolean; via: string[]; argsFromStdin: boolean;
@@ -151,8 +155,11 @@ function pushExec(ctx: Ctx, f: Frame, words: readonly SWord[], rawProg: string):
   if (ctx.execs.length > 600) reject('it runs too many programs to follow');
   const prog = progName(rawProg);
   const local = rawProg.includes('/') && !SYSTEM_DIRS.some((d) => rawProg.startsWith(d)) && !/(^|\/)node_modules\/\.bin\//.test(rawProg);
-  const known = local || KNOWN_PROGRAMS.has(prog);
-  if (!known && ctx.mode === 'agent') reject(`"${prog.slice(0, 40)}" is a program the guard does not know`, FIX_RUN_FILE);
+  const known = local || KNOWN_PROGRAMS.has(prog) || DEV_TOOLS.has(prog) || userKnownPrograms().has(prog);
+  if (!known && ctx.mode === 'agent' && ctx.lenient === 0) {
+    const p = prog.slice(0, 40);
+    reject(`"${p}" is a program the guard does not know. If you trust it, add "${p}" to the list of programs in your own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`, FIX_RUN_FILE);
+  }
   ctx.execs.push({
     prog: local ? progName(rawProg) : prog, rawProg, args: words.slice(1), env: { ...f.env }, redirects: f.redirects,
     stdinText: f.stdinText, stdinOther: f.stdinOther, argsFromStdin: f.argsFromStdin, pipeIn: f.cmd.pipeIn, pipeOut: f.cmd.pipeOut,
@@ -341,6 +348,20 @@ function resolveWords(words: readonly SWord[], f: Frame, ctx: Ctx): void {
   }
   if (prog === 'git') checkGit(words.slice(1), ctx);
   checkSpecial(prog, f, words, ctx);
+  if (ctx.mode === 'agent' && DEV_TOOLS.has(prog)) {
+    const plan = devToolPlan(prog, words.slice(1));
+    if (plan.kind === 'reject') reject(plan.reason, FIX_SIMPLE);
+    pushExec(ctx, f, words, raw);
+    if (plan.kind === 'follow' || plan.kind === 'follow-string') {
+      // What runs inside a container or on another machine: followed, with programs the guard does not know allowed there.
+      ctx.lenient++;
+      try {
+        if (plan.kind === 'follow') next(plan.words, prog);
+        else parseAndResolve(plan.text, f, ctx, prog);
+      } finally { ctx.lenient--; }
+    }
+    return;
+  }
   pushExec(ctx, f, words, raw);
   const e = lastExec(ctx);
   // script mode: inline code of an interpreter is kept for the caller
@@ -409,7 +430,7 @@ export function analyzeShell(command: string, opts: { mode?: AnalyzeMode } = {})
   const mode = opts.mode ?? 'agent';
   const parsed = parseShell(command);
   if (!parsed.ok) return { ok: false, reason: `the command cannot be parsed (${parsed.reason})`, fix: FIX_SIMPLE, execs: [] };
-  const ctx: Ctx = { mode, execs: [], depth: 0 };
+  const ctx: Ctx = { mode, execs: [], depth: 0, lenient: 0 };
   try {
     resolveCommands(parsed.commands, ctx, [], {});
     return { ok: true, execs: ctx.execs };
@@ -422,7 +443,7 @@ export function analyzeShell(command: string, opts: { mode?: AnalyzeMode } = {})
 /** Analyse a list of words as one command (an `npx x args` inner command, an `xargs` command). */
 export function analyzeWords(words: readonly SWord[], mode: AnalyzeMode = 'agent', env: Record<string, string> = {}): Analysis {
   const cmd: RawCommand = { words: [...words], assigns: [], redirects: [], pipeIn: false, pipeOut: false, heredoc: null, herestring: null, sub: false };
-  const ctx: Ctx = { mode, execs: [], depth: 0 };
+  const ctx: Ctx = { mode, execs: [], depth: 0, lenient: 0 };
   try {
     resolveCommands([cmd], ctx, [], env);
     return { ok: true, execs: ctx.execs };

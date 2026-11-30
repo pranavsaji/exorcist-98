@@ -9,6 +9,8 @@ import { isTimeoutFinding, REGEX_TIME_LIMIT_MS } from './scanner/signature-engin
 import { classifyFile } from './walker.js';
 import type { VirusDefinition } from './definitions/schema.js';
 import type { FileRole, SignatureFinding } from './types.js';
+import { eventTouchesUserKeyDir } from './user-dir-event.js';
+import { USER_KEY_BLOCK } from './user-dir-guard.js';
 
 /**
  * On-access scanning (m5): decide whether a Kiro `PreToolUse` event may read
@@ -319,6 +321,7 @@ export function decideRead(
       : process.cwd();
 
   if (!isReadTool(parsed['tool_name'])) return { exitCode: 0, message: '' };
+  if (eventTouchesUserKeyDir(parsed, cwd)) return { exitCode: 2, message: USER_KEY_BLOCK };
   const toolInput = parsed['tool_input'];
   let files = extractReadPaths(toolInput, cwd);
   if (isSearchEvent(parsed['tool_name'], toolInput)) {

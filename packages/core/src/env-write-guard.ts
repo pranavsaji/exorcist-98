@@ -20,8 +20,10 @@ import { PATH_KEYS } from './mcp-write-guard.js';
 import { analyzeShell, execFolders } from './shell-analyze.js';
 import type { Exec } from './shell-analyze.js';
 import { resolve } from 'node:path';
+import { eventTouchesUserKeyDir } from './user-dir-event.js';
+import { USER_KEY_BLOCK } from './user-dir-guard.js';
 
-export type EnvWriteWhy = 'value' | 'not-ignored' | 'flow' | 'runtime';
+export type EnvWriteWhy = 'value' | 'not-ignored' | 'flow' | 'runtime' | 'user-dir';
 export type EnvWriteDecision = { block: false } | { block: true; path: string; why?: EnvWriteWhy };
 export type EnvWriteContext = {
   /** The project folder; with it a local env file must also be ignored by git. */
@@ -215,6 +217,7 @@ function decideShellWrite(command: string, values: readonly string[], ctx: EnvWr
 
 /** Decide one write event (already JSON-parsed). Anything not recognisable is allowed. */
 export function decideEnvWrite(event: unknown, envValues: readonly string[], ctx: EnvWriteContext = {}): EnvWriteDecision {
+  if (eventTouchesUserKeyDir(event, ctx.cwd ?? process.cwd())) return { block: true, path: '', why: 'user-dir' };
   const parsed = EventSchema.safeParse(event);
   if (!parsed.success) return { block: false };
   const { tool_name: tool, tool_input: input } = parsed.data;
@@ -236,6 +239,7 @@ export function decideEnvWrite(event: unknown, envValues: readonly string[], ctx
 export function envWriteBlockMessage(d: { path: string; why?: EnvWriteWhy }, envValues: readonly string[] = []): string {
   const clean = d.path.replace(/[\r\n]+/g, ' ').slice(0, MAX_PATH_CHARS);
   const safe = clean === '' || envValues.some((v) => v !== '' && clean.includes(v)) ? 'a file' : clean;
+  if (d.why === 'user-dir') return USER_KEY_BLOCK;
   if (d.why === 'runtime') return `Exorcist 98 blocked a write to ${safe}: it would put a value from your .env file there through a variable or a command that runs later, so it cannot be checked. Secrets stay in .env files. If you want this write, make it yourself.`;
   if (d.why === 'flow') return `Exorcist 98 blocked a write to ${safe}: the command reads a .env file and writes to a file that is not an ignored local env file. Secrets stay in .env files. If you want this write, make it yourself.`;
   if (d.why === 'not-ignored') return `Exorcist 98 blocked a write to ${safe}: it contains a value from your .env file, and git does not ignore that file. Add it to .gitignore first, or write the value yourself.`;

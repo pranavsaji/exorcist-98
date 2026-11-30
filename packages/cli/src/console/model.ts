@@ -6,7 +6,7 @@
  */
 import { lstatSync, readdirSync } from 'node:fs';
 import type { CapabilityRule } from '@exorcist-98/core';
-import { EventTail, FileSessionStore, HOLD_TTL_MS, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, isSessionKey, oldEventsPath, readHead, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
+import { EventTail, FileSessionStore, HOLD_TTL_MS, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, holderAlive, isSessionKey, oldEventsPath, readHead, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
 import type { CallShieldEvent, ChainStatus, Fact, ShieldEvent } from '@exorcist-98/shield';
 
 /** Events kept in memory and sent to a newly opened page. */
@@ -97,14 +97,14 @@ function factText(f: Fact, rules: readonly CapabilityRule[]): string {
 export class ConsoleModel {
   private readonly tail: EventTail;
   private readonly backlog: ShieldEvent[] = [];
-  private readonly shields = new Map<string, ShieldView>();
+  private readonly shields = new Map<string, ShieldView & { pstart?: string }>();
   /** Held calls by `pid:prompt`, until an answer arrives. */
   private readonly held = new Map<string, CallShieldEvent>();
   readonly counts: Counts = { allowed: 0, held: 0, blocked: 0, withheld: 0, flagged: 0, alerts: 0 };
 
   constructor(
     readonly dir: string,
-    private readonly o: { rules?: readonly CapabilityRule[]; alive?: Liveness; now?: () => Date } = {},
+    private readonly o: { rules?: readonly CapabilityRule[]; alive?: Liveness; startOf?: (pid: number) => string | null; now?: () => Date } = {},
   ) {
     this.tail = new EventTail(dir);
   }
@@ -151,7 +151,7 @@ export class ConsoleModel {
   private take(e: ShieldEvent): void {
     const id = `${e.pid}:${e.server}`;
     if (e.kind === 'start') {
-      this.shields.set(id, { pid: e.pid, server: e.server, ...(e.session ? { session: e.session } : {}), mode: e.mode, guard: e.guard, remote: e.remote, release: e.release ?? 'terminal', started: e.time, lastSeen: e.time, running: true });
+      this.shields.set(id, { pid: e.pid, server: e.server, ...(e.session ? { session: e.session } : {}), ...(e.pstart ? { pstart: e.pstart } : {}), mode: e.mode, guard: e.guard, remote: e.remote, release: e.release ?? 'terminal', started: e.time, lastSeen: e.time, running: true });
       while (this.shields.size > MAX_SHIELDS) this.shields.delete(this.shields.keys().next().value as string);
     } else {
       const s = this.shields.get(id);
@@ -173,17 +173,20 @@ export class ConsoleModel {
 
   state(): ConsoleState {
     const alive = this.o.alive ?? pidAlive;
-    const running = new Map<number, boolean>();
-    const isAlive = (pid: number): boolean => {
-      let r = running.get(pid);
-      if (r === undefined) { r = alive(pid); running.set(pid, r); }
+    const running = new Map<string, boolean>();
+    // A pid alone is not enough: the Shield's start time must match too, or the pid was reused (FX-6).
+    const isAlive = (pid: number, server?: string): boolean => {
+      const start = server === undefined ? undefined : this.shields.get(`${pid}:${server}`)?.pstart;
+      const k = `${pid}:${start ?? ''}`;
+      let r = running.get(k);
+      if (r === undefined) { r = holderAlive(pid, start, { alive, ...(this.o.startOf ? { startOf: this.o.startOf } : {}) }); running.set(k, r); }
       return r;
     };
     const shields = [...this.shields.values()]
-      .map((s) => ({ ...s, running: isAlive(s.pid) }))
+      .map(({ pstart, ...s }) => ({ ...s, running: isAlive(s.pid, s.server) }))
       .sort((a, b) => Number(b.running) - Number(a.running) || b.lastSeen.localeCompare(a.lastSeen));
     // A held call whose answer window (five minutes) has passed is not waiting any more, whatever the process does.
-    const waiting = [...this.held.values()].filter((e) => isAlive(e.pid) && this.now().getTime() - Date.parse(e.time) <= HOLD_TTL_MS);
+    const waiting = [...this.held.values()].filter((e) => isAlive(e.pid, e.server) && this.now().getTime() - Date.parse(e.time) <= HOLD_TTL_MS);
     const modes = new Set(shields.filter((s) => s.running).map((s) => s.release));
     return {
       stateDir: this.dir,

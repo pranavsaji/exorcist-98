@@ -218,13 +218,18 @@ function skipArgument(text: string, p: number, lang: SourceLang, limit: number):
  * it (depth 1). `sep` is ':' (object literal) or '=' (Python keyword argument). Also returns the
  * index just after the closing bracket.
  */
-function findKeyString(text: string, open: number, lang: SourceLang, limit: number, sep: ':' | '='): { lit: Lit | null; after: number } {
+function findKeyString(text: string, open: number, lang: SourceLang, limit: number, sep: ':' | '='): { lit: Lit | null; after: number; dyn: number | null } {
   let depth = 0;
   let i = open;
   let lit: Lit | null = null;
+  /** File offset of a `description` value that is not one plain string: a variable, a call, a template with `${}` or a concatenation (L-051). */
+  let dyn: number | null = null;
   const valueAt = (p: number): Lit | null => {
     const v = skipTrivia(text, p, lang, limit);
-    return lang === 'py' ? readPyString(text, v, limit) : readLiteral(text, v, lang, limit);
+    const l = lang === 'py' ? readPyString(text, v, limit) : readLiteral(text, v, lang, limit);
+    if (l === null) dyn ??= v;
+    else if (text[skipTrivia(text, l.next, lang, limit)] === '+') dyn ??= l.start;
+    return l;
   };
   const sepAt = (p: number): number => {
     const j = skipTrivia(text, p, lang, limit);
@@ -241,7 +246,7 @@ function findKeyString(text: string, open: number, lang: SourceLang, limit: numb
         if (s >= 0) lit = valueAt(s);
       }
       const j = l ? l.next : skipQuoted(text, i, lang, limit);
-      if (j < 0) return { lit, after: -1 };
+      if (j < 0) return { lit, after: -1, dyn };
       i = j;
       continue;
     }
@@ -253,7 +258,7 @@ function findKeyString(text: string, open: number, lang: SourceLang, limit: numb
     if (c === '(' || c === '[' || c === '{') depth++;
     else if (c === ')' || c === ']' || c === '}') {
       depth--;
-      if (depth <= 0) return { lit, after: i + 1 };
+      if (depth <= 0) return { lit, after: i + 1, dyn };
     } else if (depth === 1 && isIdent(c) && !isIdent(text[i - 1]) && text[i - 1] !== '.') {
       let j = i;
       while (j < limit && isIdent(text[j])) j++;
@@ -266,7 +271,7 @@ function findKeyString(text: string, open: number, lang: SourceLang, limit: numb
     }
     i++;
   }
-  return { lit, after: -1 };
+  return { lit, after: -1, dyn };
 }
 
 // ── Extraction per language ───────────────────────────────────────────────────
@@ -290,7 +295,7 @@ function indexesOf(text: string, needle: string, budget: { left: number }): numb
 
 const lim = (text: string, from: number): number => Math.min(text.length, from + MAX_AHEAD);
 
-function extractTs(text: string, budget: { left: number }, out: Found[]): void {
+function extractTs(text: string, budget: { left: number }, out: Found[], dyn: number[] = []): void {
   for (const at of indexesOf(text, '.tool(', budget)) {
     const limit = lim(text, at);
     const first = skipTrivia(text, at + 6, 'ts', limit);
@@ -298,7 +303,10 @@ function extractTs(text: string, budget: { left: number }, out: Found[]): void {
     if (e < 0 || text[e] !== ',') continue;
     const p = skipTrivia(text, e + 1, 'ts', limit);
     const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) out.push(toFound(l));
+    if (l) {
+      out.push(toFound(l));
+      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
+    } else if (isQuote(text[p]) || computedArgument(text, p, limit)) dyn.push(p);
   }
   for (const needle of ['registerTool(', 'registerTool<']) {
     for (const at of indexesOf(text, needle, budget)) {
@@ -313,10 +321,28 @@ function extractTs(text: string, budget: { left: number }, out: Found[]): void {
       if (e < 0 || text[e] !== ',') continue;
       const p = skipTrivia(text, e + 1, 'ts', limit);
       if (text[p] !== '{') continue;
-      const { lit } = findKeyString(text, p, 'ts', limit, ':');
+      const { lit, dyn: d } = findKeyString(text, p, 'ts', limit, ':');
       if (lit) out.push(toFound(lit));
+      if (d !== null) dyn.push(d);
     }
   }
+}
+
+/**
+ * The second argument of `.tool(name, <here>, ...)` is a description when it is a name or a call, and not
+ * a schema, a handler or an options object (those mean the description was left out).
+ */
+function computedArgument(text: string, p: number, limit: number): boolean {
+  const c = text[p];
+  if (c === undefined || c === '{' || c === '(' || c === '[' || c === ')') return false;
+  if (!isIdent(c)) return false;
+  let j = p;
+  while (j < limit && isIdent(text[j])) j++;
+  const word = text.slice(p, j);
+  if (word === 'async' || word === 'function' || word === 'z' || word === 'undefined' || word === 'null') return false;
+  if (/schema|shape|params|args|input|options|annot|handler|callback|^cb$/i.test(word)) return false;
+  // `x => ...` is a handler.
+  return !text.startsWith('=>', skipTrivia(text, j, 'ts', limit));
 }
 
 /** The docstring of the function that follows a decorator ending at `from`. */
@@ -351,7 +377,7 @@ function docstringAfter(text: string, from: number, limit: number): Lit | null {
   return readPyString(text, p, limit);
 }
 
-function extractPy(text: string, budget: { left: number }, out: Found[]): void {
+function extractPy(text: string, budget: { left: number }, out: Found[], dyn: number[] = []): void {
   for (const name of ['@mcp.tool', '@server.tool', '@app.tool']) {
     for (const at of indexesOf(text, name, budget)) {
       // The decorator must start its line.
@@ -366,6 +392,7 @@ function extractPy(text: string, budget: { left: number }, out: Found[]): void {
       if (text[nameEnd] === '(') {
         const r = findKeyString(text, nameEnd, 'py', limit, '=');
         lit = r.lit;
+        if (r.dyn !== null) dyn.push(r.dyn);
         if (r.after > 0) after = r.after;
       }
       lit ??= docstringAfter(text, after, limit);
@@ -384,15 +411,19 @@ function extractGo(text: string, budget: { left: number }, out: Found[]): void {
   }
 }
 
-function extract(text: string, lang: SourceLang): Found[] {
+function extractAll(text: string, lang: SourceLang): { found: Found[]; dyn: number[] } {
   const out: Found[] = [];
+  const dyn: number[] = [];
   const budget = { left: MAX_SITES };
-  if (lang === 'ts') { extractTs(text, budget, out); extractToolObjects(text, out); extractHelpersTs(text, { left: MAX_SITES }, out); }
-  else if (lang === 'py') { extractPy(text, budget, out); extractPyConstructor(text, { left: MAX_SITES }, out); }
+  if (lang === 'ts') { extractTs(text, budget, out, dyn); extractToolObjects(text, out, dyn); extractHelpersTs(text, { left: MAX_SITES }, out, dyn); }
+  else if (lang === 'py') { extractPy(text, budget, out, dyn); extractPyConstructor(text, { left: MAX_SITES }, out, dyn); }
   else if (lang === 'go') extractGo(text, budget, out);
   else extractOther(text, lang, budget, out);
   const seen = new Set<number>();
-  return out.filter((f) => !seen.has(f.offset) && seen.add(f.offset)).sort((a, b) => a.offset - b.offset);
+  return { found: out.filter((f) => !seen.has(f.offset) && seen.add(f.offset)).sort((a, b) => a.offset - b.offset), dyn: [...new Set(dyn)].sort((a, b) => a - b) };
+}
+function extract(text: string, lang: SourceLang): Found[] {
+  return extractAll(text, lang).found;
 }
 
 // ── More registration forms (m18-scanner, L-051) ─────────────────────────────
@@ -428,7 +459,7 @@ function hasKeyAtTop(text: string, open: number, keys: string[], limit: number):
 }
 
 /** Tool-shaped object literals: `{ name: ..., description: '...', inputSchema: ... }` in a list of tools. */
-function extractToolObjects(text: string, out: Found[]): void {
+function extractToolObjects(text: string, out: Found[], dyn: number[] = []): void {
   const budget = { left: MAX_SITES };
   for (const at of indexesOf(text, 'description', budget)) {
     if (isIdent(text[at - 1]) && text[at - 1] !== '"' && text[at - 1] !== "'") continue;
@@ -444,30 +475,35 @@ function extractToolObjects(text: string, out: Found[]): void {
     if (open < 0 || !hasKeyAtTop(text, open, ['inputSchema', 'input_schema'], limit)) continue;
     const p = skipTrivia(text, j + 1, 'ts', limit);
     const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) out.push(toFound(l));
+    if (l) {
+      out.push(toFound(l));
+      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
+    } else dyn.push(p);
   }
 }
 
 /** `addTool(...)`, `defineTool(...)`, `createTool(...)`, `new Tool(...)` with an object argument that has a description. */
-function extractHelpersTs(text: string, budget: { left: number }, out: Found[]): void {
+function extractHelpersTs(text: string, budget: { left: number }, out: Found[], dyn: number[] = []): void {
   for (const needle of ['addTool(', 'defineTool(', 'createTool(', 'new Tool(', 'server.addTool(']) {
     for (const at of indexesOf(text, needle, budget)) {
       if (isIdent(text[at - 1])) continue;
       const limit = lim(text, at);
       const p = skipTrivia(text, at + needle.length, 'ts', limit);
       if (text[p] !== '{') continue;
-      const { lit } = findKeyString(text, p, 'ts', limit, ':');
+      const { lit, dyn: d } = findKeyString(text, p, 'ts', limit, ':');
       if (lit) out.push(toFound(lit));
+      if (d !== null) dyn.push(d);
     }
   }
 }
 
 /** `Tool(name=..., description="...")` (the Python SDK type), including `types.Tool(`. */
-function extractPyConstructor(text: string, budget: { left: number }, out: Found[]): void {
+function extractPyConstructor(text: string, budget: { left: number }, out: Found[], dyn: number[] = []): void {
   for (const at of indexesOf(text, 'Tool(', budget)) {
     if (isIdent(text[at - 1])) continue;
-    const { lit } = findKeyString(text, at + 4, 'py', lim(text, at), '=');
+    const { lit, dyn: d } = findKeyString(text, at + 4, 'py', lim(text, at), '=');
     if (lit) out.push(toFound(lit));
+    if (d !== null) dyn.push(d);
   }
 }
 
@@ -501,6 +537,29 @@ function extractOther(text: string, lang: SourceLang, budget: { left: number }, 
       const l = text[p] === '"' || text[p] === "'" ? readLiteral(text, p, 'ts', limit) : null;
       if (l) out.push(toFound(l));
     }
+  }
+}
+
+/**
+ * Where a tool registration in an MCP server file has a description that is not one plain string: a variable, an
+ * imported constant, a call, a template with `${}` or a concatenation (FX-8, L-051). Signature matching cannot
+ * read a value that only exists at run time, so each is reported at MEDIUM (rule EX-005) and the fix says to
+ * write the description as a literal or to run the server behind the Shield. Only files that are an MCP server:
+ * an `mcp` in the path, or an import of an MCP SDK.
+ */
+export function scanDynamicToolDescriptions(file: RepoFile, text: string, defs: VirusDefinition[]): SignatureFinding[] {
+  try {
+    const def = defs.find((d) => d.id === 'EX-005');
+    const lang = languageOf(file.rel);
+    if (!def || lang === null || typeof text !== 'string' || (lang !== 'ts' && lang !== 'py')) return [];
+    if (!/mcp/i.test(file.rel) && !/modelcontextprotocol|FastMCP|McpServer|mcp\.server/.test(text)) return [];
+    return extractAll(text, lang).dyn.map((at) => ({
+      source: 'signature' as const, ruleId: def.id, title: def.title, severity: 'medium' as const, file: file.rel, ...positionOf(text, at),
+      span: 'tool description built at run time: not checked', owasp: def.owasp,
+      fix: 'This tool description is computed (a variable, a constant from another file, a template or a concatenation), so the scan cannot read what an agent will be told. Write it as one plain string in the registration, or run the server behind the Shield (exorcist wrap), which checks what a running server really sends.',
+    }));
+  } catch {
+    return [];
   }
 }
 

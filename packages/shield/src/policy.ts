@@ -95,12 +95,24 @@ const RANK: { [K in keyof Policy]?: (v: Policy[K]) => number } = {
 
 /** Sign the policy file as it is now (run by the user, through `exorcist approve policy`). */
 export function signPolicyFile(path: string): { ok: true } | { ok: false; error: string } {
-  const key = getUserKey({ create: true });
-  if (!key.ok) return { ok: false, error: `The policy could not be signed: ${key.error}.` };
   let text: string;
   try { text = readFileSync(path, 'utf8'); } catch { return { ok: false, error: `Could not read ${path}.` }; }
+  return signPolicyText(path, text);
+}
+
+/**
+ * Sign exactly `shown`, the text the person reviewed (FX-3). The file is not read again to decide what to sign:
+ * if it was swapped after it was shown, the signature fits the shown text, not the new file, so the new file is
+ * not honoured. The file is compared as well, so the person is told.
+ */
+export function signPolicyText(path: string, shown: string): { ok: true } | { ok: false; error: string } {
+  const key = getUserKey({ create: true });
+  if (!key.ok) return { ok: false, error: `The policy could not be signed: ${key.error}.` };
+  let now: string;
+  try { now = readFileSync(path, 'utf8'); } catch { return { ok: false, error: `Could not read ${path}.` }; }
+  if (now !== shown) return { ok: false, error: `The policy file changed after it was shown to you, so nothing was signed. Run the command again and review the new content.` };
   try {
-    writeFileSync(policySigPath(path), `${signText(key.key, POLICY_DOMAIN, text)}\n`, { mode: 0o600 });
+    writeFileSync(policySigPath(path), `${signText(key.key, POLICY_DOMAIN, shown)}\n`, { mode: 0o600 });
   } catch { return { ok: false, error: 'The policy signature could not be written.' }; }
   return { ok: true };
 }

@@ -30,6 +30,10 @@ Exit codes: 0 the log is intact, or has no chain yet ("not chained", an old log)
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
+/** EXORCIST_EVENTS=0 is a switch the person sets on purpose (by design, a user opt-out). Said plainly wherever the log is read (FX-6). */
+export const EVENTS_OFF_NOTE = 'Event logging is turned off in this environment (EXORCIST_EVENTS=0): a Shield started with it writes no events, so an empty or short log here is not evidence that nothing happened.';
+export const eventsOff = (env: NodeJS.ProcessEnv = process.env): boolean => env['EXORCIST_EVENTS'] === '0';
+
 type Expect = { kind: 'tip'; hash: string } | { kind: 'at'; seq: number; hash: string };
 
 /** "<64 hex>" or "<seq>:<64 hex>"; anything else is a usage error. */
@@ -103,7 +107,8 @@ export async function verifyLogCommand(argv: string[], io: Io): Promise<number> 
   }
 
   const status = run(stateDir(str(p.values['dir'])), expect);
-  io.out(p.values['json'] === true ? JSON.stringify(status) : describe(status, expect !== null));
+  if (eventsOff()) io.err(EVENTS_OFF_NOTE);
+  io.out(p.values['json'] === true ? JSON.stringify(eventsOff() ? { ...status, loggingTurnedOff: true } : status) : describe(status, expect !== null));
   if (status.status === 'broken') return 1;
   if (status.status === 'not-chained' && expect !== null) return 1;
   return 0;

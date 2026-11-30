@@ -26,6 +26,8 @@ import { analyzeShell, execFolders, FIX_READ_TOOL, notUnderstoodMessage } from '
 import type { Exec, SWord } from './shell-analyze.js';
 import { isPlainWord, splitShell, stripPrefixes } from './shell-words.js';
 import type { VirusDefinition } from './definitions/schema.js';
+import { commandTouchesUserKeyDir } from './user-dir-event.js';
+import { USER_KEY_BLOCK } from './user-dir-guard.js';
 
 /** Most files one command may name; past it the command is blocked, never partly scanned (PO-18). */
 export { MAX_TARGETS, MAX_RECURSIVE_FILES, expandGlob };
@@ -346,6 +348,7 @@ export function decideShellRead(event: unknown, defs: VirusDefinition[], opts: D
     const command = eventCommand(event);
     if (command === null) return { exitCode: 0, message: '' };
     const cwd = eventCwd(event, opts.cwd ?? fallbackCwd);
+    if (commandTouchesUserKeyDir(command, cwd)) return { exitCode: 2, message: USER_KEY_BLOCK };
     const plan = shellReadAnalysis(command, cwd, cwd);
     if (!plan.ok) return { exitCode: 2, message: notUnderstoodMessage(plan.reason, plan.fix) };
     if (plan.tooMany) return { exitCode: 2, message: tooManyFilesMessage() };

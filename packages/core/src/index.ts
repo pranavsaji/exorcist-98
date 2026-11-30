@@ -145,3 +145,8 @@ export type { LifecycleHit, LifecycleInput, Scripts, SourceAnalysis } from './li
 export { decideRunScripts, runScriptsBlockMessage, decisionMessage, plansForCommand, eventCommand, eventCwd, selectPackages, workspacePackages } from './run-scripts-guard.js';
 export type { RunScriptsDecision } from './run-scripts-guard.js';
 export { decideShellRead, readTargets, shellReadPaths, shellReadPlan, shellReadAnalysis, tooManyFilesMessage } from './shell-read-guard.js';
+export { userKeyDirs, isUserKeyPath, mentionsUserKeyDir, USER_KEY_BLOCK } from './user-dir-guard.js';
+export { eventTouchesUserKeyDir, commandTouchesUserKeyDir } from './user-dir-event.js';
+export { devToolPlan, DEV_TOOLS, userKnownPrograms, knownProgramsPath } from './dev-tools.js';
+export type { DevPlan } from './dev-tools.js';
+export { KNOWN_PROGRAMS_HINT } from './shell-analyze.js';

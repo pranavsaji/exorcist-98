@@ -13,7 +13,7 @@ import { readProjectSettings } from '../project-settings.js';
 import { buildLineIndex, positionAt } from '../line-index.js';
 import { displayFileName } from '../ouija.js';
 import { lowersSeverity } from '../severity-paths.js';
-import { languageOf, scanSourceTools } from '../source-tools.js';
+import { languageOf, scanDynamicToolDescriptions, scanSourceTools } from '../source-tools.js';
 import { sandboxFindings } from '../sandbox-policy.js';
 import { checkPathSegment } from '../path-names.js';
 import { describeHit, lifecycleFindings, readLocalText } from '../lifecycle-scripts.js';
@@ -362,7 +362,8 @@ export async function* scanRepo(
       const traps = canaryFindings(text, file.rel, records, ex022);
 
       // .go, .tsx and .mts files have role 'unknown' in the walker, so both roles qualify.
-      const sourceTools = (file.role === 'code' || file.role === 'unknown') && languageOf(file.rel) !== null ? scanSourceTools(file, text, defs) : [];
+      const isSourceFile = (file.role === 'code' || file.role === 'unknown') && languageOf(file.rel) !== null;
+      const sourceTools = isSourceFile ? [...scanSourceTools(file, text, defs), ...scanDynamicToolDescriptions(file, text, defs)] : [];
       const lifecycle = ex036 && file.role === 'manifest' && file.rel.split('/').pop() === 'package.json' ? lifecycleScanFindings(text, file.path, file.rel, ex036) : [];
       const hooks = file.role === 'hook' ? hookTextFindings(file, text, textDefs) : [];
       const settings = settingsFindings(file, text, settingsDefs);

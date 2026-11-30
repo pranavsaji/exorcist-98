@@ -1,10 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { alertsPath, readHead, approveHost, approveServer, approveTool, loadState, saveState, statePath, policyPath, signPolicyFile, ApprovalStore } from '@exorcist-98/shield';
+import { alertsPath, readHead, approveHost, approveServer, approveTool, loadState, saveState, statePath, policyPath, signPolicyText, ApprovalStore } from '@exorcist-98/shield';
 import { stateDir, parse, str } from '../util.js';
 import type { Io } from '../util.js';
 import { processTerminal } from './on-access.js';
 import type { Terminal } from './on-access.js';
 import type { OsAuth } from '@exorcist-98/shield';
+
+/**
+ * Text as the person should see it before signing: control characters (including ANSI escape), DEL, C1,
+ * bidi and zero-width characters are shown as \uXXXX, so nothing in the file can move the cursor, recolour
+ * the screen or reorder the text. Line breaks and tabs stay.
+ */
+export function visibleText(s: string): string {
+  return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\u{e0000}-\u{e007f}]/gu, (c) => {
+    const cp = c.codePointAt(0) ?? 0;
+    return cp > 0xffff ? `\\u{${cp.toString(16).toUpperCase()}}` : `\\u${cp.toString(16).toUpperCase().padStart(4, '0')}`;
+  });
+}
 
 export const APPROVE_HELP = `Usage: exorcist approve tool <server> <tool> [--dir <folder>]
        exorcist approve host <server> <host> [--dir <folder>]
@@ -70,10 +82,13 @@ export async function approveCommand(argv: string[], io: Io, term: Terminal = pr
     }
     const file = policyPath(stateDir(str(p.values['dir'])));
     if (!existsSync(file)) { io.err(`There is no policy file at ${file}.`); return 1; }
-    io.out(readFileSync(file, 'utf8'));
+    // Read the file once. What is shown is what is signed (FX-3): the bytes are not read again.
+    let shown: string;
+    try { shown = readFileSync(file, 'utf8'); } catch { io.err(`Could not read ${file}.`); return 1; }
+    io.out(visibleText(shown));
     const answer = await term.ask('Sign this policy so the Shield honours all of it? Type yes: ');
     if (answer.trim().toLowerCase() !== 'yes') { io.err('Not signed.'); return 1; }
-    const r = signPolicyFile(file);
+    const r = signPolicyText(file, shown);
     if (!r.ok) { io.err(r.error); return 1; }
     io.out('Signed. The Shield reads the policy in full the next time it starts.');
     return 0;

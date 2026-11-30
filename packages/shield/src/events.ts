@@ -14,8 +14,10 @@
  * end of the file). A line is at most MAX_LINE_BYTES.
  *
  * Bounded: when the file would grow past `maxBytes` (1 MiB), it is renamed to
- * events.1.jsonl (replacing the older one) under a short-lived lock folder, so
- * two processes never rotate at once. If the lock cannot be taken and the
+ * events.1.jsonl (replacing the older one) under the lock file `events.lock`
+ * (created with O_EXCL; it holds the writer's pid and process start time, so a
+ * lock left by a dead process, or by a pid that was reused, is removed: FX-6).
+ * Chained writes hold the same lock for the whole append. If the lock cannot be taken and the
  * file has reached twice `maxBytes`, the event is dropped instead of written:
  * the two files together never hold much more than 4 × maxBytes.
  *
@@ -34,13 +36,15 @@
  * rotations. A line that is not valid JSON or not a valid event (a damaged
  * line, a hand edit, a newer version) is skipped and counted, never fatal.
  */
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmdirSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmdirSync, unlinkSync, writeSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readAnchor, writeAnchor } from './anchor.js';
 import { cleanText } from './notify.js';
 import { eventHash, loadOrCreateGenesis, readHead, writeHeadAtomic } from './chain.js';
+import { holderAlive, processStart } from './procstart.js';
+import type { Aliveness } from './procstart.js';
 
 export const eventsPath = (dir: string): string => join(dir, 'events.jsonl');
 export const oldEventsPath = (dir: string): string => join(dir, 'events.1.jsonl');
@@ -84,6 +88,8 @@ const StartEvent = z.object({
   remote: z.boolean(),
   /** How a held Session Guard call is released: in the system prompt (`os`) or with `exorcist approve session` (`terminal`). Absent in older logs. */
   release: z.enum(['os', 'terminal']).optional(),
+  /** The process start time of this Shield (procstart.ts), so a reused pid is not taken for it (FX-6). Absent where it cannot be read. */
+  pstart:  z.string().max(80).optional(),
 }).strict();
 
 /**
@@ -175,6 +181,9 @@ export type EventLogOptions = {
   random?: () => Buffer;
   /** How many times to try for the lock before writing an event unchained (default LOCK_ATTEMPTS). */
   lockAttempts?: number;
+  /** Process checks for the lock and the start event, injectable for tests. */
+  alive?: Aliveness;
+  startOf?: (pid: number) => string | null;
 };
 
 /** About 2.4 s of waiting in all, enough to ride out a loaded machine: the critical section lasts well under a millisecond, so this only runs out when a lock is truly stuck. */
@@ -185,35 +194,83 @@ function sleepMs(ms: number): void {
   try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* no wait available: retry at once */ }
 }
 
+type LockDeps = { alive?: Aliveness; startOf?: (pid: number) => string | null };
+let ownStart: string | null | undefined;
+/** This process's start time, read once (read every time when a test supplies its own reader). */
+function myStart(startOf: ((pid: number) => string | null) | undefined): string {
+  if (startOf) return startOf(process.pid) ?? '-';
+  if (ownStart === undefined) ownStart = processStart(process.pid);
+  return ownStart ?? '-';
+}
+
 /**
- * Run `fn` holding the state folder's lock folder (`mkdirSync` as the mutex). A lock
- * older than STALE_LOCK_MS was left by a dead process and is removed. Tries up to
- * `attempts` times, waiting briefly between tries; `{ held: false }` when it never got
- * the lock (`fn` is not run). Never throws: a failure inside `fn` propagates to the caller.
+ * Is the lock left by a dead process? A lock file holds `<pid> <start time>`. The holder is alive only when
+ * the pid is alive and started at that time (a reused pid does not count, FX-6). A lock folder (written by an
+ * older version) and a file that is too old are stale by age. An empty or unreadable file that is young is
+ * being written, so it is not stale yet.
  */
-function withLock<T>(lock: string, attempts: number, fn: () => T): { held: true; value: T } | { held: false } {
+function lockIsStale(lock: string, d: LockDeps): { stale: boolean; seen: string } {
+  let st: Stats;
+  try { st = lstatSync(lock); } catch { return { stale: false, seen: '' }; }
+  const age = Date.now() - st.mtimeMs;
+  if (st.isDirectory()) return { stale: age > STALE_LOCK_MS, seen: 'dir' };
+  if (age > STALE_LOCK_MS) return { stale: true, seen: String(st.ino) };
+  let text = '';
+  try { text = readFileSync(lock, 'utf8'); } catch { return { stale: false, seen: '' }; }
+  const m = /^(\d{1,10}) (\S{1,80})\n?$/.exec(text);
+  if (m === null) return { stale: false, seen: text }; // unreadable content: only its age (above) decides, as for any lock
+  const pid = Number(m[1]);
+  const alive = holderAlive(pid, m[2], d);
+  return { stale: !alive, seen: text };
+}
+
+/** Remove a lock judged stale, only if it is still the very one that was judged (it may have been replaced). */
+function breakLock(lock: string, seen: string): void {
+  try {
+    const st = lstatSync(lock);
+    if (st.isDirectory()) { rmdirSync(lock); return; }
+    const now = seen === String(st.ino) ? seen : readFileSync(lock, 'utf8');
+    if (now !== seen) return;
+    unlinkSync(lock);
+  } catch { /* someone else removed it */ }
+}
+
+/**
+ * Run `fn` holding the state folder's exclusive lock file (`events.lock`, created with O_EXCL). A lock whose
+ * holder is gone (dead pid, or a pid reused by another process) is removed. Tries up to `attempts` times,
+ * waiting briefly between tries; `{ held: false }` when it never got the lock (`fn` is not run). A failure
+ * inside `fn` propagates to the caller.
+ */
+function withLock<T>(lock: string, attempts: number, fn: () => T, d: LockDeps = {}): { held: true; value: T } | { held: false } {
   let got = false;
+  const take = (): boolean => {
+    let fd: number | null = null;
+    try {
+      fd = openSync(lock, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600);
+      writeSync(fd, `${process.pid} ${myStart(d.startOf)}\n`);
+      return true;
+    } catch (err) {
+      if (code(err) !== 'EEXIST') throw err;
+      return false;
+    } finally {
+      if (fd !== null) { try { closeSync(fd); } catch { /* nothing to do */ } }
+    }
+  };
   for (let i = 0; i < attempts && !got; i++) {
     try {
-      mkdirSync(lock);
-      got = true;
-    } catch (err) {
-      if (code(err) !== 'EEXIST') return { held: false };
-      try {
-        if (Date.now() - lstatSync(lock).mtimeMs > STALE_LOCK_MS) {
-          rmdirSync(lock);
-          mkdirSync(lock);
-          got = true;
-        }
-      } catch { /* another process won the race; try again */ }
-    }
+      got = take();
+      if (!got) {
+        const s = lockIsStale(lock, d);
+        if (s.stale) { breakLock(lock, s.seen); got = take(); }
+      }
+    } catch { return { held: false }; }
     if (!got && i + 1 < attempts) sleepMs(1 + Math.random() * (LOCK_WAIT_MS - 1));
   }
   if (!got) return { held: false };
   try {
     return { held: true, value: fn() };
   } finally {
-    try { rmdirSync(lock); } catch { /* removed as stale later */ }
+    try { unlinkSync(lock); } catch { /* removed as stale later */ }
   }
 }
 
@@ -233,6 +290,7 @@ export class EventLog {
   private readonly chain: boolean;
   private readonly random: (() => Buffer) | undefined;
   private readonly lockAttempts: number;
+  private readonly lockDeps: { alive?: Aliveness; startOf?: (pid: number) => string | null };
   private sessionKey: string | undefined;
   /** Events not written because the file was full and could not be rotated. */
   dropped = 0;
@@ -249,6 +307,7 @@ export class EventLog {
     this.chain = o.chain ?? true;
     this.random = o.random;
     this.lockAttempts = o.lockAttempts ?? LOCK_ATTEMPTS;
+    this.lockDeps = { ...(o.alive ? { alive: o.alive } : {}), ...(o.startOf ? { startOf: o.startOf } : {}) };
     this.session = o.session;
   }
 
@@ -262,6 +321,11 @@ export class EventLog {
 
   /** Append one event. Returns true when it was written. */
   write(body: EventBody | EngineEvent): boolean {
+    const extra: Record<string, unknown> = {};
+    if ((body as { kind?: string }).kind === 'start' && this.pid === process.pid) {
+      const s = (this.lockDeps.startOf ?? processStart)(process.pid);
+      if (s !== null) extra['pstart'] = s;
+    }
     const record = {
       v: 1,
       time: this.now().toISOString(),
@@ -269,6 +333,7 @@ export class EventLog {
       server: this.server,
       ...(this.sessionKey ? { session: this.sessionKey } : {}),
       ...sanitize(body as Record<string, unknown>),
+      ...extra,
     };
     const parsed = ShieldEventSchema.safeParse(record);
     if (!parsed.success) { this.fail(`an event did not validate (${parsed.error.issues[0]?.message ?? 'invalid'})`); return false; }
@@ -276,9 +341,14 @@ export class EventLog {
       mkdirSync(this.dir, { recursive: true });
       if (this.chain) {
         // One critical section per event: read head, compute, append, write head.
-        const r = withLock(this.lock, this.lockAttempts, () => this.writeChained(parsed.data));
+        const r = withLock(this.lock, this.lockAttempts, () => this.writeChained(parsed.data), this.lockDeps);
         if (r.held) return r.value;
         this.fail('the event log lock could not be taken, so an event was written without chain fields');
+      } else {
+        // Plain lines: one try for the lock (no waiting), else a single O_APPEND write as before; rotation is always under the lock.
+        const line = this.encode(parsed.data);
+        const r = withLock(this.lock, 1, () => this.append(line, true), this.lockDeps);
+        if (r.held) return r.value;
       }
       return this.append(this.encode(parsed.data));
     } catch (err) {
@@ -354,7 +424,7 @@ export class EventLog {
 
   /** Rename the full file to events.1.jsonl, under the lock (one try). Best effort. */
   private rotate(): void {
-    withLock(this.lock, 1, () => this.rotateLocked());
+    withLock(this.lock, 1, () => this.rotateLocked(), this.lockDeps);
   }
 
   /** The rotation itself; the caller holds the lock. */

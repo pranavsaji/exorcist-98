@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 /**
  * Desktop notifications for Shield alerts (S-012). Alerts otherwise only reach
@@ -8,9 +8,17 @@ import { execFile } from 'node:child_process';
  * never through a shell, so alert text cannot become a command. Alerts never
  * contain tool arguments or results, only Shield messages.
  */
-export type Notifier = (title: string, body: string) => void;
+export type NotifyOptions = {
+  /**
+   * The text holds a one-time release code. It then never goes into a program's argv or environment (any
+   * process of this user can read both, `ps`, /proc/<pid>/cmdline), only into the notifier's stdin, and only
+   * where a notifier can read it from there (macOS). Elsewhere nothing is shown. (m18-fixup, FX-1)
+   */
+  secret?: boolean;
+};
+export type Notifier = (title: string, body: string, opts?: NotifyOptions) => void;
 
-export type NotifyCommand = { file: string; args: string[]; env?: Record<string, string> };
+export type NotifyCommand = { file: string; args: string[]; env?: Record<string, string>; /** Text for the program's stdin. */ stdin?: string };
 
 const MAX_BODY = 220;
 
@@ -20,10 +28,22 @@ export function cleanText(s: string, max = MAX_BODY): string {
   return t.length <= max ? t : `${t.slice(0, max - 1)}…`;
 }
 
+/** Can a one-time code be shown on this platform without putting it in argv or the environment? Only macOS can (osascript reads its script from stdin). */
+export function canShowCode(platform: NodeJS.Platform): boolean {
+  return platform === 'darwin';
+}
+
+const asAppleScriptString = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
 /** The command that shows one notification on this platform, or null if there is none. */
-export function notifyCommand(platform: NodeJS.Platform, title: string, body: string): NotifyCommand | null {
+export function notifyCommand(platform: NodeJS.Platform, title: string, body: string, opts: NotifyOptions = {}): NotifyCommand | null {
   const t = cleanText(title, 80);
   const b = cleanText(body);
+  if (opts.secret) {
+    if (!canShowCode(platform)) return null;
+    // The script comes through stdin; the text is escaped into string literals (it holds no control characters).
+    return { file: '/usr/bin/osascript', args: ['-'], stdin: `display notification ${asAppleScriptString(b)} with title ${asAppleScriptString(t)}\n` };
+  }
   if (platform === 'darwin') {
     // AppleScript reads the text from argv, so quotes in it are just text.
     return { file: '/usr/bin/osascript', args: ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', t, b] };
@@ -41,12 +61,18 @@ export function notifyCommand(platform: NodeJS.Platform, title: string, body: st
 }
 
 /** A notifier for this machine. Failures (no notifier installed, no display) are ignored. */
-export function desktopNotifier(platform: NodeJS.Platform = process.platform): Notifier {
-  return (title, body) => {
-    const cmd = notifyCommand(platform, title, body);
+export function desktopNotifier(platform: NodeJS.Platform = process.platform, spawnFn: typeof spawn = spawn): Notifier {
+  return (title, body, opts) => {
+    const cmd = notifyCommand(platform, title, body, opts);
     if (!cmd) return;
     try {
-      const child = execFile(cmd.file, cmd.args, { timeout: 10_000, windowsHide: true, env: { ...process.env, ...(cmd.env ?? {}) } }, () => undefined);
+      const env: Record<string, string | undefined> = cmd.stdin !== undefined ? { PATH: '/usr/bin:/bin' } : { ...process.env, ...(cmd.env ?? {}) };
+      const child = spawnFn(cmd.file, cmd.args, { env: env as unknown as NodeJS.ProcessEnv, windowsHide: true, stdio: [cmd.stdin !== undefined ? 'pipe' : 'ignore', 'ignore', 'ignore'] });
+      child.on('error', () => undefined);
+      if (cmd.stdin !== undefined) { child.stdin?.on('error', () => undefined); child.stdin?.end(cmd.stdin); }
+      const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, 10_000);
+      timer.unref();
+      child.on('close', () => clearTimeout(timer));
       child.unref();
     } catch {
       // Not fatal: the alert is still on stderr and in alerts.jsonl.

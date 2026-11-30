@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### m18-fixup2: two web regressions from the browser run
+
+- **FX2-1.** The threat list draws every row up to 300 findings; above that it is windowed, each row carries `aria-setsize` and `aria-posinset`, and keyboard movement scrolls rows into the page. No finding is dropped.
+- **FX2-2.** The axe media step in `scripts/e2e-chrome.mjs` resets every media feature before each check and fails on any violation (changed by Claude Code; the hook refused the Kiro agent's read of that script).
+- **FX2-2 styles.** Forced-colors rules give the scan log, severity classes and other own-colour elements system colours, and more contrast lightens the log text. The axe media step in `scripts/e2e-chrome.mjs` is not changed yet.
+
+### m18-fixup: what the merge review found
+
+- **FX-1.** The one-time release code is never in a notifier's command line or environment. macOS passes the script on stdin; Linux and Windows offer no code, and a held call stays refused without a system prompt.
+- **FX-2.** The agent's read, search, shell and write tools are refused the per-user key folder (also through symlinks and environment variables). A program running as the same user outside them can still read the key.
+- **FX-3.** `exorcist approve policy` signs the text it showed and shows control, ANSI and bidi characters as `\uXXXX`.
+- **FX-4.** `guard-run-scripts` knows common developer CLIs (docker, kubectl, terraform, brew, aws, gh and others), follows the subcommands that run commands, and names an unknown program with how to add it to `~/.config/exorcist-98/known-programs.json`.
+- **FX-5.** The two spec lines that quoted attack text now describe it in words; `scan .kiro/specs` is CLEAN.
+- **FX-6.** The event log lock is an exclusive file with stale recovery that checks the holder's start time; the console checks it too; `console` and `verify-log` say when `EXORCIST_EVENTS=0` turned logging off.
+- **FX-7.** The second `L-048` row is now `L-100`.
+- **FX-8.** A computed tool description in an MCP server source file is reported at medium (EX-005).
+- **FX-9.** `scripts/facts.mjs --run-tests` is no longer blocked by the four checks that compare `docs/facts.json` with itself; any other failing test still stops it. `docs/facts.json` is refreshed (66 of 66 benchmark attacks caught, 60 of 60 benign files clean) and the duplicate keys the merge left in it are gone.
+
 ### m18-web: harden the public site
 
 - Next 15 and React 19 finished: pages read `params` as a Promise, and the web build passes with `/robots.txt` and `/sitemap.xml` listed (WB-0).

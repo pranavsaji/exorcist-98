@@ -25,7 +25,7 @@ import { resolveRelease } from './os-auth.js';
 import { defaultOsAuth } from './os-auth-platform.js';
 import { ApprovalStore } from './approval.js';
 import type { OsAuth, OsVerdict } from './os-auth.js';
-import { throttle } from './notify.js';
+import { canShowCode, throttle } from './notify.js';
 import type { Notifier } from './notify.js';
 
 export type ProxyOptions = {
@@ -90,6 +90,8 @@ export type ShieldSetupOptions = {
    * `prepareShield`'s engine directly with the agent's own ids on both sides turns it off.
    */
   strictIds?: boolean;
+  /** The platform, for tests. Default: this machine's. One-time codes are shown only where the notifier can take them without argv (macOS). */
+  platform?: NodeJS.Platform;
 };
 
 export type ShieldContext = {
@@ -316,7 +318,8 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   const serverSpec: ServerSpec | undefined = o.launch ? { command: o.launch.command, args: o.launch.args } : o.url ? { url: o.url } : undefined;
 
   // Release of held calls (m6): chosen once. Only the mode and a plain note are logged.
-  const codeChannel = policy.policy.notify && o.notify ? 'a desktop notification' : undefined;
+  const platform = o.platform ?? process.platform;
+  const codeChannel = policy.policy.notify && o.notify && canShowCode(platform) ? 'a desktop notification' : undefined;
   const approvals = new ApprovalStore();
   const osAuth = o.osAuth ?? defaultOsAuth();
   let release: { mode: 'os' | 'terminal'; note?: string } | undefined;
@@ -326,8 +329,10 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
     log(`Session Guard release: ${chosen.mode}${chosen.method ? ` via ${chosen.method}` : ''}${chosen.note ? ` (${chosen.note})` : ''}.`);
     if (chosen.mode === 'terminal') {
       log(codeChannel
-        ? `Without a system prompt, a held call is released with a one-time code shown by ${codeChannel} (never to the agent).`
-        : 'Without a system prompt and without a desktop notification there is no out-of-band way to release a held call from a terminal; held calls stay refused.');
+        ? `Without a system prompt, a held call is released with a one-time code shown by ${codeChannel} (never to the agent, never in a command line). The notification database is readable by your own user.`
+        : canShowCode(platform)
+          ? 'Without a system prompt and without a desktop notification there is no out-of-band way to release a held call from a terminal; held calls stay refused.'
+          : 'There is no system prompt here, and a one-time code cannot be shown without putting it in a command line, which any process of your user can read. Held calls stay refused. To run without the Session Guard, turn it off in your user-level config.');
     }
   }
 
@@ -385,7 +390,7 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
       else if (a.type === 'show-code') {
         // The code goes to the desktop notification and nowhere else: not to stderr, the log, the events or the agent.
         const short = a.digest.slice(0, 12);
-        if (notifier) notifier(`Exorcist 98: code to release a held call (${o.server})`, `One-time code ${a.code} for the call to "${a.tool}" (id ${short}). Type it in your own terminal: exorcist approve call ${short}. Expires in 5 minutes.`);
+        if (notifier) notifier(`Exorcist 98: code to release a held call (${o.server})`, `One-time code ${a.code} for the call to "${a.tool}" (id ${short}). Type it in your own terminal: exorcist approve call ${short}. Expires in 5 minutes.`, { secret: true });
         log(`A one-time release code for the held call to "${a.tool}" (id ${short}) was shown in a desktop notification. It is not shown here.`);
       }
       else if (o.configPath) {

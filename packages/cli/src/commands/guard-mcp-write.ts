@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream, openSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
-import { decideMcpWrite, shownName } from '@exorcist-98/core';
+import { decideMcpWrite, eventTouchesUserKeyDir, shownName, USER_KEY_BLOCK } from '@exorcist-98/core';
 import { askOwner, macDialog, personConfirms } from './on-access.js';
 import type { ApprovalAudit, Terminal } from './on-access.js';
 import { stateDir } from '../util.js';
@@ -106,6 +106,8 @@ async function askPerson(deps: GuardDeps, kind: Guarded, path: string): Promise<
 export async function guardMcpWriteCommand(stdin: string, io: Io, deps: GuardDeps = hookDeps()): Promise<number> {
   let event: unknown;
   try { event = JSON.parse(stdin); } catch { return 0; }
+  // FX-2: the agent's write tools may never touch the folder that holds the per-user key. Nobody is asked.
+  if (eventTouchesUserKeyDir(event, process.cwd())) { io.err(USER_KEY_BLOCK); return 2; }
   const decision = decideMcpWrite(event, deps.home, process.cwd());
   if (decision.target === 'other') return 0;
   const answer = await askPerson(deps, decision.target, decision.path);

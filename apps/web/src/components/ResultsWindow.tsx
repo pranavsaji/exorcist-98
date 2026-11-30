@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { HauntedHouseMap } from './HauntedHouseMap';
 import { SeverityBadge } from './SeverityBadge';
 import { plainFor } from '@/lib/plain';
 import { SEVERITY_ORDER, sortFindings } from '@/lib/severity';
 import { revealName } from '@/lib/snippet';
-import { visibleRange } from '@/lib/virtual';
+import { nextRowIndex, rowWindow, scrollTopFor } from '@/lib/virtual';
 import type { FindingEntry } from '@/lib/scan-state';
 import type { HauntedMapMsg } from '@/lib/protocol';
 
@@ -57,6 +57,18 @@ const LIST_HEIGHT = 320;
 
 function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props) {
   const [scrollTop, setScrollTop] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusIndex = useRef<number | null>(null);
+  // After a keyboard move in a windowed list, focus the row once it is in the page.
+  useEffect(() => {
+    const want = focusIndex.current;
+    if (want === null) return;
+    const btn = listRef.current?.querySelector<HTMLElement>(`[data-index="${want}"]`);
+    if (btn) {
+      btn.focus();
+      focusIndex.current = null;
+    }
+  });
   // One row per rule and line: several hits on the same line are one problem.
   const { sorted, counted, counts } = useMemo(() => {
     const groups = new Map<string, { entry: FindingEntry; count: number }>();
@@ -82,7 +94,27 @@ function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props)
       </p>
     );
   }
-  const { start, end } = visibleRange(scrollTop, LIST_HEIGHT, ROW_HEIGHT, sorted.length);
+  const { start, end, virtual } = rowWindow(sorted.length, LIST_HEIGHT, ROW_HEIGHT, scrollTop);
+
+  // Arrow keys, Page and Home/End move through every row, scrolling a row into the page first when the list is windowed.
+  const onKeyDown = (ev: KeyboardEvent<HTMLUListElement>) => {
+    const row = (ev.target as HTMLElement).closest('[data-index]');
+    const current = Number(row?.getAttribute('data-index'));
+    if (!row || !Number.isInteger(current)) return;
+    const next = nextRowIndex(ev.key, current, sorted.length, Math.floor(LIST_HEIGHT / ROW_HEIGHT));
+    if (next === null) return;
+    ev.preventDefault();
+    const list = ev.currentTarget;
+    const top = scrollTopFor(next, list.scrollTop, LIST_HEIGHT, ROW_HEIGHT);
+    focusIndex.current = next;
+    if (virtual) {
+      list.scrollTop = top;
+      setScrollTop(top);
+    } else {
+      list.querySelector<HTMLElement>(`[data-index="${next}"]`)?.focus();
+      focusIndex.current = null;
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,19 +123,27 @@ function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props)
         {counts.map((c) => `${c.n} ${c.s}`).join(', ')}
       </p>
       <ul
+        ref={listRef}
         className="bevel-in m-0 list-none overflow-auto p-1"
-        style={{ maxHeight: LIST_HEIGHT, paddingTop: 4 + start * ROW_HEIGHT, paddingBottom: 4 + (sorted.length - end) * ROW_HEIGHT }}
+        style={virtual
+          ? { maxHeight: LIST_HEIGHT, paddingTop: 4 + start * ROW_HEIGHT, paddingBottom: 4 + (sorted.length - end) * ROW_HEIGHT }
+          : { maxHeight: LIST_HEIGHT }}
         aria-label="Threats found, worst first"
         data-testid="threat-list"
-        onScroll={(ev) => setScrollTop(ev.currentTarget.scrollTop)}
+        onScroll={virtual ? (ev) => setScrollTop(ev.currentTarget.scrollTop) : undefined}
+        onKeyDown={onKeyDown}
       >
-        {sorted.slice(start, end).map((e) => {
+        {sorted.slice(start, end).map((e, i) => {
           const plain = plainFor(e.finding.ruleId, e.finding.title);
           const selected = e.id === selectedId;
           return (
-            <li key={e.id}>
+            <li
+              key={e.id}
+              {...(virtual ? { 'aria-setsize': sorted.length, 'aria-posinset': start + i + 1 } : {})}
+            >
               <button
                 type="button"
+                data-index={start + i}
                 className="flex w-full flex-col gap-1 overflow-hidden border-b border-shade/40 px-2 py-2 text-left hover:bg-hilite"
                 aria-current={selected ? 'true' : undefined}
                 style={{ height: ROW_HEIGHT, ...(selected ? { background: '#f4f0fa', fontWeight: 700 } : {}) }}

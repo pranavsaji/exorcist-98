@@ -1483,6 +1483,69 @@ html[data-boot="on"] .boot {
   :focus-visible {
     outline: 3px solid Highlight;
   }
+  /* FX2-2: every element that sets its own colour gets system colours, so a
+     fixed light-green text never lands on a light page background. */
+  .log,
+  .lab-quote,
+  .lab-diff,
+  .field-stat,
+  .field-num,
+  .boot-lines,
+  .byoa-ouija,
+  .lab-rule,
+  .ouija-message {
+    background: Canvas;
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+  .log .threat,
+  .log .error,
+  .log .info,
+  .lab-diff-add,
+  .lab-diff-del,
+  .lab-diff-ctx {
+    color: CanvasText;
+  }
+  .log .threat {
+    text-decoration: underline;
+  }
+  .log .error {
+    color: LinkText;
+  }
+  .summary-threat,
+  .summary-threat-where,
+  .lab-event,
+  .lab-past {
+    background: Canvas;
+    color: CanvasText;
+  }
+  .btn-primary,
+  .next-num,
+  .titlebar,
+  .titlebar[data-active="false"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .sev-critical,
+  .sev-high,
+  .sev-medium,
+  .sev-low,
+  .sev-clean,
+  .lab-tag-ok,
+  .lab-tag-warn,
+  .lab-tag-block {
+    background: Canvas;
+    color: CanvasText;
+  }
+  [aria-current="true"] {
+    background: Canvas !important;
+    color: CanvasText !important;
+    outline: 2px solid Highlight;
+  }
+  a {
+    color: LinkText;
+  }
 }
 
 /* A person who asks for more contrast gets the darkest text we have and no
@@ -1502,6 +1565,16 @@ html[data-boot="on"] .boot {
   }
   .lab-diff-ctx {
     color: #d9d0ec;
+  }
+  .log,
+  .log .info {
+    color: #ffffff;
+  }
+  .log .threat {
+    color: #ffb3c6;
+  }
+  .log .error {
+    color: #ffe680;
   }
   .desk-scanlines,
   .desk-fog,

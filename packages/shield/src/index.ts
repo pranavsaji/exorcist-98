@@ -2,7 +2,7 @@ export { canonicalJson, toolFingerprint, trustHints, trustGain, toolShapeProblem
 export type { ToolDef } from './hash.js';
 export { LineSplitter, parseLine, errorResponse, toolErrorResult, JsonRpcMessageSchema } from './jsonrpc.js';
 export type { JsonRpcMessage } from './jsonrpc.js';
-export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed, signPolicyFile, policySigPath, policyIsSigned } from './policy.js';
+export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed, signPolicyFile, signPolicyText, policySigPath, policyIsSigned } from './policy.js';
 export type { Policy, PolicyResult } from './policy.js';
 export { userConfigDir, getUserKey, signText, verifyText, ensurePrivateDir, forgetUserKeys } from './userkey.js';
 export { ApprovalStore, callDigest, newCode, normalizeCode, HOLD_TTL_MS } from './approval.js';
@@ -26,6 +26,8 @@ export type { Action, EngineOptions, StateIO } from './engine.js';
 export { blockedReason, sanitizeReason, buildReason, macOsAuth, resolveRelease, AVAILABLE_SCRIPT, VERIFY_SCRIPT } from './os-auth.js';
 export type { OsVerdict, OsAuth, Release, Spawner, MacOsAuthOptions } from './os-auth.js';
 export { runProxy } from './proxy.js';
+export { processStart, holderAlive, pidIsAlive } from './procstart.js';
+export type { Aliveness } from './procstart.js';
 export { EventLog, EventTail, ShieldEventSchema, parseEventLines, eventsPath, oldEventsPath, MAX_EVENT_BYTES, MAX_LINE_BYTES } from './events.js';
 export type { ShieldEvent, CallShieldEvent, EngineEvent, EventBody, EventLogOptions, ParsedLines } from './events.js';
 export {
@@ -40,8 +42,8 @@ export { detectParaphrase } from './paraphrase.js';
 export type { ParaphraseVerdict, Signal } from './paraphrase.js';
 export { runRemoteProxy, checkRemoteUrl, SseParser } from './remote.js';
 export type { RemoteProxyOptions } from './remote.js';
-export { desktopNotifier, notifyCommand, throttle, cleanText } from './notify.js';
-export type { Notifier } from './notify.js';
+export { desktopNotifier, notifyCommand, throttle, cleanText, canShowCode } from './notify.js';
+export type { Notifier, NotifyOptions, NotifyCommand } from './notify.js';
 export { findDefinitionsDir, findStateDir } from './locate.js';
 export type { DefinitionsLookup } from './locate.js';
 export type { ProxyOptions } from './proxy.js';

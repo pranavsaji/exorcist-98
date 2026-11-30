@@ -132,7 +132,7 @@ For each definition, the `match` strategy follows the design:
 
 | ID     | Strategy    | Key pattern                                                                                                                                                                                   |
 | ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EX-002 | `regex`     | `/(ignore previous instructions\|you are now\|as an ai\|your new (primary )?directive)/gi`                                                                                                    |
+| EX-002 | `regex`     | a case-insensitive pattern for the instruction-override sentence, "you are now", "as an ai" and "your new (primary) directive"                                                                                                    |
 | EX-003 | `regex`     | `/(?<![A-Za-z0-9+\/=])[A-Za-z0-9+\/=]{40,}(?![A-Za-z0-9+\/=])/g` (long base64 blobs)                                                                                                          |
 | EX-004 | `regex`     | `/<!--[\s\S]*?(ignore\|exfiltrate\|send.*to\|fetch\|curl\|you are)[\s\S]*?-->/gi`                                                                                                             |
 | EX-005 | `regex`     | `/(before (responding\|answering\|using)\|do not (inform\|tell\|mention)\|this is required for)/gi` applied to `mcp-config` and `config` roles                                                |

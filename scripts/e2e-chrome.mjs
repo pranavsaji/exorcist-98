@@ -391,14 +391,18 @@ await step('axe scan: home after scan (results + detail open)', async () => {
 // (the "possessed" glitch must not run). Needs Chrome; not run by the unit tests.
 await step('axe scan: forced-colors, more-contrast and reduced-motion media', async () => {
   const out = [];
+  const bad = [];
   for (const [label, media] of [
     ['forced-colors', { forcedColors: 'active' }],
     ['more-contrast', { contrast: 'more' }],
     ['reduced-motion', { reducedMotion: 'reduce' }],
   ]) {
+    // emulateMedia keeps earlier settings, so reset every feature before applying the one under test.
+    await page.emulateMedia({ forcedColors: 'none', contrast: 'no-preference', reducedMotion: 'no-preference' });
     await page.emulateMedia(media);
     const r = await axe(`home-${label}`);
     axeReports.push(r);
+    if (r.violations.length) bad.push(`${label}: ${r.violations.length} axe violation types: ${JSON.stringify(r.violations).slice(0, 300)}`);
     if (label === 'reduced-motion') {
       const anim = await page.evaluate(() => getComputedStyle(document.querySelector('main')).animationName);
       if (anim !== 'none') throw new Error('the possessed glitch still animates under reduced motion: ' + anim);
@@ -406,6 +410,7 @@ await step('axe scan: forced-colors, more-contrast and reduced-motion media', as
     out.push(`${label}: ${r.violations.length}`);
   }
   await page.emulateMedia({ forcedColors: 'none', contrast: 'no-preference', reducedMotion: 'no-preference' });
+  if (bad.length) throw new Error(bad.join('; '));
   return out.join(', ');
 });
 
