@@ -122,13 +122,34 @@ function envFamilyOwners(name: string): readonly string[] | null {
   return null;
 }
 
+/** Variables whose value is a path to a config, file, folder, plugin or certificate. */
+const PATH_VAR = /(?:CONFIG|_FILES?|_DIR|_HOME|_PATH|_PLUGINS?|CACHEDIR|_CERT\w*|_CA\w*)$/;
+/** Variables whose value is an address, which may be a socket path. */
+const ENDPOINT_VAR = /(?:_HOST|_URL|_ENDPOINT|_SERVER)$/;
+
+/** The value check that still runs after a family is unlocked (FX7-2): a path inside the project, an address that is a path inside the project, or a value built at run time. */
+function unlockedValueRisk(name: string, value: string, cwd: string | undefined, dynamic: boolean): string | null {
+  const runtime = dynamic || /[$`]/.test(value);
+  const say = `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
+  if (runtime) return say;
+  if (PATH_VAR.test(name) && anyInside(value, cwd)) return say;
+  if (ENDPOINT_VAR.test(name)) {
+    const m = /^(?:unix|npipe|file):\/\/(.*)$/.exec(value);
+    const target = m === null ? value : (m[1] as string);
+    if ((m !== null || /^[./~]/.test(target)) && insideProject(target, cwd)) return say;
+  }
+  return null;
+}
+
 /** Why setting this variable is refused, or null. Refused: any variable of a table tool's family; a tool-config variable set inside the project or to a value built at run time. */
-export function envAssignRisk(name: string, value: string, cwd: string | undefined, dynamic = false, known?: ReadonlySet<string>): string | null {
+export function envAssignRisk(name: string, value: string, cwd: string | undefined, dynamic = false, known?: ReadonlySet<string>, prog?: string): string | null {
   const owners = envFamilyOwners(name);
   if (owners !== null) {
     if (name === 'HELM_PLUGINS') return 'HELM_PLUGINS names a folder of helm plugins, which are programs, and the guard always refuses it. The person can run it in their own terminal';
     const list = known ?? userKnownPrograms();
-    if (owners.some((o) => list.has(o))) return null;
+    // Unlocked only for the program being run (any listed owner when no program runs, as with `export`), and the value is still checked.
+    const unlocked = prog === undefined ? owners.some((o) => list.has(o)) : owners.includes(prog) && list.has(prog);
+    if (unlocked) return unlockedValueRisk(name, value, cwd, dynamic);
     return `${name} belongs to the environment of ${owners[0]}, and its variables change what the tool runs or trusts (config files, plugins, endpoints, certificates, helpers). The guard refuses them whatever the value. To allow it, add "${owners[0]}" to the list of programs in your own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`;
   }
   if (!RISK_ENV.test(name)) return null;
@@ -282,7 +303,8 @@ function route(tool: Tool, args: readonly SWord[], c: PlanCtx): DevPlan {
   const bad = entry.check?.(parsed.pos, parsed.opts, c) ?? null;
   if (bad !== null) return blocked(n, `${n} ${key}`, bad);
   if (entry.stop !== undefined) {
-    const ep = parsed.opts.find((o) => o.name === '--entrypoint')?.value;
+    // docker honours the last --entrypoint
+    const ep = parsed.opts.filter((o) => o.name === '--entrypoint').pop()?.value;
     const inner = [...(ep === undefined ? [] : [ep]), ...(parsed.rest ?? [])];
     return inner.length === 0 ? plain : { kind: 'follow', words: inner };
   }
@@ -375,8 +397,9 @@ const KUBE_NEVER = new Map([
 ]);
 /** `kubectl get` prints a table only: yaml, json and templates return secret values and the environment of pods. */
 const tableOutputOnly: Check = (_pos, opts) => {
-  const o = opts.find((x) => x.name === '-o' || x.name === '--output');
-  return o === undefined || (o.value !== undefined && ['wide', 'name'].includes(t(o.value))) ? null : 'was asked for an output format other than the plain table (wide or name), and yaml, json and templates return secret values';
+  // kubectl honours the last -o/--output, so every one must be a table format.
+  const outs = opts.filter((x) => x.name === '-o' || x.name === '--output');
+  return outs.every((o) => o.value !== undefined && ['wide', 'name'].includes(t(o.value).replace(/^=/, ''))) ? null : 'was asked for an output format other than the plain table (wide or name), and yaml, json and templates return secret values';
 };
 const KUBECTL_TOOL: Tool = {
   name: 'kubectl',
@@ -532,11 +555,11 @@ const TOOLS: Record<string, Tool> = {
 /** What the table says about one command of a listed tool. */
 export function devToolPlan(prog: string, args: readonly SWord[], ctx: Partial<PlanCtx> = {}): DevPlan {
   const c: PlanCtx = { env: ctx.env ?? {}, known: ctx.known ?? userKnownPrograms(), ...(ctx.cwd === undefined ? {} : { cwd: ctx.cwd }) };
-  if (c.known.has(prog)) return plain;
   for (const [k, v] of Object.entries(c.env)) {
-    const risk = envAssignRisk(k, v, c.cwd, false, c.known);
+    const risk = envAssignRisk(k, v, c.cwd, false, c.known, prog);
     if (risk !== null) return blocked(prog, prog, `was given ${risk}`);
   }
+  if (c.known.has(prog)) return plain;
   const unreadable = args.find((w) => w.dynamic || w.glob);
   if (unreadable !== undefined) return blocked(prog, prog, 'was given a word built at run time (a variable, a substitution or a pattern), and the guard cannot read what it will be');
   switch (prog) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### m18-fixup7: repeated flags and tool-family unlock
+
+- **FX7-1.** `kubectl get` checks every `-o` and `--output` (separate, attached, `-o=` and `--output=` forms) and is allowed only when all are `wide` or `name`. The inner command of `docker run` and `create` comes from the last `--entrypoint`, as docker does.
+- **FX7-2.** A program listed in `known-programs.json` unlocks a variable family only for itself in the command being run. An unlocked config, file, folder, endpoint or plugin variable (`KUBECONFIG`, `DOCKER_CONFIG`, `DOCKER_HOST`, `HELM_*`, `TF_CLI_CONFIG_FILE`, `GH_*`) is still blocked inside the project or when built at run time. `HELM_PLUGINS` stays always blocked.
+
 ## 0.3.3 (2026-11-29)
 
 ### m18-fixup6: a smaller developer-tool table

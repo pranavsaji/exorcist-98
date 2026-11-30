@@ -265,7 +265,10 @@ function resolveWords(words: readonly SWord[], f: Frame, ctx: Ctx): void {
   if (prog in WRAP_SPECS) {
     const env = { ...f.env };
     let i = skipFlags(words, 1, WRAP_SPECS[prog] as FlagSpec, prog, prog === 'env' || prog === 'sudo' || prog === 'doas' ? env : undefined);
-    if (prog === 'env' || prog === 'sudo' || prog === 'doas') for (const [k, v] of Object.entries(env)) if (f.env[k] !== v) checkAssign(ctx, k, v, /[$`]/.test(v));
+    if (prog === 'env' || prog === 'sudo' || prog === 'doas') {
+      const inner = words[i] !== undefined && !words[i]?.dynamic && !words[i]?.glob ? progName((words[i] as SWord).text) : undefined;
+      for (const [k, v] of Object.entries(env)) if (f.env[k] !== v) checkAssign(ctx, k, v, /[$`]/.test(v), inner);
+    }
     if (prog === 'timeout') { if (words[i] === undefined || words[i]?.dynamic) reject('timeout has no fixed duration'); i++; }
     if (prog === 'flock') { i++; if (words[i]?.text === '-c') { const s = words[i + 1]; if (s === undefined || s.dynamic) return reject('flock -c has a command built at run time'); parseAndResolve(s.text, f, ctx, 'flock -c'); return; } }
     if (prog === 'command' && words.slice(1).some((w) => w.text === '-v' || w.text === '-V')) return;
@@ -399,10 +402,17 @@ function producedText(e: Exec | undefined): string | null {
 const ENV_DECLARERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 const ASSIGN_WORD = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/;
 
+/** The program a command runs, when its first word is a literal and not an assignment-only or declaring command. */
+function literalProg(words: readonly SWord[]): string | undefined {
+  const w = words[0];
+  if (w === undefined || w.dynamic || w.glob || ENV_DECLARERS.has(w.text)) return undefined;
+  return progName(w.text);
+}
+
 /** Agent mode: refuse a tool-config variable set inside the project or to a value built at run time. */
-function checkAssign(ctx: Ctx, name: string, value: string, dynamic: boolean): void {
+function checkAssign(ctx: Ctx, name: string, value: string, dynamic: boolean, prog?: string): void {
   if (ctx.mode !== 'agent') return;
-  const why = envAssignRisk(name, value, ctx.cwd, dynamic);
+  const why = envAssignRisk(name, value, ctx.cwd, dynamic, undefined, prog);
   if (why !== null) reject(`${why}. If you trust it, the person can run it in their own terminal`, FIX_SIMPLE);
 }
 
@@ -413,7 +423,7 @@ function resolveCommands(commands: readonly RawCommand[], ctx: Ctx, via: string[
   const persist: Record<string, string> = { ...baseEnv };
   for (const c of commands) {
     const env = { ...persist };
-    for (const a of c.assigns) { checkAssign(ctx, a.name, a.value.text, a.value.dynamic); env[a.name] = a.value.text; }
+    for (const a of c.assigns) { checkAssign(ctx, a.name, a.value.text, a.value.dynamic, literalProg(c.words)); env[a.name] = a.value.text; }
     let stdinText: string | null = null;
     let stdinOther = false;
     const fileIn = c.redirects.some((r) => r.op === '<' || r.op === '<>');
