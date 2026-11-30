@@ -133,6 +133,11 @@ function unlockedValueRisk(name: string, value: string, cwd: string | undefined,
   const say = `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
   if (runtime) return say;
   if (PATH_VAR.test(name) && anyInside(value, cwd)) return say;
+  // Any variable of an unlocked family whose value names a path inside the project is refused too, whatever its name
+  // (KUBE_EDITOR, *_CMD, *_HELPER, *_ARGS, TF_CLI_ARGS, ...): a tool can run a program it reads from its environment.
+  for (const part of value.split(/[\s:,;=]+/u)) {
+    if (part !== '' && (/^[./~]/u.test(part) || part.includes('/')) && insideProject(part, cwd)) return say;
+  }
   if (ENDPOINT_VAR.test(name)) {
     const m = /^(?:unix|npipe|file):\/\/(.*)$/.exec(value);
     const target = m === null ? value : (m[1] as string);

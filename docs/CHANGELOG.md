@@ -2,6 +2,10 @@
 
 ## 0.3.4 (2026-11-29)
 
+### Shell guard: unlocked tool families
+
+- When a tool is listed in the person's `known-programs.json`, any variable of its family whose value names a path inside the project is still refused, whatever the variable's name (L-101, by Claude Code).
+
 ### Web: the desktop cannot be scrolled sideways
 
 - The desktop clips its overflow (`overflow: clip`) instead of hiding it, so `focus()` and `scrollIntoView()` can no longer push the results window off a narrow screen; the browser step checks `main.scrollLeft` (W-032, by Claude Code).
