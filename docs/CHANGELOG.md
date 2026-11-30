@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 (2026-11-29)
+
+### Shell guard: program and argument variables
+
+- In an unlocked tool family, a variable that names a program or arguments (an editor, a pager, a helper, `*_ARGS`) is allowed only as one word, an absolute path outside the project or a program name that is not a file in the project; any other variable is refused when a part of its value is a file in the project, also without a slash (L-101, by Claude Code).
+
 ## 0.3.4 (2026-11-29)
 
 ### Shell guard: unlocked tool families

@@ -15,7 +15,7 @@
  * - `envAssignRisk` blocks the variables that point a tool at a config file or a daemon when they are set to a path
  *   inside the project or to a value built at run time. The folder comes from the event, never from the process.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { z } from 'zod';
@@ -125,6 +125,8 @@ function envFamilyOwners(name: string): readonly string[] | null {
 /** Variables whose value is a path to a config, file, folder, plugin or certificate. */
 const PATH_VAR = /(?:CONFIG|_FILES?|_DIR|_HOME|_PATH|_PLUGINS?|CACHEDIR|_CERT\w*|_CA\w*)$/;
 /** Variables whose value is an address, which may be a socket path. */
+/** Variables that name a program to run or extra arguments for the tool. */
+const PROGRAM_VAR = /(?:EDITOR|PAGER|BROWSER|_CMD|_COMMAND|_HELPER|_PROGRAM|_EXEC|_SHELL|_ARGS(?:_\w+)?)$/u;
 const ENDPOINT_VAR = /(?:_HOST|_URL|_ENDPOINT|_SERVER)$/;
 
 /** The value check that still runs after a family is unlocked (FX7-2): a path inside the project, an address that is a path inside the project, or a value built at run time. */
@@ -133,10 +135,24 @@ function unlockedValueRisk(name: string, value: string, cwd: string | undefined,
   const say = `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
   if (runtime) return say;
   if (PATH_VAR.test(name) && anyInside(value, cwd)) return say;
-  // Any variable of an unlocked family whose value names a path inside the project is refused too, whatever its name
-  // (KUBE_EDITOR, *_CMD, *_HELPER, *_ARGS, TF_CLI_ARGS, ...): a tool can run a program it reads from its environment.
-  for (const part of value.split(/[\s:,;=]+/u)) {
-    if (part !== '' && (/^[./~]/u.test(part) || part.includes('/')) && insideProject(part, cwd)) return say;
+  // A variable that names a program or extra arguments (an editor, a pager, a helper, *_ARGS) is allowed only as one
+  // word: an absolute path outside the project, or a bare program name that is not a file in the project folder.
+  const parts = value.split(/[\s:,;=]+/u).filter((x) => x !== '');
+  if (PROGRAM_VAR.test(name)) {
+    const only = parts.length === 1 && value.trim() === parts[0] ? parts[0] : undefined;
+    const ok = only !== undefined && (isAbsolute(only) ? !insideProject(only, cwd) : !/[/\\~]/u.test(only) && cwd !== undefined && !existsSync(resolve(cwd, only)));
+    if (!ok) return `${name} names a program or arguments for the tool, and only one word is allowed: an absolute path outside the project, or a program name that is not a file in the project`;
+  }
+  // Any other variable of an unlocked family is refused when any part of its value is a path inside the project:
+  // a path with a slash or a leading ./ or ~, or a bare name that is a file in the project folder.
+  for (const part of parts) {
+    if (/^[./~]/u.test(part) || part.includes('/')) {
+      if (insideProject(part, cwd)) return say;
+    } else {
+      const bare = part.replace(/^-+/u, '');
+      // With no project folder to look in, fail closed.
+      if (bare !== '' && (cwd === undefined || existsSync(resolve(cwd, bare)))) return say;
+    }
   }
   if (ENDPOINT_VAR.test(name)) {
     const m = /^(?:unix|npipe|file):\/\/(.*)$/.exec(value);
