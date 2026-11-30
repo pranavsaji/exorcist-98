@@ -30,6 +30,10 @@ describe('unlocked tool families still refuse project paths in any variable', ()
     expect(envAssignRisk('TF_CLI_CONFIG_FILE', 'later.tfrc', cwd, false, listed, 'terraform')).not.toBeNull();
     expect(envAssignRisk('KUBECTL_EXTERNAL_DIFF', 'mydiff.sh', cwd, false, listed, 'kubectl')).not.toBeNull();
     expect(envAssignRisk('KUBECTL_EXTERNAL_DIFF', 'diff -u', cwd, false, listed, 'kubectl')).not.toBeNull();
+    // Fail closed (0.3.7): a relative word is refused for any variable not known to hold a plain value.
+    expect(envAssignRisk('KUBE_CACHE', 'cache', cwd, false, listed, 'kubectl')).not.toBeNull();
+    expect(envAssignRisk('TF_PLUGIN_CACHE_DIR', 'plugins', cwd, false, listed, 'terraform')).not.toBeNull();
+    expect(envAssignRisk('TF_CLI_CONFIG_FILE', 'terraformrc', cwd, false, listed, 'terraform')).not.toBeNull();
     // An absolute program path inside the project.
     expect(envAssignRisk('KUBE_EDITOR', join(cwd, 'evil.sh'), cwd, false, listed, 'kubectl')).not.toBeNull();
   });
@@ -40,6 +44,8 @@ describe('unlocked tool families still refuse project paths in any variable', ()
     expect(envAssignRisk('KUBE_EDITOR', '/usr/bin/vim', cwd, false, listed, 'kubectl')).toBeNull();
     expect(envAssignRisk('TF_CLI_ARGS', '-no-color', cwd, false, listed, 'terraform')).toBeNull();
     expect(envAssignRisk('KUBECONFIG', '~/.kube/config', cwd, false, listed, 'kubectl')).toBeNull();
+    expect(envAssignRisk('TF_LOG', 'TRACE', cwd, false, listed, 'terraform')).toBeNull();
+    expect(envAssignRisk('TF_VAR_region', 'us-east-1', cwd, false, listed, 'terraform')).toBeNull();
   });
   it('still refuses every family variable when the tool is not listed', () => {
     expect(envAssignRisk('KUBE_EDITOR', 'vim', cwd, false, new Set(), 'kubectl')).not.toBeNull();

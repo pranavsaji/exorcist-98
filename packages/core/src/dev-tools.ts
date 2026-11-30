@@ -122,11 +122,9 @@ function envFamilyOwners(name: string): readonly string[] | null {
   return null;
 }
 
-/** Variables whose value is a path to a config, file, folder, plugin or certificate. */
-const PATH_VAR = /(?:CONFIG|_FILES?|_DIR|_HOME|_PATH|_PLUGINS?|CACHEDIR|_CERT\w*|_CA\w*)$/;
+/** Variables of a tool family known to hold a plain value, never a path: the only ones that may take a relative word. */
+const PLAIN_VAR = /(?:_LOG|_LOG_LEVEL|_DEBUG|_VERBOSE|_COLOR|_NO_COLOR|_IN_AUTOMATION|_INPUT|_WORKSPACE|_NAMESPACE|_CONTEXT|_REGION|_VAR_[A-Za-z0-9_]+|EDITOR|PAGER|BROWSER|_CLI_ARGS(?:_[a-z]+)?)$/u;
 /** Variables whose value is an address, which may be a socket path. */
-/** Variables that name a program to run or extra arguments for the tool. */
-const PROGRAM_VAR = /(?:EDITOR|PAGER|BROWSER|_CMD|_COMMAND|_HELPER|_PROGRAM|_EXEC|_SHELL|_ARGS(?:_\w+)?)$/u;
 const ENDPOINT_VAR = /(?:_HOST|_URL|_ENDPOINT|_SERVER)$/;
 
 /** The value check that still runs after a family is unlocked (FX7-2): a path inside the project, an address that is a path inside the project, or a value built at run time. */
@@ -140,19 +138,18 @@ function unlockedValueRisk(name: string, value: string, cwd: string | undefined,
     const target = m === null ? value : (m[1] as string);
     return (m !== null || /^[./~]/.test(target)) && insideProject(target, cwd) ? say : null;
   }
-  // Every other variable of an unlocked family takes one word, and the rule does not depend on what is on disk now:
-  // - an absolute path must be outside the project;
-  // - a relative value is refused for a file, folder or config variable (it is read from the working folder);
-  // - any other relative value is refused when it holds a dot, a slash, a backslash or a tilde, so only plain words
-  //   such as `vim` or `DEBUG` pass (a program name without a slash is found on PATH, not in the project).
+  // Every other variable of an unlocked family takes one word, by a rule that does not look at the disk:
+  // - an absolute path (after `~` is expanded) must be outside the project;
+  // - a relative value passes only for a variable known to hold a plain value (a log level, a colour switch, a region,
+  //   a namespace, an editor or pager found on PATH, extra flags), and then only as a word with no dot, slash,
+  //   backslash or tilde. Any other variable could be read as a path from the working folder, so it is refused.
   let v = value.trim();
   if (v.startsWith('~')) v = expandTilde(v, cwd) ?? v;
-  const one = `${name} takes one plain word here: an absolute path outside the project, or a name with no dot, slash or tilde (a value that could be a file in the project is refused)`;
+  const one = `${name} takes one word here: an absolute path outside the project, or, for a variable that holds a plain value, a name with no dot, slash or tilde`;
   if (v === '') return null;
   if (/[\s:,;=]/u.test(v)) return one;
   if (isAbsolute(v)) return insideProject(v, cwd) ? say : null;
-  if (PATH_VAR.test(name) || PROGRAM_VAR.test(name)) return /^[A-Za-z0-9_-]+$/u.test(v) && !PATH_VAR.test(name) ? null : one;
-  return /[./\\~]/u.test(v) ? one : null;
+  return PLAIN_VAR.test(name) && !/[./\\~]/u.test(v) ? null : one;
 }
 
 /** Why setting this variable is refused, or null. Refused: any variable of a table tool's family; a tool-config variable set inside the project or to a value built at run time. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7 (2026-11-29)
+
+### Shell guard: unlocked tool variables fail closed
+
+- In an unlocked tool family a relative value is refused unless the variable is known to hold a plain value (log level, colour, region, namespace, editor and similar); an absolute path must be outside the project (L-101, by Claude Code).
+
 ## 0.3.6 (2026-11-29)
 
 ### Shell guard: one plain word for unlocked tool variables
