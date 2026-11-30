@@ -25,7 +25,7 @@ import { resolveRelease } from './os-auth.js';
 import { defaultOsAuth } from './os-auth-platform.js';
 import { ApprovalStore } from './approval.js';
 import type { OsAuth, OsVerdict } from './os-auth.js';
-import { canShowCode, throttle } from './notify.js';
+import { codeChannelFor, throttle } from './notify.js';
 import type { Notifier } from './notify.js';
 
 export type ProxyOptions = {
@@ -319,20 +319,20 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
 
   // Release of held calls (m6): chosen once. Only the mode and a plain note are logged.
   const platform = o.platform ?? process.platform;
-  const codeChannel = policy.policy.notify && o.notify && canShowCode(platform) ? 'a desktop notification' : undefined;
   const approvals = new ApprovalStore();
   const osAuth = o.osAuth ?? defaultOsAuth();
   let release: { mode: 'os' | 'terminal'; note?: string } | undefined;
+  let codeChannel: string | undefined;
   if (session) {
     const chosen = await resolveRelease(policy.policy.sessionRelease, osAuth);
     release = { mode: chosen.mode, ...(chosen.note ? { note: chosen.note } : {}) };
     log(`Session Guard release: ${chosen.mode}${chosen.method ? ` via ${chosen.method}` : ''}${chosen.note ? ` (${chosen.note})` : ''}.`);
     if (chosen.mode === 'terminal') {
+      // FX3-1: no code is shown unless the person opted in at user level (a project policy cannot set it, see loadPolicy).
+      codeChannel = codeChannelFor({ platform, optIn: policy.policy.sessionRelease === 'notification-code', releaseMode: chosen.mode, notifyOn: policy.policy.notify, hasNotifier: o.notify !== undefined });
       log(codeChannel
-        ? `Without a system prompt, a held call is released with a one-time code shown by ${codeChannel} (never to the agent, never in a command line). The notification database is readable by your own user.`
-        : canShowCode(platform)
-          ? 'Without a system prompt and without a desktop notification there is no out-of-band way to release a held call from a terminal; held calls stay refused.'
-          : 'There is no system prompt here, and a one-time code cannot be shown without putting it in a command line, which any process of your user can read. Held calls stay refused. To run without the Session Guard, turn it off in your user-level config.');
+        ? `You turned on release by a code in a desktop notification (sessionRelease "notification-code" in your user-level policy). Without a system prompt, a held call is released with a one-time code shown by ${codeChannel} (never to the agent, never in a command line). The notification database is readable by your own user, so a program of yours could read the code.`
+        : 'There is no system prompt here, and a one-time code is not shown by default: it would be readable by any process of your user (a command line, a notification database). Held calls stay refused. To run without the Session Guard, turn it off in your user-level config ("sessionGuard": "off"). On a Mac you can accept the notification risk with "sessionRelease": "notification-code" in your user-level policy.');
     }
   }
 

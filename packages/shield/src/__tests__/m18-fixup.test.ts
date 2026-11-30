@@ -119,10 +119,10 @@ describe('FX-2: release of a held call needs an OS prompt, or stays refused', ()
     }
   });
 
-  it('FX-2.2 macOS without Touch ID: the notification code is kept, and the log says the notification database is readable by the user', async () => {
+  it('FX-2.2 macOS without Touch ID: since m18-fixup3 no code is offered by default, the call stays refused', async () => {
     const out = await logsFor('darwin');
-    expect(out).toContain('one-time code shown by a desktop notification');
-    expect(out).toContain('readable by your own user');
+    expect(out).toContain('Held calls stay refused');
+    expect(out).not.toContain('one-time code shown by');
   });
 });
 

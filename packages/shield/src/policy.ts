@@ -66,8 +66,13 @@ export const PolicySchema = z
      *   as before.
      * Optional with no default: when absent the Shield picks `os` if it is
      * available, else `terminal`. Older Shields reject this key.
+     * `notification-code` (m18-fixup3): like absent (OS prompt first), but when there is no
+     * OS prompt on a Mac, a one-time code is shown in a desktop notification. The
+     * notification database can be read by the person's own user, so this is an explicit
+     * opt-in that only the USER-LEVEL policy can set. A project policy, signed or not,
+     * that asks for it is ignored with a note.
      */
-    sessionRelease: z.enum(['os', 'terminal']).optional(),
+    sessionRelease: z.enum(['os', 'terminal', 'notification-code']).optional(),
   })
   .strict();
 
@@ -90,7 +95,7 @@ const RANK: { [K in keyof Policy]?: (v: Policy[K]) => number } = {
   aiReview: (v) => (v ? 1 : 0),
   autoQuarantine: (v) => (v ? 1 : 0),
   notify: (v) => (v ? 1 : 0),
-  sessionRelease: (v) => (v === 'os' ? 2 : v === undefined ? 1 : 0),
+  sessionRelease: (v) => (v === 'os' ? 3 : v === undefined ? 2 : v === 'terminal' ? 1 : 0),
 };
 
 /** Sign the policy file as it is now (run by the user, through `exorcist approve policy`). */
@@ -165,6 +170,10 @@ export function loadPolicy(path: string): PolicyResult {
     try { text = readFileSync(path, 'utf8'); } catch { return { ok: false, error: `The policy file ${path} could not be read.` }; }
     const project = parsePolicyText(path, text);
     if (!project.ok) return project;
+    if (project.raw['sessionRelease'] === 'notification-code') {
+      delete project.raw['sessionRelease'];
+      notes.push(`Ignored "sessionRelease": "notification-code" in ${path}: only your user-level policy can turn on release by a code in a desktop notification, because the notification database can be read by any program of your user.`);
+    }
     if (isSigned(path, text)) {
       merged = { ...merged, ...project.raw };
     } else {

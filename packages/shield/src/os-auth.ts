@@ -210,7 +210,7 @@ export function macOsAuth(o: MacOsAuthOptions = {}): OsAuth {
 export type Release = { mode: 'os' | 'terminal'; note?: string; /** Which system prompt, when mode is os. */ method?: string };
 
 /** Choose the release mode once. `terminal` never asks the OS; otherwise fall back with a plain note. */
-export async function resolveRelease(policyValue: 'os' | 'terminal' | undefined, osAuth: OsAuth): Promise<Release> {
+export async function resolveRelease(policyValue: 'os' | 'terminal' | 'notification-code' | undefined, osAuth: OsAuth): Promise<Release> {
   if (policyValue === 'terminal') return { mode: 'terminal' };
   let ok = false;
   let threw = false;

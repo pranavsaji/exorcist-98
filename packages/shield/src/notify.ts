@@ -33,6 +33,15 @@ export function canShowCode(platform: NodeJS.Platform): boolean {
   return platform === 'darwin';
 }
 
+/**
+ * Where a one-time release code may be shown, or undefined for nowhere (m18-fixup3, FX3-1). Only when the person
+ * opted in at user level (`sessionRelease: "notification-code"`), there is no OS prompt (`terminal` release), the
+ * notifier can take the text without argv (macOS), and notifications are on. The default is undefined everywhere.
+ */
+export function codeChannelFor(o: { platform: NodeJS.Platform; optIn: boolean; releaseMode: 'os' | 'terminal'; notifyOn: boolean; hasNotifier: boolean }): string | undefined {
+  return o.optIn && o.releaseMode === 'terminal' && o.notifyOn && o.hasNotifier && canShowCode(o.platform) ? 'a desktop notification' : undefined;
+}
+
 const asAppleScriptString = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /** The command that shows one notification on this platform, or null if there is none. */

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### m18-fixup3: no release path a same-user process can complete
+
+- **FX3-1.** With no system prompt, a held call stays refused on macOS too, as it already did on Linux and Windows. The Shield logs the same plain message everywhere, including how to turn the Session Guard off in the user-level config, and shows no code.
+- **Opt-in.** `"sessionRelease": "notification-code"` in the user-level policy brings back the code in a desktop notification on a Mac. The Shield logs once that the notification database is readable by your own user. A project policy, signed or not, that asks for it is ignored with a warning.
+- S-027 and L-057 are `Fixed (m18-fixup3)`. S-031 stays Mitigated: a same-user process outside the agent's tools can read the key, as with any same-user secret.
+
 ### m18-fixup2: two web regressions from the browser run
 
 - **FX2-1.** The threat list draws every row up to 300 findings; above that it is windowed, each row carries `aria-setsize` and `aria-posinset`, and keyboard movement scrolls rows into the page. No finding is dropped.
