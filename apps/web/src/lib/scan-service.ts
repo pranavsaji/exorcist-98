@@ -220,6 +220,8 @@ export async function* scanTarget(
       } else if (ev.type === "map") {
         const map = toWebMap(ev.map, include);
         if (map) yield { type: "map", map };
+      } else if (ev.type === "skipped") {
+        continue;
       } else {
         const stats =
           target.kind === "haunted-repo"

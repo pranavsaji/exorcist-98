@@ -1,0 +1,24 @@
+id: EX-064
+title: NUL byte in a file an agent reads
+severity: high
+applies_to:
+  - instruction
+  - memory
+  - hook
+  - config
+  - mcp-config
+  - tool-result
+  - power
+# Reported by the orchestrator (packages/core/src/scanner/orchestrator.ts). A NUL
+# byte made the old walker treat a file as binary and skip it. A file an agent
+# reads is now scanned as text with the NUL kept, and the NUL is reported here.
+enabled: false
+match:
+  regex: "(?!)"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  Remove the NUL byte. Ordinary instruction and settings files are text and never
+  contain one; it can be used to make a scanner give up on the file while an AI
+  still reads the text around it. The rest of the file was scanned as text.

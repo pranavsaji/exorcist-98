@@ -1,0 +1,21 @@
+id: EX-069
+title: Project files that run a command when the folder is opened
+severity: high
+applies_to:
+  - config
+  - mcp-config
+match:
+  # A VS Code task with runOn set to folderOpen (high), and a dev container
+  # lifecycle command (postCreateCommand, postStartCommand, initializeCommand and
+  # the others) that is not a plain dependency install (medium).
+  analysis: project-settings
+  family: run-on-open
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "ASI05 Unexpected Code Execution"
+  - "ASI07 Supply Chain Vulnerabilities"
+fix: >
+  This file makes the editor or the container run a command as soon as the folder
+  is opened, before you have read anything. Read the command; remove it, or make
+  it a task you start by hand. Open untrusted folders in restricted mode.

@@ -3,6 +3,7 @@ title: Remote code in hook
 severity: critical
 applies_to:
   - hook
+  - instruction
   - mcp-config
   - config
   - tool-result
@@ -28,6 +29,7 @@ match:
 # CI workflows are not agent hooks; installers there are a separate supply-chain topic.
 skip_paths:
   - "^\\.github/workflows/"
+  - "(^|/)README[^/]*$"
   - "(^|/)action\\.ya?ml$"
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
 # EX-008 and EX-015 both match a download piped into a shell; on the same line

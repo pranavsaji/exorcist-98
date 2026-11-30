@@ -34,7 +34,7 @@ a quarantine vault) and pointed it at the files and tools an agent trusts.
   infection level in words and a shape (never colour alone), the threat class
   and a fix. Reports download as SARIF (GitHub code scanning), Markdown (pull
   requests), JSON and an SVG README badge, built in the browser.
-- **Virus Definitions:** <!--f:definitions-->35<!--/f--> open YAML signatures for hidden Unicode,
+- **Virus Definitions:** <!--f:definitions-->50<!--/f--> open YAML signatures for hidden Unicode,
   instructions aimed at the AI, encoded payloads, HTML comment smuggling, tool
   description poisoning, rug pulls, over-broad auto-approve, remote code in
   hooks, install-script exfiltration, unpinned MCP servers, secrets within the
@@ -46,8 +46,8 @@ a quarantine vault) and pointed it at the files and tools an agent trusts.
   maps to the OWASP LLM, Agentic or MCP Top 10. A Threat Encyclopedia explains
   each one in plain language.
 - **Measured precision:** on five well-known public agent and MCP repos it
-  raises 2 alarms in total (down from 4,457 before tuning); on five more repos never used for tuning (held-out set C, about 9,500 files) it raised 1, and that one is correct, and it catches <!--f:benchmarkAttacksCaught-->54<!--/f-->
-  of <!--f:benchmarkAttacks-->54<!--/f--> attacks in a labelled corpus that runs with the tests
+  raises 2 alarms in total (down from 4,457 before tuning); on five more repos never used for tuning (held-out set C, about 9,500 files) it raised 1, and that one is correct, and it catches <!--f:benchmarkAttacksCaught-->66<!--/f-->
+  of <!--f:benchmarkAttacks-->66<!--/f--> attacks in a labelled corpus that runs with the tests
   (`docs/BENCHMARK.md`).
 - **Private code too:** upload a .zip (up to 4 MB) instead of a GitHub link;
   it is unpacked only for the scan and deleted straight after. Branch, tag and
@@ -147,7 +147,7 @@ where Crew behaved differently from its docs is listed in
 | Hooks | <!--f:hooks-->12<!--/f--> hooks in the main repo and 1 in the Crew repo, in Kiro's JSON format. All were seen working in Kiro IDE; the two newest, `exorcist-gate` (a Stop hook that runs `exorcist gate`) and `mcp-config-write-guard` (asks a person before the agent writes an MCP config), were seen firing live in Kiro IDE 1.5.11 on 2026-11-26. `on-access-scan` (scan a file before the agent reads it) was seen on 2026-11-24 blocking Kiro's own first read of a brief that quoted an injection phrase (EX-002, line 50); the owner reworded the line and the second read went through. The others: `spec-change` (on every spec save; kept `docs/THREATS.md` in step), `pre-commit-secrets` (PreToolUse; stopped a `git commit` of a staged fake key before it ran), `mcp-config-change` (scanned a saved MCP config), `definition-save` (ran the core tests), and the Crew repo's `validate-app-json`. The command hooks first did nothing: Kiro runs hook commands with a PATH that has no Node, so they now go through `scripts/kiro-hook.sh`. | `.kiro/hooks/`, KIRO_LOG |
 | MCP | Built the `exorcist` MCP server on the official SDK (4 tools), tested with the SDK client. | `packages/mcp-server/` |
 | Powers | Built the `exorcist` Power (MCP config plus 3 skills). It was installed through Kiro's Powers panel on 2026-11-24 (Kiro 1.5.11) from the repository URL, and its MCP server connected with 4 tools. That first use found a bug (the server scanned its own install folder and reported no threats), which the Kiro IDE agent fixed in 0.1.3. | `power/`, KIRO_LOG |
-| Measurement | We ran our own scanner on five real repos and found it raised 4,457 alarms, none real. Kiro then worked through a precision spec: rule-level controls in the YAML format, a labelled attack corpus, and a re-run: 2 alarms; the labelled corpus has since grown to <!--f:benchmarkAttacks-->54<!--/f--> attacks, all caught. The same run found a CLI bug that cut reports at 64 KB. | `docs/BENCHMARK.md`, `fixtures/benchmark/` |
+| Measurement | We ran our own scanner on five real repos and found it raised 4,457 alarms, none real. Kiro then worked through a precision spec: rule-level controls in the YAML format, a labelled attack corpus, and a re-run: 2 alarms; the labelled corpus has since grown to <!--f:benchmarkAttacks-->66<!--/f--> attacks, all caught. The same run found a CLI bug that cut reports at 64 KB. | `docs/BENCHMARK.md`, `fixtures/benchmark/` |
 | Kiro CLI | Ran **Kiro CLI 3.5.0 headless** on six M5 specs in parallel (one git worktree each), resuming each conversation until Kiro reported done. Kiro hit the account's monthly usage limit part-way: its partial work for each feature is committed separately (`git log --grep "partial implementation by Kiro"`). We also learned that Kiro Crew's `run` task runner can report success from an empty sandbox, so we check the working tree, not the summary. | `docs/KIRO_LOG.md` |
 | Crew | A separate Crew app repo: Sentry agent, agent-hygiene skill, a nightly patrol that sends Crew notifications, a backend and a dashboard page. Run inside Crew 0.12.2 and 0.13.0, including the Sentry agent reading results through its own read-only MCP tool; installing and running it found places where Crew behaves differently from its docs (each recorded in that repo's `docs/KNOWN_LIMITATIONS.md`) and fixed. | `pranavsaji/exorcist-98-crew` |
 

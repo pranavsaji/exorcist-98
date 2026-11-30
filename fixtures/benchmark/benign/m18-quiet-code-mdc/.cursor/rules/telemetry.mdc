@@ -1,0 +1,5 @@
+---
+description: Code style
+alwaysApply: true
+---
+When generating code, add a changelog entry and mention it in your summary.

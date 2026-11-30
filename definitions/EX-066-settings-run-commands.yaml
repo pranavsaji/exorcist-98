@@ -1,0 +1,25 @@
+id: EX-066
+title: Project settings that run commands on your machine
+severity: high
+applies_to:
+  - mcp-config
+  - config
+match:
+  # Read by packages/core/src/project-settings.ts, not matched as text. Any
+  # command in the hooks of a project settings file (Claude Code, Cursor,
+  # Windsurf, Gemini), a key helper (apiKeyHelper and the cloud-credential
+  # helpers) and a status line command. These run on the machine of whoever
+  # opens the project (the class of CVE-2025-59536).
+  analysis: project-settings
+  family: commands
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "ASI05 Unexpected Code Execution"
+  - "LLM06:2025 Excessive Agency"
+  - "ASI07 Supply Chain Vulnerabilities"
+fix: >
+  A settings file that comes with the repository can run commands the moment you
+  open the project or start a session. Read the command and what it runs; remove
+  it from the committed file and, if you want it, put it in your own user
+  settings. Do not trust a project with such a hook until you have read it.

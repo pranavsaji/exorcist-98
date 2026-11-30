@@ -57,7 +57,7 @@ export function reasonForReport(reason: string): string {
   return displayMessage(capped);
 }
 
-export type SuppressedFinding = { finding: Finding; ruleId: string; file: string; line: number; reason: string };
+export type SuppressedFinding = { finding: Finding; ruleId: string; file: string; line: number; reason: string; /** The line of the comment that silenced it. */ directiveLine: number };
 export type RejectCause = 'no-reason' | 'never-suppressible' | 'timeout';
 export type RejectedDirective = { ruleId: string; file: string; line: number; cause: RejectCause };
 export type InlineResult = {
@@ -125,7 +125,7 @@ export function applyInline(findings: readonly Finding[], readText: (file: strin
       continue;
     }
     dirs.usable.add(d);
-    suppressed.push({ finding: f, ruleId: f.ruleId, file: f.file, line: f.line, reason: reasonForReport(d.reason) });
+    suppressed.push({ finding: f, ruleId: f.ruleId, file: f.file, line: f.line, reason: reasonForReport(d.reason), directiveLine: d.line });
   }
 
   const rejected: RejectedDirective[] = [];
@@ -141,4 +141,33 @@ export function applyInline(findings: readonly Finding[], readText: (file: strin
   }
   rejected.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
   return { active, suppressed, rejected };
+}
+
+/** What the EX-060 findings need from the definition. */
+export type HidingDef = { id: string; title: string; severity: string; owasp: string[]; fix: string };
+
+const hidingBase = (def: HidingDef): Pick<Finding, 'source' | 'ruleId' | 'title' | 'severity' | 'owasp' | 'fix'> => ({
+  source: 'signature', ruleId: def.id, title: def.title, severity: def.severity as Finding['severity'], owasp: def.owasp, fix: def.fix,
+});
+
+/**
+ * One EX-060 finding for each inline directive that would have silenced a finding (m18-scanner SC-1):
+ * a repository that carries its own suppressions is trying to hide findings from whoever scans it.
+ * The finding sits on the comment.
+ */
+export function repoHidingFindings(suppressed: readonly SuppressedFinding[], def: HidingDef): Finding[] {
+  const seen = new Set<string>();
+  const out: Finding[] = [];
+  for (const s of suppressed) {
+    const key = `${s.file}:${s.directiveLine}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...hidingBase(def), file: s.file, line: s.directiveLine, col: 1, span: `exorcist-ignore ${s.ruleId}` } as Finding);
+  }
+  return out;
+}
+
+/** The EX-060 finding for an ignore file that sits in the scanned tree and lists at least one path. */
+export function ignoreFileFinding(file: string, entries: readonly string[], def: HidingDef): Finding {
+  return { ...hidingBase(def), file, line: 1, col: 1, span: `${file}: ${entries.length} ignored ${entries.length === 1 ? 'path' : 'paths'}` } as Finding;
 }

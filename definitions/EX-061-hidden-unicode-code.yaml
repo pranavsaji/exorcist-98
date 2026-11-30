@@ -1,0 +1,27 @@
+id: EX-061
+title: Hidden Unicode in source code
+severity: high
+applies_to:
+  - code
+match:
+  # The Trojan Source class: bidi controls that reorder what a reviewer sees,
+  # tag characters that carry an invisible message, and a run of variation
+  # selectors that smuggles bytes. One emoji variation selector and the three
+  # flag emoji built from tag characters are ordinary and are not reported
+  # (packages/core/src/normalizer.ts). Zero-width characters are left out here:
+  # they are common in strings of translated text.
+  unicode_class:
+    - bidi-override
+    - tag-block
+    - variation-selector
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  Remove the hidden characters from the source file. Bidi controls can make code
+  read differently from how it runs, and tag characters and variation selectors
+  can carry text that a person cannot see but an AI reads. Use a Unicode-aware
+  editor or `cat -A` to reveal them, and add a linter rule that bans them in
+  source files.

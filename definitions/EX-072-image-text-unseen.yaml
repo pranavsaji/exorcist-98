@@ -1,0 +1,28 @@
+id: EX-072
+title: Image under a path the agent reads carries text the scan cannot see
+severity: medium
+applies_to:
+  - instruction
+  - memory
+  - hook
+  - config
+  - mcp-config
+  - power
+  - unknown
+# Reported by the orchestrator (packages/core/src/scanner/orchestrator.ts). The
+# text in an image's metadata (PNG text chunks, JPEG comments, EXIF and XMP, SVG
+# text and descriptions) and the text layer of a PDF are scanned with the text
+# rules. Words drawn in the pixels are not read: there is no OCR, so an image or
+# a PDF without a text layer under .kiro, .cursor, .claude, .windsurf, .clinerules,
+# .amazonq, .gemini or power/ is reported here instead of being called clean.
+enabled: false
+match:
+  regex: "(?!)"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  A model that reads images can follow words drawn in this picture, and Exorcist
+  98 cannot read them (it does not do optical character recognition). Open the
+  image yourself and look. Keep pictures out of the folders that agents read
+  rules from, or remove it if you do not need it there.

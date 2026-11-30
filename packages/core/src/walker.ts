@@ -1,6 +1,8 @@
-import { opendir, stat, open } from 'node:fs/promises';
-import { join, relative, extname, basename } from 'node:path';
+import { opendir, stat, open, realpath } from 'node:fs/promises';
+import { join, relative, extname, basename, isAbsolute } from 'node:path';
 import type { FileRole, RepoFile } from './types.js';
+import { decodeFileBytes } from './text-decode.js';
+import { imageKindOf } from './image-text.js';
 
 const MAX_FILE_SIZE = 1_048_576; // 1 MB
 /**
@@ -21,7 +23,7 @@ export function isAgentFacing(rel: string, role: FileRole): boolean {
   return !(role === 'config' && LOCKFILE_NAMES.has(rel.split('/').pop() ?? ''));
 }
 export { keepsFullSeverity, lowersSeverity } from './severity-paths.js';
-const BINARY_PROBE  = 512;       // bytes to read for binary detection
+const PROBE_BYTES   = 4096;      // bytes to read for deciding how a file is encoded
 
 const SKIP_DIRS = new Set([
   'node_modules', '.git', 'dist', '.next', '.pnpm-store',
@@ -60,12 +62,15 @@ export function classifyFile(rel: string): FileRole {
     norm.startsWith('.github/prompts/') ||
     /^\.claude\/(commands|agents|skills)\//.test(norm) ||
     base === 'SKILL.md' ||
+    base === 'POWER.md' ||
+    /^power\/(?:[^/]+\/)*steering\/[^/]+$/.test(norm) ||
     base.startsWith('README') ||
     norm.startsWith('.kiro/steering/')
   ) return 'instruction';
 
   // 2 — mcp-config
   if (
+    /^power\/(?:[^/]+\/)*mcp\.json$/.test(norm) ||
     norm.endsWith('.kiro/settings/mcp.json') ||
     norm.endsWith('.cursor/mcp.json')        ||
     norm.endsWith('.vscode/mcp.json')        ||
@@ -108,14 +113,23 @@ export function classifyFile(rel: string): FileRole {
   return 'unknown';
 }
 
+/**
+ * Roles whose rules also apply to a path besides its own (SC-4): a Power file is classified by what
+ * it is (instruction, mcp-config), and EX-020 still looks at it as a Power file.
+ */
+export function classifyAlso(rel: string, role: FileRole): FileRole[] {
+  return rel.replace(/\\/g, '/').startsWith('power/') && role !== 'power' ? ['power'] : [];
+}
+
 // ── Binary detection ──────────────────────────────────────────────────────────
 
-async function isBinary(filePath: string): Promise<boolean> {
+/** The first bytes of a file, for deciding how it is encoded. */
+async function readProbe(filePath: string): Promise<Buffer> {
   const fh = await open(filePath, 'r');
   try {
-    const buf = Buffer.alloc(BINARY_PROBE);
-    const { bytesRead } = await fh.read(buf, 0, BINARY_PROBE, 0);
-    return buf.slice(0, bytesRead).includes(0x00);
+    const buf = Buffer.alloc(PROBE_BYTES);
+    const { bytesRead } = await fh.read(buf, 0, PROBE_BYTES, 0);
+    return buf.subarray(0, bytesRead);
   } finally {
     await fh.close();
   }
@@ -123,9 +137,33 @@ async function isBinary(filePath: string): Promise<boolean> {
 
 // ── Walker ────────────────────────────────────────────────────────────────────
 
-/** Every scannable file under `root`. Files larger than `maxFileSize` bytes are skipped (L-023). */
-export async function* walkRepo(root: string, maxFileSize: number = MAX_FILE_SIZE): AsyncIterable<RepoFile> {
-  yield* walkDir(root, root, maxFileSize);
+/**
+ * A thing the walk did not turn into a readable file (m18-scanner): the scan reports each one,
+ * so nothing is skipped in silence. `agentFacing` says whether an agent reads that path.
+ */
+export type WalkNote = { kind: 'skipped' | 'unreadable'; rel: string; reason: string; agentFacing: boolean };
+export type OnWalkNote = (note: WalkNote) => void;
+
+const isInside = (root: string, target: string): boolean => {
+  const rel = relative(root, target);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+/** Roles whose over-size files are still read, first and last part (SC-11). */
+const TRUNCATE_ROLES: ReadonlySet<FileRole> = new Set<FileRole>(['docs', 'code', 'config', 'manifest']);
+
+type Ctx = { root: string; rootReal: string; maxFileSize: number; note: OnWalkNote };
+
+/**
+ * Every scannable file under `root`. Files larger than `maxFileSize` bytes are skipped (L-023), cut to their
+ * first and last part (documents, code, settings) or reported (agent files). Symbolic links are followed
+ * for reading and classified by the link's own path; a link out of the root is flagged by the caller
+ * through `RepoFile.link`. Everything left out is passed to `onNote`.
+ */
+export async function* walkRepo(root: string, maxFileSize: number = MAX_FILE_SIZE, onNote: OnWalkNote = () => undefined): AsyncIterable<RepoFile> {
+  const rootReal = await realpath(root);
+  const ctx: Ctx = { root, rootReal, maxFileSize, note: onNote };
+  yield* walkDir(ctx, root, rootReal, new Set([rootReal]), true);
 }
 export type WalkedPath = { rel: string; isDirectory: boolean };
 
@@ -138,7 +176,8 @@ export async function* walkPaths(root: string): AsyncIterable<WalkedPath> {
 }
 
 async function* walkPathsIn(root: string, dir: string): AsyncIterable<WalkedPath> {
-  const dh = await opendir(dir);
+  let dh;
+  try { dh = await opendir(dir); } catch { return; }
   for await (const entry of dh) {
     const absPath = join(dir, entry.name);
     const rel = relative(root, absPath).replace(/\\/g, '/');
@@ -152,32 +191,81 @@ async function* walkPathsIn(root: string, dir: string): AsyncIterable<WalkedPath
   }
 }
 
-async function* walkDir(root: string, dir: string, maxFileSize: number): AsyncIterable<RepoFile> {
-  const dh = await opendir(dir);
-  for await (const entry of dh) {
-    const absPath = join(dir, entry.name);
-    const rel     = relative(root, absPath).replace(/\\/g, '/');
+const reasonOf = (err: unknown): string => {
+  const code = (err as { code?: string }).code;
+  return code === 'EACCES' || code === 'EPERM' ? 'permission denied' : code === 'ENOENT' ? 'not found' : 'cannot be read';
+};
 
-    if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      yield* walkDir(root, absPath, maxFileSize);
-    } else if (entry.isFile()) {
-      const info = await stat(absPath);
-      const role = classifyFile(rel);
-      if (info.size > maxFileSize) {
-        if (!isAgentFacing(rel, role)) continue;
-        if (info.size > AGENT_FILE_HARD_LIMIT) {
-          yield { path: absPath, rel, role, sizeBytes: info.size, tooLarge: true };
+async function* fileRecord(ctx: Ctx, rel: string, readPath: string, size: number, link: RepoFile['link']): AsyncIterable<RepoFile> {
+  const role = classifyFile(rel);
+  const also = classifyAlso(rel, role);
+  const agent = isAgentFacing(rel, role);
+  const base = { path: readPath, rel, role, sizeBytes: size, ...(also.length > 0 ? { alsoRoles: also } : {}), ...(link ? { link } : {}) };
+  if (imageKindOf(rel) !== null) {
+    if (size > AGENT_FILE_HARD_LIMIT) { ctx.note({ kind: 'skipped', rel, reason: 'too large', agentFacing: agent }); return; }
+    yield { ...base, image: true };
+    return;
+  }
+  if (size > ctx.maxFileSize) {
+    if (!agent) {
+      if (!TRUNCATE_ROLES.has(role) || LOCKFILE_NAMES.has(basename(rel))) { ctx.note({ kind: 'skipped', rel, reason: 'too large', agentFacing: false }); return; }
+      yield { ...base, truncated: true };
+      return;
+    }
+    if (size > AGENT_FILE_HARD_LIMIT) { yield { ...base, tooLarge: true }; return; }
+  }
+  let probe: Buffer;
+  try { probe = await readProbe(readPath); } catch (err) { ctx.note({ kind: 'unreadable', rel, reason: reasonOf(err), agentFacing: agent }); return; }
+  if (!agent && decodeFileBytes(probe, false).binary) { ctx.note({ kind: 'skipped', rel, reason: 'binary', agentFacing: false }); return; }
+  yield base;
+}
+
+async function* walkDir(ctx: Ctx, dir: string, realDir: string, chain: ReadonlySet<string>, isRoot = false): AsyncIterable<RepoFile> {
+  let dh;
+  try {
+    dh = await opendir(dir);
+  } catch (err) {
+    if (isRoot) throw err;
+    const rel = relative(ctx.root, dir).replace(/\\/g, '/');
+    ctx.note({ kind: 'unreadable', rel, reason: reasonOf(err), agentFacing: true });
+    return;
+  }
+  try {
+    for await (const entry of dh) {
+      const absPath = join(dir, entry.name);
+      const rel     = relative(ctx.root, absPath).replace(/\\/g, '/');
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        const real = join(realDir, entry.name);
+        yield* walkDir(ctx, absPath, real, new Set([...chain, real]));
+      } else if (entry.isSymbolicLink()) {
+        let target: string;
+        let info;
+        try { target = await realpath(absPath); info = await stat(absPath); } catch (err) {
+          ctx.note({ kind: 'unreadable', rel, reason: `link cannot be followed (${reasonOf(err)})`, agentFacing: isAgentFacing(rel, classifyFile(rel)) });
           continue;
         }
+        const outside = !isInside(ctx.rootReal, target);
+        if (info.isDirectory()) {
+          if (SKIP_DIRS.has(entry.name)) continue;
+          if (outside) { ctx.note({ kind: 'skipped', rel, reason: 'link to a folder outside the scanned root, not followed', agentFacing: true }); continue; }
+          if (chain.has(target)) { ctx.note({ kind: 'skipped', rel, reason: 'link loop', agentFacing: false }); continue; }
+          yield* walkDir(ctx, absPath, target, new Set([...chain, target]));
+        } else if (info.isFile()) {
+          yield* fileRecord(ctx, rel, target, info.size, { target, outside });
+        } else {
+          ctx.note({ kind: 'skipped', rel, reason: 'not a regular file', agentFacing: false });
+        }
+      } else if (entry.isFile()) {
+        const info = await stat(absPath);
+        yield* fileRecord(ctx, rel, absPath, info.size, undefined);
+      } else {
+        // A pipe, socket or device: opening it could block, so it is never read.
+        ctx.note({ kind: 'skipped', rel, reason: 'not a regular file', agentFacing: false });
       }
-      if (await isBinary(absPath))   continue;
-      yield {
-        path:      absPath,
-        rel,
-        role,
-        sizeBytes: info.size,
-      };
     }
+  } catch (err) {
+    const rel = relative(ctx.root, dir).replace(/\\/g, '/');
+    ctx.note({ kind: 'unreadable', rel, reason: reasonOf(err), agentFacing: true });
   }
 }

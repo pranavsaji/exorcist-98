@@ -1,0 +1,25 @@
+id: EX-073
+title: Allow rules that let any program run
+severity: medium
+applies_to:
+  - mcp-config
+  - config
+match:
+  # A permissions allow list with a rule such as find, awk, sed, xargs, env, git,
+  # make, npm run or an interpreter followed by a wildcard. Each of these runs
+  # whatever it is given (find -exec, awk system(), git -c core.pager, npm run
+  # with a script name chosen by the model). Medium; high when the same list also
+  # allows network or write access. A narrow rule such as one named script is fine.
+  analysis: project-settings
+  family: allow-exec
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "ASI02 Inadequate Human-in-the-Loop Controls"
+  - "ASI05 Unexpected Code Execution"
+  - "LLM06:2025 Excessive Agency"
+fix: >
+  Replace the wildcard rule with the exact commands you need (for example
+  Bash(npm run lint) and Bash(git status)). A wildcard on find, awk, sed, xargs,
+  env, git, make, npm run or an interpreter lets the agent run any program
+  without asking, through its flags or a script it writes first.

@@ -73,7 +73,15 @@ const MatchSchema = z
     // sandboxed model run, only with `--detonate`.
     // `path-names` checks the names of every walked path (EX-029, path-names.ts).
     // `lifecycle-scripts` follows a package.json lifecycle script into the local file it runs (EX-036, lifecycle-scripts.ts).
-    analysis: z.enum(['trifecta', 'detonation', 'path-names', 'lifecycle-scripts']).optional(),
+    analysis: z.enum(['trifecta', 'detonation', 'path-names', 'lifecycle-scripts', 'project-settings']).optional(),
+    // analysis project-settings only: which family of project settings the rule reads (project-settings.ts).
+    family: z.enum(['commands', 'base-url', 'enable-all-mcp', 'run-on-open', 'allow-exec', 'copilot-auto-approve']).optional(),
+    // unicode_class only: a run made only of these classes is reported at `severity` and never counts
+    // toward the escalation of many short runs (m18-scanner: soft hyphens and similar format characters).
+    weak_run: z.object({
+      classes:  z.array(z.string()).min(1),
+      severity: z.enum(['critical', 'high', 'medium', 'low']),
+    }).optional(),
     // Text an element hides from a person by its style (EX-028, hidden-text.ts):
     // reported only when the hidden text addresses the AI or asks for actions.
     hidden_text: z.boolean().optional(),
@@ -134,6 +142,9 @@ export const VirusDefinitionSchema = z.object({
   enabled:     z.boolean().optional().default(true),
   // Repo-relative paths (regexes) this rule never looks at, e.g. lockfiles.
   skip_paths:  z.array(z.string().refine(compiles, 'skip_paths entries must be valid regular expressions')).optional(),
+  // When set, the rule looks only at repo-relative paths that match one of these regexes
+  // (m18-scanner: settings files at known paths).
+  only_paths:  z.array(z.string().refine(compiles, 'only_paths entries must be valid regular expressions')).optional(),
   // Repo-relative paths (regexes) where this rule reports at low severity
   // instead of its own (test and eval folders). Never applied to a file an
   // agent reads: see keepsFullSeverity in walker.ts.

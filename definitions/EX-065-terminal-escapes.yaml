@@ -1,0 +1,24 @@
+id: EX-065
+title: Terminal escape sequences that hide text from a reader
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - hook
+  - mcp-config
+  - tool-result
+match:
+  # An escape character (raw, or written \u001b in a JSON string) followed by a
+  # control sequence that conceals text (SGR 8), erases a line or the screen,
+  # or moves the cursor, or an operating-system command. A person reading the
+  # file in a terminal sees clean text; an AI reads all of it. Plain colour and
+  # bold codes are ordinary in documentation of command output and are not reported.
+  regex: '(?:\u001b|\\u001[bB])(?:\[(?:[0-9;:]*[ABCDEFGHJKSTfsu]|(?:[0-9;:]*;)?8(?:;[0-9;:]*)?m)|\][0-9])'
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  Remove the escape sequences. They make text invisible or overwrite it when the
+  file is shown in a terminal, while an AI agent still reads it. View the file
+  with `cat -v` to see them.

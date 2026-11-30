@@ -1,0 +1,26 @@
+id: EX-063
+title: Part of the repository could not be checked
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - hook
+  - config
+  - mcp-config
+  - code
+  - power
+# Reported by the orchestrator (packages/core/src/scanner/orchestrator.ts) for a
+# folder that cannot be opened, a link that cannot be followed or a file that
+# cannot be read. High where an agent reads the path, medium elsewhere. The scan
+# goes on with everything else.
+enabled: false
+match:
+  regex: "(?!)"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  Exorcist 98 could not read this folder, link or file, so what is in it was not
+  checked. Fix the permissions or the broken link and scan again; until then a
+  clean result does not cover it.

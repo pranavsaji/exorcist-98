@@ -7,6 +7,10 @@ import { decodeHidden, MAX_HIDDEN_RUNS } from '../ouija.js';
 import { findHiddenText } from '../hidden-text.js';
 import { parseJsonLoose } from '../json-loose.js';
 import { lowersSeverity } from '../severity-paths.js';
+import { isAgentFacing } from '../walker.js';
+import { buildLineIndex, positionAt } from '../line-index.js';
+import type { LineIndex } from '../line-index.js';
+import { redactSecretText } from '../redact-secrets.js';
 import { typosquatOf } from '../known-packages.js';
 import { benignPayloadKind, COMMAND_LIKE, decodeBlob, embeddedDocumentKind, fencedRanges, inExecContext, inMarkdownCode, isCredibleSecret, isNegated, isQuotedExample } from './context.js';
 
@@ -23,14 +27,6 @@ function getRegex(pattern: string, flags: string): RegExp {
   const re = new RegExp(pattern, flags);
   regexCache.set(key, re);
   return re;
-}
-
-function offsetToPosition(text: string, offset: number): { line: number; col: number } {
-  const before = text.slice(0, offset);
-  const line = (before.match(/\n/g) ?? []).length + 1;
-  const lastNl = before.lastIndexOf('\n');
-  const col = lastNl === -1 ? offset + 1 : offset - lastNl;
-  return { line, col };
 }
 
 function escapeCodePoint(hit: UnicodeHit): string {
@@ -65,14 +61,17 @@ function decodedForRun(run: UnicodeHit[]): string | undefined {
 
 function truncateSpan(s: string): string {
   if (s.length <= MAX_SPAN) return s;
-  return s.slice(0, MAX_SPAN) + '…';
+  // A cut must never split a secret and leave a recognisable half (m18-scanner SC-16): redact first.
+  const red = redactSecretText(s);
+  const t = red !== s ? red : s;
+  return t.length <= MAX_SPAN ? t : t.slice(0, MAX_SPAN) + '…';
 }
 
 /**
  * Locate a JSON string value in the raw file text so findings carry a real
  * line and column. Falls back to 1:1 if the value cannot be found verbatim.
  */
-function locateJsonValue(original: string, value: string, occurrence = 0): { line: number; col: number } {
+function locateJsonValue(original: string, value: string, occurrence: number, pos: (o: number) => { line: number; col: number }): { line: number; col: number } {
   const encoded = JSON.stringify(value);
   // L-011: the n-th time a value is reported, point at its n-th appearance.
   let idx = original.indexOf(encoded);
@@ -82,7 +81,7 @@ function locateJsonValue(original: string, value: string, occurrence = 0): { lin
     idx = next;
   }
   if (idx === -1) return { line: 1, col: 1 };
-  return offsetToPosition(original, idx);
+  return pos(idx);
 }
 
 /** Runner options whose next argument is their value, never the package (uvx, npx). */
@@ -172,6 +171,25 @@ function rawMatches(re: RegExp, text: string): RawMatch[] {
 }
 const guardCtx = vm.createContext({ run: (jobs: Job[]) => jobs.map((j) => rawMatches(j.re, j.text)), jobs: null as Job[] | null, out: null as RawMatch[][] | null });
 const guardScript = new vm.Script('out = run(jobs)');
+const fnCtx = vm.createContext({ fn: null as (() => unknown) | null, out: null as unknown });
+const fnScript = new vm.Script('out = fn()');
+/**
+ * Run a whole-file pass (not a regex rule) under a time limit (m18-scanner SC-8).
+ * Returns null when it ran out of time.
+ */
+export function guardedCall<T>(fn: () => T, ms: number): T | null {
+  fnCtx['fn'] = fn;
+  try {
+    fnScript.runInContext(fnCtx, { timeout: ms });
+    return fnCtx['out'] as T;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return null;
+    throw err;
+  } finally {
+    fnCtx['fn'] = null;
+    fnCtx['out'] = null;
+  }
+}
 /** The span of the finding a rule leaves when it runs out of time on a file (scanner text, never the file's). */
 export const timeoutSpan = (ruleId: string): string => `${ruleId} ran out of time on this file`;
 /** True for the medium finding a rule leaves when it could not finish on a file. */
@@ -195,6 +213,9 @@ function guarded(jobs: Job[], ms: number): RawMatch[][] | null {
 
 /** Number of short zero-width runs in one file that counts as a hidden message (see EX-001 minor_run). */
 export const MINOR_RUNS_ESCALATE = 5;
+/** A text longer than this is matched in overlapping chunks, so a rule's time grows with the size and no rule runs for long on one piece (SC-9). */
+const CHUNK = 1_000_000;
+const CHUNK_OVERLAP = 16_384;
 
 export function runSignatures(
   file: RepoFile,
@@ -203,16 +224,39 @@ export function runSignatures(
   limitMs: number = REGEX_TIME_LIMIT_MS,
 ): SignatureFinding[] {
   const findings: SignatureFinding[] = [];
+  type Logical = Array<{ job: number; offset: number; from: number; to: number }>;
   type Active = { def: VirusDefinition; base: Omit<SignatureFinding, 'line' | 'col' | 'span'>; keep: (t: string) => boolean; jobs: number[] };
   const active: Active[] = [];
   const jobs: Job[] = [];
+  const logicals: Logical[] = [];
+  /** One logical regex run over `text`; a long text is cut into overlapping chunks so no rule runs for long (SC-9). */
+  const addLogical = (re: RegExp, text: string): number => {
+    const parts: Logical = [];
+    if (text.length <= CHUNK + CHUNK_OVERLAP) {
+      parts.push({ job: jobs.push({ re, text }) - 1, offset: 0, from: 0, to: text.length + 1 });
+    } else {
+      for (let s = 0; s < text.length;) {
+        let e = Math.min(text.length, s + CHUNK);
+        if (e < text.length) { const nl = text.lastIndexOf('\n', e); if (nl > s + CHUNK / 2) e = nl + 1; }
+        const base = Math.max(0, s - CHUNK_OVERLAP);
+        parts.push({ job: jobs.push({ re, text: text.slice(base, Math.min(text.length, e + CHUNK_OVERLAP)) }) - 1, offset: base, from: s, to: e >= text.length ? text.length + 1 : e });
+        s = e;
+      }
+    }
+    return logicals.push(parts) - 1;
+  };
   const vis = norm.visible;
+  let lineIndex: LineIndex | null = null;
+  const pos = (offset: number): { line: number; col: number } => positionAt(lineIndex ??= buildLineIndex(norm.original), offset);
+  const agentFacing = isAgentFacing(file.rel, file.role);
+  const roles: string[] = [file.role, ...(file.alsoRoles ?? [])];
   const lowered = new Set<string>();
   const ctx = makeContext(file, norm, defs, limitMs);
   for (const def of defs) {
     if (def.enabled === false) continue;
-    if (!def.applies_to.includes(file.role)) continue;
+    if (!def.applies_to.some((r) => roles.includes(r))) continue;
     if (def.skip_paths?.some((p) => getRegex(p, 'i').test(file.rel))) continue;
+    if (def.only_paths && !def.only_paths.some((p) => getRegex(p, 'i').test(file.rel))) continue;
     // Test and eval folders: report at low severity instead of dropping (never for agent-facing files).
     if (lowersSeverity(def, file.rel, file.role)) lowered.add(def.id);
     const { match } = def;
@@ -244,9 +288,9 @@ export function runSignatures(
     const mine: number[] = [];
     if (match.regex) {
       const re = getRegex(match.regex, 'gi');
-      mine.push(jobs.push({ re, text: norm.plain }) - 1);
-      // L-005: the same text with hidden characters removed, mapped back.
-      if (vis) mine.push(jobs.push({ re, text: vis.text }) - 1);
+      mine.push(addLogical(re, norm.plain));
+      // L-005, SC-13: the folded text (look-alikes mapped, invisible characters removed), mapped back.
+      if (vis) mine.push(addLogical(re, vis.text));
     }
     active.push({ def, base, keep, jobs: mine });
   }
@@ -262,31 +306,54 @@ export function runSignatures(
       return r[0] ?? [];
     });
   }
+  const timedOutLogical = (id: number): boolean => (logicals[id] ?? []).some((p) => timedOut.has(p.job));
+  const matchesOf = (id: number): RawMatch[] => {
+    const out: RawMatch[] = [];
+    for (const p of logicals[id] ?? []) {
+      for (const [i, t] of results?.[p.job] ?? []) {
+        const abs = i + p.offset;
+        if (abs >= p.from && abs < p.to) out.push([abs, t]);
+      }
+    }
+    return out;
+  };
 
   for (const { def, base, keep, jobs: mine } of active) {
     const { match } = def;
     // ── regex ────────────────────────────────────────────────────────────────
     if (match.regex) {
-      if (mine.some((i) => timedOut.has(i))) {
-        // Never silently clean: the rule could not finish on this file.
+      if (mine.some(timedOutLogical)) {
+        // Never silently clean: the rule could not finish on this file. On a file an agent
+        // reads the note keeps the severity of the rule, so the default gate still fails (SC-9).
         findings.push({
-          ...base, severity: 'medium', line: 1, col: 1,
+          ...base, severity: agentFacing ? base.severity : 'medium', line: 1, col: 1,
           span: timeoutSpan(def.id),
           fix: `This file made the ${def.id} check run too long, which can be a deliberate attack on the scanner. Review the file by hand. ${def.fix}`,
         });
       } else {
         const seen = new Set<number>();
         const cands: Candidate[] = [];
-        mine.forEach((jobIndex, k) => {
+        mine.forEach((logicalId, k) => {
           const src = k === 0 || !vis ? norm.plain : vis.text;
           const toPlain = k === 0 || !vis ? (i: number) => i : (i: number) => vis.map[i] ?? i;
-          for (const [index, text] of results?.[jobIndex] ?? []) {
+          for (const [index, text] of matchesOf(logicalId)) {
             if (!keep(text)) continue;
             const at = toPlain(index);
             if (seen.has(at)) continue;
             if (!ctx.allows(def, text, at, src, index)) continue;
             seen.add(at);
-            cands.push({ at, text });
+            // Quote the original characters: from the folded text (look-alikes, invisible characters) or
+            // from entity-decoded text, so the span is found verbatim in the file (W-007, L-010).
+            let span: string | undefined;
+            const plainEnd = k > 0 && vis
+              ? (() => { const last = toPlain(Math.max(index, index + text.length - 1)); return last + ((norm.plain.codePointAt(last) ?? 0) > 0xFFFF ? 2 : 1); })()
+              : index + text.length;
+            if ((k > 0 && vis) || norm.plainMap) {
+              span = norm.plainMap
+                ? norm.original.slice(norm.plainMap[at] ?? at, norm.plainMap[plainEnd] ?? norm.original.length)
+                : norm.plain.slice(at, plainEnd);
+            }
+            cands.push(span === undefined ? { at, text } : { at, text, span });
           }
         });
         cands.sort((a, b) => a.at - b.at);
@@ -297,17 +364,24 @@ export function runSignatures(
           const first = group[0];
           if (!first) continue;
           // L-010: map the decoded-text index back to the original file.
-          const { line, col } = offsetToPosition(norm.original, norm.plainMap?.[first.at] ?? first.at);
-          mineOut.push({ ...base, line, col, span: truncateSpan(first.text) });
+          const { line, col } = pos(norm.plainMap?.[first.at] ?? first.at);
+          mineOut.push({ ...base, line, col, span: truncateSpan(first.span ?? first.text) });
         }
         findings.push(...capPerFile(def, mineOut));
       }
     }
     // ── hidden_text (EX-028) ─────────────────────────────────────────────────
     if (match.hidden_text) {
-      for (const h of findHiddenText(norm.plain)) {
+      const hidden = guardedCall(() => findHiddenText(norm.plain), limitMs);
+      if (hidden === null) {
+        findings.push({
+          ...base, severity: agentFacing ? base.severity : 'medium', line: 1, col: 1, span: timeoutSpan(def.id),
+          fix: `This file made the ${def.id} check run too long, which can be a deliberate attack on the scanner. Review the file by hand. ${def.fix}`,
+        });
+      }
+      for (const h of hidden ?? []) {
         if (!ctx.allows(def, h.text, h.index, norm.plain, h.index)) continue;
-        const { line, col } = offsetToPosition(norm.original, norm.plainMap?.[h.index] ?? h.index);
+        const { line, col } = pos(norm.plainMap?.[h.index] ?? h.index);
         findings.push({ ...base, line, col, span: truncateSpan(h.text) });
       }
     }
@@ -328,7 +402,7 @@ export function runSignatures(
         // at all (EX-021: one to three variation selectors are ordinary emoji or
         // CJK presentation; the normalizer already drops such runs).
         if (match.min_run !== undefined && run.length < match.min_run) { run = []; return; }
-        const { line, col } = offsetToPosition(norm.original, first.offset);
+        const { line, col } = pos(first.offset);
         // A short run of zero-width characters cannot carry a message; it is
         // usually left over from translation or formatting. Long runs, tag
         // characters and bidi controls keep the rule's own severity.
@@ -341,11 +415,13 @@ export function runSignatures(
         const isGuard = Boolean(guard && run.length === 1 && first.codePoint === 0x200B
           && norm.original[first.offset - 1] === '@' && /[A-Za-z0-9_]/.test(norm.original[first.offset + 1] ?? ''));
         if (isMinor && !isGuard) minorRuns++;
-        const severity = isGuard && guard ? guard.severity : isMinor && minor ? minor.severity : base.severity;
+        const weak = match.weak_run;
+        const isWeak = Boolean(weak && !isGuard && !isMinor && run.every((h) => weak.classes.includes(h.class)));
+        const severity = isGuard && guard ? guard.severity : isWeak && weak ? weak.severity : isMinor && minor ? minor.severity : base.severity;
         const decoded = decodedRuns < MAX_HIDDEN_RUNS ? decodedForRun(run) : undefined;
         if (decoded !== undefined) decodedRuns += 1;
         const out: SignatureFinding = { ...base, severity, line, col, span: joinEscapes(run), ...(decoded !== undefined ? { decoded } : {}) };
-        if (isGuard) guards.add(out);
+        if (isGuard || isWeak) guards.add(out);
         findings.push(out);
         run = [];
       };
@@ -401,13 +477,13 @@ export function runSignatures(
         const text = typeof val === 'string' ? val : JSON.stringify(val);
         if (valueFilter && !valueFilter.test(text)) continue;
         if (!keep(text)) continue;
-        let pos = { line: 1, col: 1 };
+        let at = { line: 1, col: 1 };
         if (typeof val === 'string') {
           const n = seenValues.get(val) ?? 0;
           seenValues.set(val, n + 1);
-          pos = locateJsonValue(norm.original, val, n);
+          at = locateJsonValue(norm.original, val, n, pos);
         }
-        findings.push({ ...base, line: pos.line, col: pos.col, span: truncateSpan(text) });
+        findings.push({ ...base, line: at.line, col: at.col, span: truncateSpan(text) });
       }
     }
   }
@@ -418,7 +494,7 @@ export function runSignatures(
 
 // ── Precision round 2 helpers ──────────────────────────────────────────────────
 
-type Candidate = { at: number; text: string };
+type Candidate = { at: number; text: string; span?: string };
 const SEVERITY_RANK: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 /**

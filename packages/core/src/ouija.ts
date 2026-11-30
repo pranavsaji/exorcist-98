@@ -129,6 +129,14 @@ export function displayMessage(s: string, opts: { keepNewlines?: boolean } = {})
 }
 
 /**
+ * A file name made safe to show (m18-scanner SC-19): bidi, zero-width, control and tag characters
+ * become visible [U+XXXX] markers, so a name cannot spoof its own extension or act on a terminal.
+ */
+export function displayFileName(name: string): string {
+  return displayMessage(name);
+}
+
+/**
  * Find and decode every hidden message in `text`. Pure, no Node imports, so it
  * is safe for the browser entry. One pass over the code points with bounded
  * buffers (linear time); at most MAX_HIDDEN_RUNS runs are reported, and the

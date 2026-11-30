@@ -32,8 +32,8 @@
   "kuaPossessedC": 0,
   "kuaCreditsC": 14.25,
   "hauntedRepoFindings": 47,
-  "benchmarkAttacks": 54,
-  "benchmarkBenign": 48,
+  "benchmarkAttacks": 66,
+  "benchmarkBenign": 60,
   "fieldReport": {
     "rounds": 3,
     "round1Repos": 224,

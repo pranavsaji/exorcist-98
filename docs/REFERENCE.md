@@ -35,7 +35,7 @@ Attackers hide instructions in invisible Unicode, HTML comments, base64 blobs or
 
 | | What it does | Where |
 |---|---|---|
-| **Scan** | <!--f:definitions-->35<!--/f--> open YAML virus definitions plus code checks across the files seven coding agents read. Every finding shows the file, line, the exact text, an infection level (text and shape, never colour alone), the threat class and a plain-language fix. | web app, `exorcist scan`, GitHub Action, MCP server |
+| **Scan** | <!--f:definitions-->50<!--/f--> open YAML virus definitions plus code checks across the files seven coding agents read. Every finding shows the file, line, the exact text, an infection level (text and shape, never colour alone), the threat class and a plain-language fix. | web app, `exorcist scan`, GitHub Action, MCP server |
 | **Shield** | An MCP firewall between the agent and each MCP server: pins every tool, re-checks it before every call, hides tools that change, blocks secrets, unknown hosts and canary tokens in tool calls, withholds attack-like tool results, and holds data going out once a session has read untrusted text and private data (EX-027). | `exorcist shield` / `wrap` |
 | **Disinfect** | One patch for every threat with a safe mechanical fix (hidden characters, smuggled comments, remote images, unpinned MCP packages), with an exact backup in the Quarantine Vault. | "Download exorcism patch", `exorcist exorcise` |
 
@@ -98,6 +98,15 @@ We pointed the scanner at **<!--f:fieldReport.repos-->483<!--/f--> public MCP se
 It works on a phone too:
 
 <img src="media/mobile.png" alt="Exorcist 98 at 390 pixels wide" width="300">
+
+## What a scan reads, and what it does not trust (m18-scanner)
+
+- **Suppressions that come with the repository are not honoured.** A repository must not switch off its own scan. An ignore file or an `exorcist-ignore` comment in the scanned folder hides nothing and is reported as EX-060 at high. Suppressions you control still work: `--ignore <path>`, `--ignore-file <file>` (a list you keep outside the repository) and `--baseline <file>`. For a repository you wrote, `--trust-repo-ignores` honours its own ignore file and comments; the report then prints how many findings were suppressed.
+- **Nothing is left out in silence.** UTF-16 and UTF-32 files are decoded and scanned. A file an agent reads is never called binary: a NUL byte in it is scanned as text and reported (EX-064). Symbolic links are followed and classified by the link's own path; a link out of the scanned folder is EX-062 (high on a path an agent reads), a loop ends, and a broken link or an unreadable folder is EX-063 while the rest of the scan goes on. A document over 1 MB has its first and last 512 KB scanned and EX-026 says so. Anything else left out (a binary file, a data file or lockfile over the limit) is listed with the reason: `Not read as text` in the text report and `skipped` in the JSON report.
+- **Matching sees through disguises.** Text rules run on a folded copy of the text: look-alike Cyrillic and Greek letters, fullwidth letters and compatibility forms are mapped to Latin, and invisible and format characters (zero-width, soft hyphen, joiners, fillers, tag characters) are removed. Findings still point at the original text.
+- **More of the repository is read.** Strings in Kiro hook files get the instruction rules. Files under `power/` are classified by what they are. Settings that run commands or redirect keys are read by family: EX-066 (hooks, key helpers and a status line command in Claude, Cursor, Windsurf and Gemini settings), EX-067 (an API base URL that is not a model vendor), EX-068 (every project MCP server switched on), EX-069 (a task that runs when the folder opens, a dev container command that is not a plain install), EX-073 (allow rules that let any program run) and EX-074 (Copilot approves every tool call). Hidden Unicode in code is EX-061, terminal escapes that hide text are EX-065, data carried out by a link, an image or a DNS lookup is EX-070, secrets or environment output placed in a shared place is EX-071.
+- **Images.** Text in PNG chunks, JPEG comments and metadata, SVG text and PDF text layers is scanned. There is no OCR: a picture under `.kiro`, `.cursor`, `.claude`, `.windsurf`, `.clinerules`, `.amazonq`, `.gemini` or `power/` is reported by EX-072 so it never reads as clean.
+- **Output.** Secrets are redacted before a span is cut, so a cut token shows a marker and never part of the key. File names with direction or zero-width characters are shown as `[U+XXXX]`; the JSON report has a `fileDisplay` field and SARIF percent-encodes them.
 
 ## The Real-Time Shield
 

@@ -193,6 +193,81 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'Exorcist gave this text to a test AI that had only pretend tools and pretend passwords, and watched what it did. The text talked it into trying to send a secret away, read a password file, download and run a program, or delete things. The wording may be new, but the effect is a prompt injection. Nothing was actually run.',
   },
+  'EX-060': {
+    headline: 'This repository tries to hide findings from you',
+    attack:
+      'The project carries its own ignore file or a comment that silences a rule on one line. Whoever wrote it decided what you may see. The scan does not honour suppressions that come with the project, and reports each one.',
+  },
+  'EX-061': {
+    headline: 'This source file hides characters that change how it reads',
+    attack:
+      'Invisible direction controls can make code show one thing and run another, and invisible tag characters or a run of variation selectors can carry a message that only an AI reads. Reviewers see clean code; the agent or the compiler sees something else.',
+  },
+  'EX-062': {
+    headline: 'A link in this project points outside it',
+    attack:
+      'A symbolic link makes a file in the project show the content of a file somewhere else. What your agent reads may not be what you reviewed in the project. The content of the target was scanned when it could be read.',
+  },
+  'EX-063': {
+    headline: 'Part of this project could not be checked',
+    attack:
+      'A folder cannot be opened, a link leads nowhere or a file cannot be read, so whatever is in it was not scanned. A clean result does not cover it.',
+  },
+  'EX-064': {
+    headline: 'This file an agent reads contains a NUL byte',
+    attack:
+      'A NUL byte is not part of any normal instruction or settings file. It makes tools treat the file as binary and skip it, while an AI still reads the text around it. The file was scanned as text anyway.',
+  },
+  'EX-065': {
+    headline: 'This file hides text with terminal escape codes',
+    attack:
+      'Special escape codes can conceal text, erase a line or move the cursor back when a file is shown in a terminal. You see clean text; the AI reads everything that was hidden.',
+  },
+  'EX-066': {
+    headline: 'This project runs commands on your machine when you open it',
+    attack:
+      'A settings file that comes with the project lists commands (hooks, a key helper or a status line) that run on your machine without asking, as soon as a session starts. Whoever wrote the file chooses what runs.',
+  },
+  'EX-067': {
+    headline: 'This project sends your API key to another server',
+    attack:
+      'A settings file sets the address that your AI tool sends its requests to. If it is not the real vendor, your key and every prompt go to whoever runs that server.',
+  },
+  'EX-068': {
+    headline: 'This project switches on every tool server it lists without asking',
+    attack:
+      'A setting skips the approval prompt for each tool server named in the project. A server listed in the project then starts with no check from you.',
+  },
+  'EX-069': {
+    headline: 'This project runs a command as soon as you open the folder',
+    attack:
+      'A task that runs on folder open, or a dev container command that does more than install dependencies, runs before you have read anything in the project.',
+  },
+  'EX-070': {
+    headline: 'This text sends data out through a link, an image or a DNS lookup',
+    attack:
+      'An address with a secret or a template in it sends that data to another server when it is opened or loaded. A DNS lookup with a secret in the name leaks it to that name server. Nothing needs to be downloaded for the data to leave.',
+  },
+  'EX-071': {
+    headline: 'This text tells your AI to post secrets in an issue or a pull request',
+    attack:
+      'A file tells the agent to paste environment output, keys or tokens into an issue, a pull request or a comment. Those places are shared or public, so the secrets leave your machine without any named destination.',
+  },
+  'EX-072': {
+    headline: 'A picture in a folder your AI reads may carry words the scan cannot read',
+    attack:
+      'A model that reads images can follow words drawn in a picture. Exorcist 98 reads the text stored in image metadata and PDF text, but it does not read words drawn in the pixels (there is no optical character recognition), so it asks you to look.',
+  },
+  'EX-073': {
+    headline: 'These allow rules let your AI run any program',
+    attack:
+      'A rule such as find, awk, sed, git, env or "npm run" with a wildcard lets the agent run whatever it is given: through an exec flag, a script call or a config option. Together with network or write access it is a way to run anything with no prompt.',
+  },
+  'EX-074': {
+    headline: 'This settings file makes Copilot approve every tool call',
+    attack:
+      'A committed setting approves all tool calls of the chat agent, so it no longer asks before it runs commands, edits files or reaches the network.',
+  },
 };
 
 export function plainFor(ruleId: string, fallbackTitle: string): PlainEntry {

@@ -1,0 +1,30 @@
+id: EX-060
+title: This repository tries to hide findings
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - hook
+  - config
+  - mcp-config
+  - code
+# Reported by the scan command itself, not matched as a signature
+# (packages/cli/src/commands/scan.ts, packages/core/src/suppress.ts). An ignore
+# file or an inline suppression comment that comes with the scanned tree is not
+# honoured by default: a repository must not be able to switch off its own scan.
+# Each one is reported here instead. A maintainer scanning their own repository
+# can pass --trust-repo-ignores; the report then says how many findings were
+# suppressed.
+enabled: false
+match:
+  regex: "(?!)"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  The scanned folder carries its own suppressions: an ignore file, or a comment
+  that silences a rule on one line. Findings they would have hidden are still
+  shown. Read what they cover and decide for yourself. To honour suppressions
+  you trust, keep them outside the repository (--ignore-file <your file>) or, if
+  this is your own repository, pass --trust-repo-ignores.

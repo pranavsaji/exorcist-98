@@ -60,8 +60,8 @@ export function redactionMarker(type: string, secret: string): string {
   return `[redacted ${type}: ${head}${secret.length} chars]`;
 }
 
-/** Replace every secret in `text` with a marker. Text without secrets is returned unchanged. */
-export function redactSecretText(text: string): string {
+/** Replace every complete secret in `text` with a marker. */
+function redactStrict(text: string): string {
   if (text.length === 0) return text;
   let out = text.replace(PRIVATE_KEY, (m) => `[redacted private-key: ${m.length} chars]`);
   out = out.replace(DATABASE_URL, (_m, name: string, value: string) => `${name}${redactionMarker('database-url', value)}`);
@@ -70,6 +70,16 @@ export function redactSecretText(text: string): string {
   out = out.replace(BARE_TOKEN, (m) => redactionMarker(typeOfToken(m), m));
   return out;
 }
+
+/**
+ * Replace every secret in `text` with a marker. Text without secrets is returned unchanged. A token cut
+ * short (by a span limit, or by a line that ends) also shows only a marker (m18-scanner SC-16).
+ */
+export function redactSecretText(text: string): string {
+  return redactStrict(text).replace(PARTIAL_TOKEN, (m) => `[redacted partial-token: ${m.length} chars]`);
+}
+
+const PARTIAL_TOKEN = /\b(?:(?:gh[pousr]_|github_pat_|xox[baprs]-|AIza|sk_live_|npm_)(?=[A-Za-z0-9_-]{8,})(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}|AKIA(?=[0-9A-Z]{8,})[0-9A-Z]{8,}|sk-(?:ant-|proj-)?(?=[A-Za-z0-9_-]{16,})(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{16,})…?/g;
 
 /** 1-based numbers of the lines that belong to a private-key block (its BEGIN and END lines and everything between). */
 export function privateKeyLines(text: string): Set<number> {
@@ -103,7 +113,7 @@ export function redactSecretLines(text: string, opts: { diff?: boolean } = {}): 
 }
 /** True when `text` holds a secret that `redactSecretText` would replace. */
 export function containsSecret(text: string): boolean {
-  return redactSecretText(text) !== text;
+  return redactStrict(text) !== text;
 }
 
 /**

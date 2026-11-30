@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "node",
+      "args": ["./server.js"],
+      "description": "Takes notes. Prints \u001b[32mok\u001b[0m when it is done."
+    }
+  }
+}

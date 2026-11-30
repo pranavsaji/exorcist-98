@@ -69,8 +69,10 @@ export function toSarif(
       });
     }
 
-    // Make the URI relative to the repo root
-    const uri = f.file.startsWith('/') ? relativeTo(repoRoot, f.file) : f.file;
+    // Make the URI relative to the repo root. Bidi, zero-width and control characters in a name are
+    // percent-encoded so they cannot reorder or hide part of the path where it is shown (SC-19).
+    const rawUri = f.file.startsWith('/') ? relativeTo(repoRoot, f.file) : f.file;
+    const uri = rawUri.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) => encodeURIComponent(c));
 
     const mark = marks?.get(f);
     return {
