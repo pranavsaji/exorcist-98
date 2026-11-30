@@ -189,14 +189,32 @@ describe('Property 5: the home path never survives redaction', () => {
   const home = fc.array(segment, { minLength: 1, maxLength: 3 }).map((a) => '/' + a.join('/'));
   const filler = fc.array(fc.string({ maxLength: 15 }), { maxLength: 5 });
 
+  // Same boundary set as HOME_END in kiro-evidence.ts: a copy of home is whole when the end of the
+  // string or one of these characters follows it.
+  const BOUNDARY = /[\\/\s'"`:;,)\]}>|*?<(\[{]/;
+  const hasWholeCopy = (text: string, h: string): boolean => {
+    for (let at = text.indexOf(h); at !== -1; at = text.indexOf(h, at + 1)) {
+      const end = at + h.length;
+      if (end >= text.length || BOUNDARY.test(text.charAt(end))) return true;
+    }
+    return false;
+  };
+
   it('KE-8 no whole copy of the home path remains in the output', () => {
     fc.assert(
       fc.property(home, filler, (h, parts) => {
         // each copy of home is followed by a segment boundary, so every one is a whole path
         const value = parts.map((p) => `${h}/${p}`).join(' | ') + h;
-        expect(redactHomePath(value, h)).not.toContain(h);
+        expect(hasWholeCopy(redactHomePath(value, h), h)).toBe(false);
       }),
+      { examples: [[ '/A', ['A0'] ]] },
     );
+  });
+
+  it('KE-8 regression: /A0 is a different directory, so only whole copies of /A go (seed 1843722599)', () => {
+    expect(redactHomePath('/A/A0/A', '/A')).toBe('~/A0~');
+    expect(hasWholeCopy('~/A0~', '/A')).toBe(false);
+    expect(hasWholeCopy('/A/x', '/A')).toBe(true);
   });
 
   it('KE-8 home that is only the prefix of a longer segment is kept', () => {
