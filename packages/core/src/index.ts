@@ -107,8 +107,14 @@ export { staleness } from './staleness.js';
 export type { Staleness } from './staleness.js';
 export { fingerprintOf, buildBaseline, parseBaseline, applyBaseline, BaselineSchema, BaselineEntrySchema, BASELINE_VERSION } from './baseline.js';
 export type { Baseline, BaselineEntry, BaselineParse } from './baseline.js';
-export { parseDirectives, applyInline, reasonForReport, NEVER_INLINE } from './suppress.js';
-export type { Directive, InlineResult, SuppressedFinding, RejectedDirective, RejectCause } from './suppress.js';
+export { parseDirectives, applyInline, reasonForReport, NEVER_INLINE, repoHidingFindings, ignoreFileFinding } from './suppress.js';
+export type { Directive, InlineResult, SuppressedFinding, RejectedDirective, RejectCause, HidingDef } from './suppress.js';
+export { displayFileName } from './ouija.js';
+export { foldText, CONFUSABLES } from './lookalike.js';
+export { decodeFileBytes } from './text-decode.js';
+export { extractImageText } from './image-text.js';
+export { readProjectSettings } from './project-settings.js';
+export type { SettingsHit, SettingsFamily } from './project-settings.js';
 export { languageOf, extractToolDescriptions, scanSourceTools } from './source-tools.js';
 export type { SourceLang, ToolString } from './source-tools.js';
 export {

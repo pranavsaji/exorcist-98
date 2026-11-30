@@ -254,7 +254,13 @@ describe('exorcist scan', () => {
     expect(files([])).toEqual(['real.md', 'samples/bad.md']);
     expect(files(['--ignore', 'samples'])).toEqual(['real.md']);
     writeFileSync(join(d, '.exorcistignore'), '# fixtures\nsamples/\n');
-    expect(files([])).toEqual(['real.md']);
+    // m18-scanner SC-1: an ignore file inside the scanned folder is not honoured by default and is reported (EX-060);
+    // the folder's own list counts only with --trust-repo-ignores, and --ignore-file names a list the user controls.
+    expect(files([])).toEqual(['.exorcistignore', 'real.md', 'samples/bad.md']);
+    expect(files(['--trust-repo-ignores'])).toEqual(['real.md']);
+    const mine = join(tmp(), 'mine.txt');
+    writeFileSync(mine, 'samples/\n');
+    expect(files(['--ignore-file', mine])).toEqual(['.exorcistignore', 'real.md']);
   });
 
   it('--output writes the report to a file', () => {

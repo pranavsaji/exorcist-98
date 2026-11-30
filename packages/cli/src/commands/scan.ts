@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { applyBaseline, applyInline, displayMessage, loadDefinitions, parseBaseline, plural, plainFor, redactFinding, scanRepo, toBadgeSvg, toJson, toMarkdown, toSarif, verdictForFindings } from '@exorcist-98/core';
+import { applyBaseline, applyInline, displayFileName, displayMessage, ignoreFileFinding, loadDefinitions, parseBaseline, plural, plainFor, redactFinding, repoHidingFindings, scanRepo, toBadgeSvg, toJson, toMarkdown, toSarif, verdictForFindings } from '@exorcist-98/core';
 import type { Baseline, Finding, RejectCause, SarifSuppression, ScanStats, SuppressedSummary } from '@exorcist-98/core';
 import { MAX_SPANS_PER_FILE } from '@exorcist-98/core/llm';
 import type { BedrockClient, ChamberClient } from '@exorcist-98/core/llm';
@@ -28,8 +28,15 @@ Options:
                                         SVG README badge: "exorcised" or "possessed".
   --fail-on <critical|high|medium|low|none>
                                         Exit 1 if a finding is at least this bad (default: high)
-  --ignore <path>                       Skip a path prefix (repeatable). A .exorcistignore
-                                        file in the scanned folder lists more, one per line.
+  --ignore <path>                       Skip a path prefix (repeatable).
+  --ignore-file <file>                  Skip the path prefixes listed in a file you name, one per
+                                        line. The file should live outside the scanned folder.
+  --trust-repo-ignores                  Also honour the scanned folder's own .exorcistignore file
+                                        and its "exorcist-ignore" comments. Off by default: a
+                                        repository must not switch off its own scan. Use it only
+                                        on a repository you wrote. The report still says how many
+                                        findings were suppressed. Without it, each such
+                                        suppression is a HIGH finding (EX-060).
   --baseline <file>                     Hide findings listed in a baseline file (made with
                                         "exorcist baseline"); only new findings are shown and
                                         decide the exit code. A missing or invalid file exits 2.
@@ -45,7 +52,7 @@ Options:
                                         harmful. Nothing is executed. Needs AWS credentials and AWS_REGION;
                                         at most 2 model calls per file. Off by default.
   --detonate-max <n>                    Detonate at most n files (default ${DEFAULT_DETONATE_MAX})
-Inline suppression (always on): a comment on the same line as a finding, or on the line
+Inline suppression (only with --trust-repo-ignores): a comment on the same line as a finding, or on the line
 before it, silences one rule on that line, and the reason is listed in the report:
   // exorcist-ignore EX-012: reviewed, this is documentation
 Openers: //  #  <!--  /*  --  ;   A reason is required. Hidden characters (EX-001) and
@@ -53,7 +60,11 @@ secrets (EX-011) cannot be silenced this way. The comment's own text is still sc
 `;
 
 export function readIgnoreFile(root: string): string[] {
-  const file = join(root, '.exorcistignore');
+  return readIgnoreEntries(join(root, '.exorcistignore'));
+}
+
+/** The path prefixes in an ignore file (one per line, # starts a comment); [] when it does not exist. */
+export function readIgnoreEntries(file: string): string[] {
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8')
     .split('\n')
@@ -68,19 +79,31 @@ export function isIgnored(rel: string, prefixes: readonly string[]): boolean {
   });
 }
 
-function suppressedLines(s: SuppressedSummary): string[] {
+function suppressedLines(s: SuppressedSummary, trust = false, repoIgnored = 0): string[] {
   const parts: string[] = [];
   if (s.baseline > 0) parts.push(`${s.baseline} by the baseline`);
   if (s.inline.length > 0) parts.push(`${s.inline.length} by inline comments`);
+  if (repoIgnored > 0) parts.push(`${repoIgnored} by the repository's own ignore file`);
   const lines: string[] = parts.length > 0 ? [`Suppressed: ${parts.join(', ')}.`] : [];
-  for (const i of s.inline) lines.push(`  ${displayMessage(i.file)}:${i.line}  ${i.ruleId}  ${i.reason}`);
+  // With --trust-repo-ignores the count is always printed, so a reader sees how much the repository hid.
+  if (trust) lines.push(`Trusting the repository's own suppressions (--trust-repo-ignores): ${s.inline.length + repoIgnored} findings suppressed.`);
+  for (const i of s.inline) lines.push(`  ${displayFileName(i.file)}:${i.line}  ${i.ruleId}  ${i.reason}`);
   for (const r of s.rejected) {
-    lines.push(`Not honoured: ${displayMessage(r.file)}:${r.line}  ${r.ruleId}  ${REJECT_WHY[r.cause as RejectCause] ?? 'it cannot be used'}.`);
+    lines.push(`Not honoured: ${displayFileName(r.file)}:${r.line}  ${r.ruleId}  ${REJECT_WHY[r.cause as RejectCause] ?? 'it cannot be used'}.`);
   }
   return lines;
 }
-function renderText(findings: Finding[], stats: ScanStats, suppressed: SuppressedSummary): string {
-  const extra = suppressedLines(suppressed);
+const SKIP_LIST_MAX = 20;
+function skippedLines(skipped: ReadonlyArray<{ file: string; reason: string }>): string[] {
+  if (skipped.length === 0) return [];
+  const lines = [`Not read as text (${skipped.length}):`];
+  for (const s of skipped.slice(0, SKIP_LIST_MAX)) lines.push(`  ${displayFileName(s.file)}  ${s.reason}`);
+  if (skipped.length > SKIP_LIST_MAX) lines.push(`  ... and ${skipped.length - SKIP_LIST_MAX} more (see --format json)`);
+  return lines;
+}
+type TextOpts = { trust: boolean; repoIgnored: number; skipped: ReadonlyArray<{ file: string; reason: string }> };
+function renderText(findings: Finding[], stats: ScanStats, suppressed: SuppressedSummary, opts: TextOpts = { trust: false, repoIgnored: 0, skipped: [] }): string {
+  const extra = [...suppressedLines(suppressed, opts.trust, opts.repoIgnored), ...skippedLines(opts.skipped)];
   const v = verdictForFindings(findings);
   const verdict = `Verdict: ${v.word}. ${v.line}`;
   if (findings.length === 0) return `${[`No threats found. Scanned ${plural(stats.filesScanned, 'file')}.`, ...extra, verdict].join('\n')}\n`;
@@ -91,7 +114,7 @@ function renderText(findings: Finding[], stats: ScanStats, suppressed: Suppresse
   for (const raw of sorted) {
     // Secrets are never printed in full (m7-precision).
     const f = redactFinding(raw);
-    lines.push(`${f.severity.toUpperCase().padEnd(8)} ${f.file}:${f.line}:${f.col}  ${plainFor(f.ruleId, f.title).headline} (${f.ruleId})`);
+    lines.push(`${f.severity.toUpperCase().padEnd(8)} ${displayFileName(f.file)}:${f.line}:${f.col}  ${plainFor(f.ruleId, f.title).headline} (${f.ruleId})`);
     lines.push(`         found: ${f.span}`);
     // Ouija decoder: what the invisible text says. Attacker text, so control
     // and invisible characters are shown as [U+XXXX] markers and cannot act
@@ -170,18 +193,31 @@ export type ScanRun = {
   root: string;
   only: string | null;
   defsDir: string;
+  /** Findings hidden by the scanned folder's own .exorcistignore, when it is trusted. */
+  repoIgnored: number;
+  /** EX-060 findings for an ignore file that sits in the scanned folder (not trusted). */
+  hiding: Finding[];
+  /** Files, links and folders the scan did not read as text, with the reason. */
+  skipped: Array<{ file: string; reason: string }>;
+  /** The definition of EX-060, for the inline-comment findings. */
+  hidingDef: { id: string; title: string; severity: string; owasp: string[]; fix: string } | null;
 };
 export type RunScanOptions = {
   target: string;
   definitions?: string | undefined;
   ignore: readonly string[];
+  /** Path prefixes from a file the user named (--ignore-file). */
+  userIgnore?: readonly string[];
+  /** Honour the scanned folder's own .exorcistignore (--trust-repo-ignores). */
+  trustRepoIgnores?: boolean;
   /** Runs after the path and definitions checks and before the scan; false means "stop, exit 2". */
   beforeScan?: () => Promise<{ bedrockClient?: BedrockClient } | false>;
 };
 /**
  * The part of a scan that collects findings, shared by `scan` and `baseline`: path and
- * definitions checks, the ignore list (plus .exorcistignore), then the walk. Errors are
- * printed here and returned as an exit code.
+ * definitions checks, the ignore lists, then the walk. A .exorcistignore inside the scanned folder
+ * is honoured only with `trustRepoIgnores`; otherwise it is reported (EX-060). Errors are printed here
+ * and returned as an exit code.
  */
 export async function runScan(opts: RunScanOptions, io: Io): Promise<{ ok: true; run: ScanRun } | { ok: false; code: number }> {
   const abs = resolve(opts.target);
@@ -192,11 +228,14 @@ export async function runScan(opts: RunScanOptions, io: Io): Promise<{ ok: true;
   const defsDir = findDefinitionsDir(opts.definitions);
   if (!defsDir) { io.err('Could not find the virus definitions. Pass --definitions <dir> or set EXORCIST_DEFINITIONS.'); return { ok: false, code: 2 }; }
   // A scan with no definitions would report "clean" for everything. Refuse.
+  let hidingDef: ScanRun['hidingDef'] = null;
   try {
-    if ((await loadDefinitions(defsDir)).length === 0) {
+    const loaded = await loadDefinitions(defsDir);
+    if (loaded.length === 0) {
       io.err(`No virus definitions were found in ${defsDir}, so the scan would find nothing. Check --definitions.`);
       return { ok: false, code: 2 };
     }
+    hidingDef = loaded.find((d) => d.id === 'EX-060') ?? null;
   } catch (err) {
     io.err(`Could not load the virus definitions from ${defsDir}: ${String(err).split('\n')[0]}`);
     return { ok: false, code: 2 };
@@ -205,18 +244,27 @@ export async function runScan(opts: RunScanOptions, io: Io): Promise<{ ok: true;
   warnIfStale(io, { custom: usesCustomDefinitions(opts.definitions) });
   const extra = opts.beforeScan ? await opts.beforeScan() : {};
   if (extra === false) return { ok: false, code: 2 };
-  const ignore = [...opts.ignore, ...readIgnoreFile(root)];
+  const userIgnore = [...opts.ignore, ...(opts.userIgnore ?? [])];
+  const repoEntries = readIgnoreFile(root);
+  const repoIgnore = opts.trustRepoIgnores === true ? repoEntries : [];
+  const hiding: Finding[] = [];
+  if (opts.trustRepoIgnores !== true && only === null && repoEntries.length > 0 && hidingDef) hiding.push(ignoreFileFinding('.exorcistignore', repoEntries, hidingDef));
   const findings: Finding[] = [];
+  const skipped: Array<{ file: string; reason: string }> = [];
   let stats: ScanStats = { filesScanned: 0, filesSkipped: 0, findingsTotal: 0, durationMs: 0 };
   let counted = 0;
+  let repoIgnored = 0;
   try {
     for await (const ev of scanRepo(root, { definitionsDir: defsDir, trustVault: true, ...(extra.bedrockClient ? { bedrockClient: extra.bedrockClient } : {}) })) {
       if (ev.type === 'finding') {
         if (only !== null && ev.finding.file !== only) continue;
-        if (isIgnored(ev.finding.file, ignore)) continue;
+        if (isIgnored(ev.finding.file, userIgnore)) continue;
+        if (isIgnored(ev.finding.file, repoIgnore)) { repoIgnored++; continue; }
         findings.push(ev.finding);
       } else if (ev.type === 'file') {
-        if ((only === null || ev.file.rel === only) && !isIgnored(ev.file.rel, ignore)) counted++;
+        if ((only === null || ev.file.rel === only) && !isIgnored(ev.file.rel, userIgnore) && !isIgnored(ev.file.rel, repoIgnore)) counted++;
+      } else if (ev.type === 'skipped') {
+        if ((only === null || ev.file === only) && !isIgnored(ev.file, userIgnore)) skipped.push({ file: ev.file, reason: ev.reason });
       } else if (ev.type === 'done') {
         stats = ev.stats;
       }
@@ -225,8 +273,9 @@ export async function runScan(opts: RunScanOptions, io: Io): Promise<{ ok: true;
     io.err(`The scan failed: ${String(err).split('\n')[0]}`);
     return { ok: false, code: 2 };
   }
+  findings.push(...hiding);
   stats = { ...stats, filesScanned: counted, findingsTotal: findings.length };
-  return { ok: true, run: { findings, stats, root, only, defsDir } };
+  return { ok: true, run: { findings, stats, root, only, defsDir, repoIgnored, hiding, skipped, hidingDef } };
 }
 /**
  * Reads a scanned file for the inline-directive pass. The finding's relative path must stay
@@ -258,7 +307,7 @@ export async function scanCommand(argv: string[], io: Io, deps: { chamber?: Cham
   const p = parse(argv, {
     format: { type: 'string' }, 'fail-on': { type: 'string' }, ignore: { type: 'string', multiple: true },
     definitions: { type: 'string' }, output: { type: 'string' }, help: { type: 'boolean', short: 'h' },
-    baseline: { type: 'string' },
+    baseline: { type: 'string' }, 'ignore-file': { type: 'string' }, 'trust-repo-ignores': { type: 'boolean' },
     ai: { type: 'boolean' }, 'ai-max-calls': { type: 'string' },
     detonate: { type: 'boolean' }, 'detonate-max': { type: 'string' },
   });
@@ -285,9 +334,17 @@ export async function scanCommand(argv: string[], io: Io, deps: { chamber?: Cham
   }
   const detonateMax = parseDetonateMax(str(p.values['detonate-max']));
   if (detonateMax === null) { io.err('--detonate-max must be a whole number from 1 to 1000.'); return 2; }
+  // Suppressions come from the user (--ignore, --ignore-file, --baseline) or, with an explicit flag, from the scanned folder.
+  const trust = p.values['trust-repo-ignores'] === true;
+  const ignoreFilePath = str(p.values['ignore-file']);
+  let userIgnore: string[] = [];
+  if (ignoreFilePath !== undefined) {
+    if (!existsSync(resolve(ignoreFilePath))) { io.err(`Could not read the ignore file ${ignoreFilePath}. Check the path.`); return 2; }
+    userIgnore = readIgnoreEntries(resolve(ignoreFilePath));
+  }
   const held: { chamber: ChamberClient | null; ai: AiClient | null } = { chamber: null, ai: null };
   const result = await runScan({
-    target, definitions: str(p.values['definitions']), ignore: strs(p.values['ignore']),
+    target, definitions: str(p.values['definitions']), ignore: strs(p.values['ignore']), userIgnore, trustRepoIgnores: trust,
     beforeScan: async () => {
       if (p.values['detonate'] === true) {
         const c = await makeChamberClient(io, '--detonate', deps.chamber);
@@ -316,25 +373,33 @@ export async function scanCommand(argv: string[], io: Io, deps: { chamber?: Cham
     io.err(run.summary);
   }
   stats = { ...stats, findingsTotal: findings.length };
-  // scan -> inline directives (always on) -> baseline on what is left.
+  // scan -> inline directives -> baseline on what is left. A directive that comes with the scanned
+  // folder silences nothing unless --trust-repo-ignores is given; each one is reported (EX-060).
   const inline = applyInline(findings, makeRootReader(root));
-  const split = baseline ? applyBaseline(inline.active, baseline) : { active: inline.active, baselined: [] as Finding[] };
+  let working: Finding[] = inline.active;
+  const honoured = trust ? inline.suppressed : [];
+  if (!trust) {
+    working = findings;
+    if (result.run.hidingDef) working = [...findings, ...repoHidingFindings(inline.suppressed, result.run.hidingDef)];
+  }
+  const split = baseline ? applyBaseline(working, baseline) : { active: working, baselined: [] as Finding[] };
   const active = split.active;
   const suppressed: SuppressedSummary = {
     baseline: split.baselined.length,
-    inline: inline.suppressed.map((s) => ({ ruleId: s.ruleId, file: s.file, line: s.line, reason: s.reason })),
-    rejected: inline.rejected.map((r) => ({ ...r })),
+    inline: honoured.map((s) => ({ ruleId: s.ruleId, file: s.file, line: s.line, reason: s.reason })),
+    rejected: trust ? inline.rejected.map((r) => ({ ...r })) : [],
   };
-  const hasSuppressed = suppressed.baseline > 0 || suppressed.inline.length > 0 || suppressed.rejected.length > 0;
+  const hasSuppressed = suppressed.baseline > 0 || suppressed.inline.length > 0 || suppressed.rejected.length > 0 || (trust && result.run.repoIgnored > 0);
   const marks = new Map<Finding, SarifSuppression>();
   for (const f of split.baselined) marks.set(f, { kind: 'external', justification: 'In the baseline (.exorcist-baseline.json)' });
-  for (const s of inline.suppressed) marks.set(s.finding, { kind: 'inSource', justification: s.reason });
+  for (const s of honoured) marks.set(s.finding, { kind: 'inSource', justification: s.reason });
+  const skipped = result.run.skipped;
   const body =
-    format === 'json' ? `${JSON.stringify(toJson(active, stats, { target, ...(hasSuppressed ? { suppressed } : {}) }), null, 2)}\n`
-    : format === 'sarif' ? `${JSON.stringify(toSarif(findings, root, marks), null, 2)}\n`
+    format === 'json' ? `${JSON.stringify(toJson(active, stats, { target, ...(hasSuppressed ? { suppressed } : {}), ...(skipped.length > 0 ? { skipped } : {}) }), null, 2)}\n`
+    : format === 'sarif' ? `${JSON.stringify(toSarif(trust ? findings : working, root, marks), null, 2)}\n`
     : format === 'markdown' ? toMarkdown(active, stats)
     : format === 'badge' ? toBadgeSvg(active)
-    : renderText(active, stats, suppressed);
+    : renderText(active, stats, suppressed, { trust, repoIgnored: trust ? result.run.repoIgnored : 0, skipped });
   const outFile = str(p.values['output']);
   if (outFile) writeFileSync(outFile, body, 'utf8');
   else io.out(body);

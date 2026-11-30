@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Finding, ScanStats } from '../types.js';
 import { SCANNER_VERSION } from '../version.js';
 import { redactFindings } from '../redact-secrets.js';
+import { displayFileName } from '../ouija.js';
 
 const ScanStatsSchema = z.object({
   filesScanned:  z.number().int().nonnegative(),
@@ -16,6 +17,8 @@ const FindingSchema = z.object({
   title:    z.string(),
   severity: z.enum(['critical', 'high', 'medium', 'low']),
   file:     z.string(),
+  // The file name with bidi, zero-width and control characters shown as [U+XXXX] (m18-scanner SC-19).
+  fileDisplay: z.string().optional(),
   line:     z.number(),
   col:      z.number(),
   span:     z.string(),
@@ -40,20 +43,23 @@ export const ScanReportSchema = z.object({
   findings:  z.array(FindingSchema),
   // Findings hidden by the baseline or inline directives. Optional (m9).
   suppressed: SuppressedSchema.optional(),
+  // Files, links and folders the scan did not read as text, with the reason (m18-scanner SC-2.3).
+  skipped: z.array(z.object({ file: z.string(), fileDisplay: z.string().optional(), reason: z.string() })).optional(),
 });
 
 export type ScanReport = z.infer<typeof ScanReportSchema>;
 
-export function toJson(findings: Finding[], stats: ScanStats, meta: { target?: string; suppressed?: SuppressedSummary } = {}): ScanReport {
+export function toJson(findings: Finding[], stats: ScanStats, meta: { target?: string; suppressed?: SuppressedSummary; skipped?: ReadonlyArray<{ file: string; reason: string }> } = {}): ScanReport {
   const report = {
     version:   '1' as const,
     createdAt: new Date().toISOString(),
     scanner:   { name: 'Exorcist 98', version: SCANNER_VERSION },
     ...(meta.target ? { target: meta.target } : {}),
     ...(meta.suppressed ? { suppressed: meta.suppressed } : {}),
+    ...(meta.skipped && meta.skipped.length > 0 ? { skipped: meta.skipped.map((s) => ({ ...s, fileDisplay: displayFileName(s.file) })) } : {}),
     stats,
     // Secrets are never written in full (m7-precision).
-    findings: redactFindings(findings),
+    findings: redactFindings(findings).map((f) => ({ ...f, fileDisplay: displayFileName(f.file) })),
   };
   // Validate at runtime — throws if our own output is malformed
   return ScanReportSchema.parse(report);

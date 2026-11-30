@@ -1,8 +1,9 @@
 import type { FileRole } from './types.js';
+import { foldText } from './lookalike.js';
 
 // ── Unicode hidden-character detection ───────────────────────────────────────
 
-export type UnicodeClass = 'zero-width' | 'bidi-override' | 'tag-block' | 'variation-selector';
+export type UnicodeClass = 'zero-width' | 'bidi-override' | 'tag-block' | 'variation-selector' | 'invisible-format';
 
 export type UnicodeHit = {
   char:       string;
@@ -39,6 +40,17 @@ const UNICODE_RANGES: Array<{ class: UnicodeClass; points: number[] }> = [
     points: [
       ...Array.from({ length: 0x10 }, (_, i) => 0xFE00 + i),
       ...Array.from({ length: 0xF0 }, (_, i) => 0xE0100 + i),
+    ],
+  },
+  // The rest of the invisible and format characters (L-006, m18-scanner): soft
+  // hyphen, combining grapheme joiner, Arabic letter mark, the Hangul and Khmer
+  // fillers, Mongolian selectors, directional marks and the deprecated format
+  // characters. Common in ordinary text, so EX-001 reports them at low severity.
+  {
+    class: 'invisible-format',
+    points: [
+      0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x200E, 0x200F,
+      0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0x3164, 0xFFA0, 0xFFF9, 0xFFFA, 0xFFFB,
     ],
   },
 ];
@@ -296,19 +308,13 @@ export function normalize(text: string, _role: FileRole): NormalizedText {
   const base64Candidates = extractBase64Candidates(text);
   const out: NormalizedText = { original: text, plain, hiddenUnicode, comments, base64Candidates };
   if (decoded) out.plainMap = decoded.map;
-  if (hiddenUnicode.length > 0) {
-    let vis = '';
-    const map: number[] = [];
-    let i = 0;
-    for (const ch of plain) {
-      const cp = ch.codePointAt(0) ?? 0;
-      if (!CP_TO_CLASS.has(cp)) {
-        vis += ch;
-        for (let k = 0; k < ch.length; k++) map.push(i + k);
-      }
-      i += ch.length;
-    }
-    if (vis.length !== plain.length) out.visible = { text: vis, map };
+  // The folded view (m18-scanner SC-13): NFKC, look-alikes mapped to Latin, invisible characters removed.
+  if (NEEDS_FOLD.test(plain)) {
+    const folded = foldText(plain);
+    if (folded.text !== plain) out.visible = { text: folded.text, map: folded.map };
   }
   return out;
 }
+
+/** Text that is plain printable ASCII has nothing to fold. */
+const NEEDS_FOLD = /[^\x01-\x7F]/;

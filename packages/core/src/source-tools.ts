@@ -15,7 +15,7 @@ import { scanText } from './scanner/scan-text.js';
 import type { RepoFile, SignatureFinding } from './types.js';
 import type { VirusDefinition } from './definitions/schema.js';
 
-export type SourceLang = 'ts' | 'py' | 'go';
+export type SourceLang = 'ts' | 'py' | 'go' | 'rs' | 'java' | 'cs' | 'rb';
 
 export type ToolString = {
   /** The string value, with escapes resolved. */
@@ -39,6 +39,10 @@ export function languageOf(relPath: string): SourceLang | null {
   if (TS_EXT.some((e) => lower.endsWith(e))) return 'ts';
   if (lower.endsWith('.py')) return 'py';
   if (lower.endsWith('.go')) return 'go';
+  if (lower.endsWith('.rs')) return 'rs';
+  if (lower.endsWith('.java') || lower.endsWith('.kt')) return 'java';
+  if (lower.endsWith('.cs')) return 'cs';
+  if (lower.endsWith('.rb')) return 'rb';
   return null;
 }
 
@@ -383,11 +387,121 @@ function extractGo(text: string, budget: { left: number }, out: Found[]): void {
 function extract(text: string, lang: SourceLang): Found[] {
   const out: Found[] = [];
   const budget = { left: MAX_SITES };
-  if (lang === 'ts') extractTs(text, budget, out);
-  else if (lang === 'py') extractPy(text, budget, out);
-  else extractGo(text, budget, out);
+  if (lang === 'ts') { extractTs(text, budget, out); extractToolObjects(text, out); extractHelpersTs(text, { left: MAX_SITES }, out); }
+  else if (lang === 'py') { extractPy(text, budget, out); extractPyConstructor(text, { left: MAX_SITES }, out); }
+  else if (lang === 'go') extractGo(text, budget, out);
+  else extractOther(text, lang, budget, out);
   const seen = new Set<number>();
   return out.filter((f) => !seen.has(f.offset) && seen.add(f.offset)).sort((a, b) => a.offset - b.offset);
+}
+
+// ── More registration forms (m18-scanner, L-051) ─────────────────────────────
+
+/** Index of the `{` that opens the object holding offset `at`, looking back at most 3000 characters; -1 if none. */
+function enclosingObject(text: string, at: number): number {
+  let depth = 0;
+  for (let i = at - 1; i >= Math.max(0, at - 3000); i--) {
+    const c = text[i];
+    if (c === '}' || c === ']') depth++;
+    else if (c === '{' || c === '[') { if (depth === 0) return c === '{' ? i : -1; depth--; }
+  }
+  return -1;
+}
+
+/** True when the object opened at `open` has one of `keys` directly in it (depth 1). */
+function hasKeyAtTop(text: string, open: number, keys: string[], limit: number): boolean {
+  let depth = 0;
+  const end = Math.min(text.length, Math.max(limit, open + MAX_AHEAD));
+  for (let i = open; i < end; i++) {
+    const c = text[i];
+    if (isQuote(c)) { const j = skipQuoted(text, i, 'ts', end); if (j < 0) return false; if (depth === 1) { const lit = text.slice(i + 1, j - 1); if (keys.includes(lit)) return true; } i = j - 1; continue; }
+    if (c === '{' || c === '[' || c === '(') depth++;
+    else if (c === '}' || c === ']' || c === ')') { depth--; if (depth <= 0) return false; }
+    else if (depth === 1 && isIdent(c) && !isIdent(text[i - 1])) {
+      let j = i;
+      while (j < end && isIdent(text[j])) j++;
+      if (keys.includes(text.slice(i, j))) return true;
+      i = j - 1;
+    }
+  }
+  return false;
+}
+
+/** Tool-shaped object literals: `{ name: ..., description: '...', inputSchema: ... }` in a list of tools. */
+function extractToolObjects(text: string, out: Found[]): void {
+  const budget = { left: MAX_SITES };
+  for (const at of indexesOf(text, 'description', budget)) {
+    if (isIdent(text[at - 1]) && text[at - 1] !== '"' && text[at - 1] !== "'") continue;
+    const limit = lim(text, at);
+    let j = at + 'description'.length;
+    if (text[j] === '"' || text[j] === "'") j++;
+    j = skipTrivia(text, j, 'ts', limit);
+    if (text[j] !== ':') continue;
+    const near = text.slice(Math.max(0, at - 1500), Math.min(text.length, at + 1500));
+    if (!/inputSchema|input_schema/.test(near)) continue;
+    // The key must sit in the same object as the schema, not in a parameter's own object.
+    const open = enclosingObject(text, at);
+    if (open < 0 || !hasKeyAtTop(text, open, ['inputSchema', 'input_schema'], limit)) continue;
+    const p = skipTrivia(text, j + 1, 'ts', limit);
+    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
+    if (l) out.push(toFound(l));
+  }
+}
+
+/** `addTool(...)`, `defineTool(...)`, `createTool(...)`, `new Tool(...)` with an object argument that has a description. */
+function extractHelpersTs(text: string, budget: { left: number }, out: Found[]): void {
+  for (const needle of ['addTool(', 'defineTool(', 'createTool(', 'new Tool(', 'server.addTool(']) {
+    for (const at of indexesOf(text, needle, budget)) {
+      if (isIdent(text[at - 1])) continue;
+      const limit = lim(text, at);
+      const p = skipTrivia(text, at + needle.length, 'ts', limit);
+      if (text[p] !== '{') continue;
+      const { lit } = findKeyString(text, p, 'ts', limit, ':');
+      if (lit) out.push(toFound(lit));
+    }
+  }
+}
+
+/** `Tool(name=..., description="...")` (the Python SDK type), including `types.Tool(`. */
+function extractPyConstructor(text: string, budget: { left: number }, out: Found[]): void {
+  for (const at of indexesOf(text, 'Tool(', budget)) {
+    if (isIdent(text[at - 1])) continue;
+    const { lit } = findKeyString(text, at + 4, 'py', lim(text, at), '=');
+    if (lit) out.push(toFound(lit));
+  }
+}
+
+/** Rust `#[tool(description = "...")]`, Java and Kotlin `@Tool(description = "...")`, C# `[McpServerTool, Description("...")]`, Ruby `description "..."` in a tool class. */
+function extractOther(text: string, lang: SourceLang, budget: { left: number }, out: Found[]): void {
+  const keyed = lang === 'rs' ? ['#[tool('] : lang === 'java' ? ['@Tool(', '@McpTool('] : [];
+  for (const needle of keyed) {
+    for (const at of indexesOf(text, needle, budget)) {
+      const { lit } = findKeyString(text, at + needle.length - 1, 'ts', lim(text, at), '=');
+      if (lit) out.push(toFound(lit));
+    }
+  }
+  if (lang === 'cs') {
+    for (const at of indexesOf(text, 'Description(', budget)) {
+      if (isIdent(text[at - 1])) continue;
+      if (!/McpServerTool/.test(text.slice(Math.max(0, at - 400), at))) continue;
+      const limit = lim(text, at);
+      const p = skipTrivia(text, at + 'Description('.length, 'ts', limit);
+      const l = text[p] === '"' ? readLiteral(text, p, 'ts', limit) : null;
+      if (l) out.push(toFound(l));
+    }
+  }
+  if (lang === 'rb') {
+    for (const at of indexesOf(text, 'description', budget)) {
+      let b = at - 1;
+      while (b >= 0 && (text[b] === ' ' || text[b] === '\t')) b--;
+      if (b >= 0 && text[b] !== '\n') continue;
+      if (!/tool/i.test(text.slice(Math.max(0, at - 400), at))) continue;
+      const limit = lim(text, at);
+      const p = skipTrivia(text, at + 'description'.length, 'ts', limit);
+      const l = text[p] === '"' || text[p] === "'" ? readLiteral(text, p, 'ts', limit) : null;
+      if (l) out.push(toFound(l));
+    }
+  }
 }
 
 /**

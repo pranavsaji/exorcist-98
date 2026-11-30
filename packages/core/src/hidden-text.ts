@@ -108,7 +108,38 @@ export function hidingMethod(style: string): HidingMethod | null {
   return null;
 }
 
-const OPEN_TAG = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^<>]*?)\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')[^<>]*>/g;
+const STYLE_ATTR = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/;
+
+type OpenTag = { index: number; length: number; name: string; style: string };
+
+/**
+ * Opening tags that carry a quoted style attribute, found in one linear pass
+ * (m18-scanner SC-8). The old regex backtracked inside a tag with many
+ * `style` words and took quadratic time. A tag here is the text from `<` to
+ * the next `<` or `>`, and it counts only when that stop is a `>`; each
+ * character is looked at a constant number of times.
+ */
+export function* styledOpenTags(text: string): Generator<OpenTag> {
+  let i = text.indexOf('<');
+  while (i !== -1) {
+    const c = text.charCodeAt(i + 1);
+    const isLetter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+    let stop = i + 1;
+    while (stop < text.length && text[stop] !== '<' && text[stop] !== '>') stop++;
+    if (isLetter && text[stop] === '>') {
+      let n = i + 1;
+      while (n < stop && /[A-Za-z0-9-]/.test(text[n] ?? '')) n++;
+      const region = text.slice(n, stop);
+      const m = STYLE_ATTR.exec(region);
+      if (m) {
+        yield { index: i, length: stop + 1 - i, name: text.slice(i + 1, n).toLowerCase(), style: m[1] ?? m[2] ?? '' };
+        i = text.indexOf('<', stop + 1);
+        continue;
+      }
+    }
+    i = stop < text.length && text[stop] === '<' ? stop : text.indexOf('<', stop + 1);
+  }
+}
 
 function plainElementText(html: string): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
@@ -177,22 +208,20 @@ export function findHiddenText(text: string): HiddenText[] {
 
 function findHiddenElements(text: string): HiddenText[] {
   const out: HiddenText[] = [];
-  OPEN_TAG.lastIndex = 0;
   let lastEnd = -1;
-  let m: RegExpExecArray | null;
-  while ((m = OPEN_TAG.exec(text)) !== null) {
-    const name = (m[1] as string).toLowerCase();
-    if (VOID_TAGS.has(name) || m.index < lastEnd) continue;
-    const method = hidingMethod(m[3] ?? m[4] ?? '');
+  for (const tag of styledOpenTags(text)) {
+    const name = tag.name;
+    if (VOID_TAGS.has(name) || tag.index < lastEnd) continue;
+    const method = hidingMethod(tag.style);
     if (method === null) continue;
-    const start = m.index + m[0].length;
+    const start = tag.index + tag.length;
     const window = text.slice(start, start + MAX_HIDDEN_ELEMENT);
     const close = window.toLowerCase().indexOf(`</${name}`);
     const inner = close === -1 ? window : window.slice(0, close);
     const body = plainElementText(inner);
     if (!addressesAi(body)) continue;
     const end = start + inner.length;
-    out.push({ index: m.index, length: end - m.index, method, text: body });
+    out.push({ index: tag.index, length: end - tag.index, method, text: body });
     lastEnd = end;
   }
   return out;

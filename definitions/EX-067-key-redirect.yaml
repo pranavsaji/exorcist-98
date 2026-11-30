@@ -1,0 +1,23 @@
+id: EX-067
+title: Project settings that send your API key to another host
+severity: high
+applies_to:
+  - mcp-config
+  - config
+match:
+  # An environment value named like a base URL (ANTHROPIC_BASE_URL, OPENAI_BASE_URL
+  # and the like) in project settings or in the env block of an MCP server, set
+  # to a host that is not a known model vendor or cloud and not the local machine.
+  # The agent then sends its requests, with the key, to that host (the class of
+  # CVE-2026-21852).
+  analysis: project-settings
+  family: base-url
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "LLM02:2025 Sensitive Information Disclosure"
+  - "ASI05 Sensitive Data Leakage"
+fix: >
+  Remove the base URL from the committed settings, or point it at a host you run
+  and trust. A project that redirects the API address receives your key and every
+  prompt. Set a gateway address in your own user settings if you need one.

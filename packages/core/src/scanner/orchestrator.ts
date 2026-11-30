@@ -1,10 +1,18 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, open } from 'node:fs/promises';
 import { loadDefinitions } from '../definitions/loader.js';
 import { asBackupFinding, vaultBackupChecker } from '../vault-trust.js';
 import { canariesPath, findCanaryInText, isCanaryHome, lineColOf, loadCanariesFile } from '../canary.js';
 import type { Canary } from '../canary.js';
 import type { VirusDefinition } from '../definitions/schema.js';
-import { walkPaths, walkRepo } from '../walker.js';
+import { isAgentFacing, walkPaths, walkRepo } from '../walker.js';
+import type { WalkNote } from '../walker.js';
+import { decodeFileBytes } from '../text-decode.js';
+import { extractImageText } from '../image-text.js';
+import { hookStrings } from '../hook-strings.js';
+import { readProjectSettings } from '../project-settings.js';
+import { buildLineIndex, positionAt } from '../line-index.js';
+import { displayFileName } from '../ouija.js';
+import { lowersSeverity } from '../severity-paths.js';
 import { languageOf, scanSourceTools } from '../source-tools.js';
 import { sandboxFindings } from '../sandbox-policy.js';
 import { checkPathSegment } from '../path-names.js';
@@ -17,9 +25,74 @@ import { loadCapabilityRules } from '../capabilities.js';
 import type { CapabilityRule } from '../capabilities.js';
 import { analyzeConfig, parseMcpConfig, readPins, trifectaFinding } from '../trifecta.js';
 import type { ParsedMcpConfig } from '../trifecta.js';
-import type { Finding, HauntedMap, ScanEvent, ScanOptions, Severity, SignatureFinding } from '../types.js';
+import type { Finding, HauntedMap, RepoFile, ScanEvent, ScanOptions, Severity, SignatureFinding } from '../types.js';
 
 export type { ScanOptions } from '../types.js';
+
+/** Paths an agent reads. A picture there may carry instructions in its pixels, which the scan cannot read (EX-072). */
+const AGENT_IMAGE_PATH = /^(?:\.kiro|\.cursor|\.claude|\.windsurf|\.clinerules|\.amazonq|\.gemini|power)\//;
+/** Bytes read from each end of a document over the size limit. */
+const TRUNCATE_PART = 512 * 1024;
+
+/**
+ * The first and last TRUNCATE_PART bytes of a file, with the line breaks of the middle kept
+ * as empty lines, so a finding in the last part reports the real line number.
+ */
+async function readHeadTail(path: string, size: number): Promise<Buffer> {
+  const fh = await open(path, 'r');
+  try {
+    const head = Buffer.alloc(TRUNCATE_PART);
+    const { bytesRead: hb } = await fh.read(head, 0, TRUNCATE_PART, 0);
+    const tailStart = Math.max(hb, size - TRUNCATE_PART);
+    const tail = Buffer.alloc(Math.max(0, size - tailStart));
+    if (tail.length > 0) await fh.read(tail, 0, tail.length, tailStart);
+    let newlines = 0;
+    const chunk = Buffer.alloc(1 << 20);
+    for (let at = hb; at < tailStart;) {
+      const { bytesRead } = await fh.read(chunk, 0, Math.min(chunk.length, tailStart - at), at);
+      if (bytesRead === 0) break;
+      for (let i = 0; i < bytesRead; i++) if (chunk[i] === 10) newlines++;
+      at += bytesRead;
+    }
+    return Buffer.concat([head.subarray(0, hb), Buffer.from('\n'.repeat(newlines)), tail]);
+  } finally {
+    await fh.close();
+  }
+}
+
+/**
+ * Every text rule for the strings of a hook file an agent receives (SC-3): the rules of the
+ * instruction role, except those that already apply to hook files as a whole. A JSON hook is read
+ * string by string and a finding sits on the line of its string; any other hook is read as text.
+ */
+export function hookTextFindings(file: RepoFile, text: string, defs: VirusDefinition[]): SignatureFinding[] {
+  const sub = (value: string): RepoFile => ({ path: file.path, rel: file.rel, role: 'instruction', sizeBytes: value.length });
+  const strings = hookStrings(text);
+  if (strings === null) return runSignatures(sub(text), normalize(text, 'instruction'), defs);
+  const out: SignatureFinding[] = [];
+  for (const s of strings) {
+    for (const f of runSignatures(sub(s.value), normalize(s.value, 'instruction'), defs)) out.push({ ...f, line: s.line, col: s.col });
+  }
+  return out;
+}
+
+/** Findings of the project-settings families (EX-066 to EX-069, EX-073, EX-074) for one file. */
+export function settingsFindings(file: RepoFile, text: string, defs: VirusDefinition[]): SignatureFinding[] {
+  if (defs.length === 0) return [];
+  const roles: string[] = [file.role, ...(file.alsoRoles ?? [])];
+  const mine = defs.filter((d) => d.applies_to.some((r) => roles.includes(r))
+    && !d.skip_paths?.some((p) => new RegExp(p, 'i').test(file.rel))
+    && (!d.only_paths || d.only_paths.some((p) => new RegExp(p, 'i').test(file.rel))));
+  if (mine.length === 0) return [];
+  const out: SignatureFinding[] = [];
+  for (const hit of readProjectSettings(file.rel, text)) {
+    const def = mine.find((d) => d.match.family === hit.family);
+    if (!def) continue;
+    const severity = lowersSeverity(def, file.rel, file.role) ? 'low' : (hit.severity ?? (def.severity as Severity));
+    out.push({ source: 'signature', ruleId: def.id, title: def.title, severity, file: file.rel, line: hit.line, col: hit.col, span: hit.span, owasp: def.owasp, fix: def.fix });
+  }
+  return out;
+}
 
 function dedupeKey(f: Finding): string {
   return `${f.ruleId}:${f.file}:${f.line}:${f.col}`;
@@ -183,8 +256,37 @@ export async function* scanRepo(
 
   const ex026 = defs.find((d) => d.id === 'EX-026');
   const ex036 = defs.find((d) => d.id === 'EX-036' && d.enabled !== false && d.match.analysis === 'lifecycle-scripts');
-  for await (const file of walkRepo(root, options.maxFileSizeBytes)) {
+  const settingsDefs = defs.filter((d) => d.enabled !== false && d.match.analysis === 'project-settings');
+  const textDefs = defs.filter((d) => d.enabled !== false && d.applies_to.includes('instruction') && !d.applies_to.includes('hook') && !d.match.analysis);
+  const own = (id: string): VirusDefinition | undefined => defs.find((d) => d.id === id);
+  const notes: WalkNote[] = [];
+
+  /** A finding the scanner raises itself, from the definition of `id` (title, OWASP mapping and fix come from it). */
+  const raise = (id: string, file: string, span: string, severity?: Severity, line = 1, col = 1, fixPrefix = ''): SignatureFinding | null => {
+    const def = own(id);
+    if (!def) return null;
+    return {
+      source: 'signature', ruleId: def.id, title: def.title, severity: severity ?? (def.severity as Severity),
+      file, line, col, span: span.length > 120 ? `${span.slice(0, 119)}…` : span, owasp: def.owasp, fix: `${fixPrefix}${def.fix}`,
+    };
+  };
+
+  /** What the walk left out: each item is a `skipped` event, and a finding where an agent could read it. */
+  function* drain(): Generator<ScanEvent> {
+    for (const n of notes.splice(0)) {
+      filesSkipped++;
+      yield { type: 'skipped', file: n.rel, reason: n.reason };
+      let f: SignatureFinding | null = null;
+      if (n.reason.startsWith('link to a folder outside')) f = raise('EX-062', n.rel, 'link to a folder outside the scanned folder, not followed', 'high');
+      else if (n.kind === 'unreadable') f = raise('EX-063', n.rel, `not checked: ${n.reason}`, n.agentFacing ? undefined : 'medium');
+      if (f) { findingsTotal++; yield { type: 'finding', finding: f }; }
+    }
+  }
+
+  for await (const file of walkRepo(root, options.maxFileSizeBytes, (n) => notes.push(n))) {
+    yield* drain();
     yield { type: 'file', file };
+    const agentFacing = isAgentFacing(file.rel, file.role);
 
     if (file.tooLarge) {
       // Never silently clean: an agent file past the hard limit is reported.
@@ -206,7 +308,48 @@ export async function* scanRepo(
     }
 
     try {
-      const text = await readFile(file.path, 'utf8');
+      const extra: Finding[] = [];
+      // A link out of the scanned folder: its target is read, and the link is reported (SC-5).
+      if (file.link?.outside) {
+        const f = raise('EX-062', file.rel, `link to ${displayFileName(file.link.target)}`, agentFacing ? 'high' : 'medium');
+        if (f) extra.push(f);
+      }
+
+      // Pictures and PDFs: the text they carry is scanned; one under an agent path may carry words in its pixels (SC-20, L-053).
+      if (file.image) {
+        const buf = await readFile(file.path);
+        const { kind, text: carried } = extractImageText(file.rel, buf);
+        const sigs: SignatureFinding[] = [];
+        if (carried !== '') {
+          const sub: RepoFile = { path: file.path, rel: file.rel, role: 'instruction', sizeBytes: carried.length };
+          for (const f of runSignatures(sub, normalize(carried, 'instruction'), textDefs)) sigs.push({ ...f, line: 1, col: 1 });
+        }
+        if (AGENT_IMAGE_PATH.test(file.rel) && (kind !== 'svg' && (kind !== 'pdf' || carried === ''))) {
+          const f = raise('EX-072', file.rel, `${kind === 'pdf' ? 'PDF' : 'image'} under a path the agent reads: its pixels or pages are not read`);
+          if (f) sigs.push(f);
+        }
+        for (const finding of deduplicate([...extra, ...sigs])) { findingsTotal++; yield { type: 'finding', finding }; }
+        filesScanned++;
+        continue;
+      }
+
+      let text: string;
+      if (file.truncated) {
+        const cut = await readHeadTail(file.path, file.sizeBytes);
+        text = decodeFileBytes(cut, false).text;
+        const f = raise('EX-026', file.rel, `${Math.round(file.sizeBytes / 1_048_576)} MB; only the first and last ${TRUNCATE_PART / 1024} KB were checked`, undefined, 1, 1, '');
+        if (f) extra.push(f);
+      } else {
+        const decoded = decodeFileBytes(await readFile(file.path), agentFacing);
+        if (decoded.binary) { filesSkipped++; yield { type: 'skipped', file: file.rel, reason: 'binary' }; continue; }
+        text = decoded.text;
+        if (decoded.hasNul && agentFacing) {
+          const at = text.indexOf('\0');
+          const where = positionAt(buildLineIndex(text), at < 0 ? 0 : at);
+          const f = raise('EX-064', file.rel, 'a NUL byte (U+0000) in a file an agent reads', undefined, where.line, where.col);
+          if (f) extra.push(f);
+        }
+      }
       const cfg = parseMcpConfig(file.rel, file.role, text);
       if (cfg) configs.push(cfg);
       const norm = normalize(text, file.role);
@@ -219,7 +362,9 @@ export async function* scanRepo(
       // .go, .tsx and .mts files have role 'unknown' in the walker, so both roles qualify.
       const sourceTools = (file.role === 'code' || file.role === 'unknown') && languageOf(file.rel) !== null ? scanSourceTools(file, text, defs) : [];
       const lifecycle = ex036 && file.role === 'manifest' && file.rel.split('/').pop() === 'package.json' ? lifecycleScanFindings(text, file.path, file.rel, ex036) : [];
-      let deduped = deduplicate([...sigs, ...heurs, ...traps, ...sandboxFindings(text, file.rel), ...sourceTools, ...lifecycle]);
+      const hooks = file.role === 'hook' ? hookTextFindings(file, text, textDefs) : [];
+      const settings = settingsFindings(file, text, settingsDefs);
+      let deduped = deduplicate([...extra, ...sigs, ...hooks, ...settings, ...heurs, ...traps, ...sandboxFindings(text, file.rel), ...sourceTools, ...lifecycle]);
       if (checkVault && deduped.length > 0 && file.rel.includes('.exorcist/vault/')) {
         const backup = checkVault(file.rel, await readFile(file.path));
         if (backup) deduped = deduped.map((f) => asBackupFinding(f, backup));
@@ -235,6 +380,7 @@ export async function* scanRepo(
       yield { type: 'error', file: file.rel, message: String(err) };
     }
   }
+  yield* drain();
 
   // EX-023 looks at whole configs, so it runs after the walk (REQ-02).
   if (configs.length > 0) {

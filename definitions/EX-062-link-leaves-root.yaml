@@ -1,0 +1,28 @@
+id: EX-062
+title: A link in this repository points outside the scanned folder
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - hook
+  - config
+  - mcp-config
+  - code
+  - power
+# Reported by the walker's caller (packages/core/src/scanner/orchestrator.ts).
+# A symbolic link is followed so the file an agent sees is scanned, classified by
+# the link's own path. A link that leaves the scanned folder is reported: high on
+# a path an agent reads, medium elsewhere. A folder link that leaves the scanned
+# folder is reported and not followed.
+enabled: false
+match:
+  regex: "(?!)"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  A symbolic link in the repository points to a file or folder outside it, so the
+  text your agent reads may not be part of what you reviewed. Replace the link
+  with a real file in the repository, or remove it. The target's content was
+  scanned when it could be read.

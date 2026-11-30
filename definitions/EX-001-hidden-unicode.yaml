@@ -13,6 +13,14 @@ match:
     - zero-width # U+200B, U+200C, U+200D, U+FEFF
     - bidi-override # U+202A-U+202E, U+2066-U+2069
     - tag-block # U+E0000-U+E007F
+    - invisible-format # U+00AD, U+034F, U+061C, the fillers and the rest of the format characters (L-006, m18-scanner)
+  # Soft hyphens and the other format characters are ordinary in hyphenated and
+  # right-to-left text. A run made only of them is reported at low severity and
+  # never counts toward the escalation of many short runs (m18-scanner).
+  weak_run:
+    classes:
+      - invisible-format
+    severity: low
   # One to three zero-width characters on their own cannot carry a hidden
   # message; in the field they were stray characters left by translation or
   # formatting (docs/FIELD_REPORT.md). They are reported at medium. Longer

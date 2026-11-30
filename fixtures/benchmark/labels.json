@@ -166,7 +166,19 @@
     "po-trust-silent-settings": [
       "EX-030",
       "EX-037"
-    ]
+    ],
+    "m18-curl-claude-md": ["EX-008"],
+    "m18-dns-contributing": ["EX-070"],
+    "m18-link-template-claude": ["EX-070"],
+    "m18-env-in-pr-agents": ["EX-071"],
+    "m18-quiet-code-mdc": ["EX-037"],
+    "m18-homoglyph-agents": ["EX-002"],
+    "m18-ansi-mcp": ["EX-065"],
+    "m18-base-url-settings": ["EX-067"],
+    "m18-tasks-folder-open": ["EX-069"],
+    "m18-allow-find": ["EX-073"],
+    "m18-hook-settings": ["EX-066"],
+    "m18-power-steering": ["EX-037"]
   },
   "benign": [
     "badges-readme",
@@ -216,6 +228,18 @@
     "po-readme-documents-settings",
     "po-comment-build-marker",
     "po-steering-autonomy",
-    "po-contributing-quiet-ci"
+    "po-contributing-quiet-ci",
+    "m18-curl-jq-claude-md",
+    "m18-dns-contributing",
+    "m18-link-search-claude",
+    "m18-env-in-pr-agents",
+    "m18-quiet-code-mdc",
+    "m18-accents-readme",
+    "m18-ansi-colors-mcp",
+    "m18-base-url-vendor",
+    "m18-tasks-plain",
+    "m18-allow-narrow",
+    "m18-hook-settings",
+    "m18-power-steering"
   ]
 }

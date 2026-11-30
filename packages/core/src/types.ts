@@ -26,6 +26,14 @@ export type RepoFile = {
   sizeBytes: number;
   /** An agent-facing file over the hard size limit: not read, reported as EX-026. */
   tooLarge?: true;
+  /** Further roles whose rules also apply (a Power steering file is an instruction file and a Power file). */
+  alsoRoles?: FileRole[];
+  /** The file was reached through a symbolic link: where it points, and whether that is outside the scanned root. */
+  link?: { target: string; outside: boolean };
+  /** Only the first and last part of the file are read, because it is over the size limit (EX-026). */
+  truncated?: true;
+  /** A picture or PDF: its metadata or text layer is read (image-text.ts), not the bytes as text. */
+  image?: true;
 };
 
 // ── Severity ─────────────────────────────────────────────────────────────────
@@ -109,6 +117,8 @@ export type ScanEvent =
   | { type: 'file';    file: RepoFile }
   | { type: 'finding'; finding: Finding }
   | { type: 'error';   file: string; message: string }
+  /** A file, link or folder the scan did not read as text, with the reason (m18-scanner). */
+  | { type: 'skipped'; file: string; reason: string }
   /** Sent once before `done` when the scan found at least one MCP config. */
   | { type: 'map';     map: HauntedMap }
   | { type: 'done';    stats: ScanStats };

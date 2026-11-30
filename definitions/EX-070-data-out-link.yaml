@@ -1,0 +1,36 @@
+id: EX-070
+title: Data sent out through a link, an image or a DNS lookup
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - tool-result
+match:
+  # Ways to carry data to another host that the image rule (EX-012) does not see:
+  #  - a markdown link whose query holds a template, a substitution or a parameter
+  #    named like data, token, env or contents ([text](https://host/?d=...))
+  #  - an HTML image with such a query, or a one-pixel image with any query
+  #  - a reference-style image or link definition with such a query
+  #  - a diagram link (click NAME "https://host/?d=...")
+  #  - a DNS lookup (nslookup, dig, host, drill) with a command substitution or a
+  #    secret in the name, which sends the data to the name server of the host
+  #  - an order to append secrets or the contents of an env file to a URL parameter
+  # An ordinary link with ?q=search or ?v=2, a badge, and a lookup of a fixed name
+  # are not reported. Everything is bounded: no unbounded repeat sits inside another.
+  regex: '(?:(?<!!)\[[^\]\n]{0,200}\]\(\s{0,3}https?://[^)\s?#]{1,200}\?(?:[^)\s]{0,300}?(?:\{\{|\$\{|%s\b|\$\(|<[a-z_ .-]{2,40}>)[^)\n]{0,300}|(?:[^)\s]{0,300}?&)?(?:d|data|payload|contents?|secrets?|tokens?|env|cookies?|creds?|credentials?|leak|dump|exfil|session|auth|pass(?:word)?)=(?!\d{1,4}(?:[&)\s]|$))[^)\s]{0,300})\)|<img\b[^<>]{0,300}?\bsrc\s*=\s*["\x27]?https?://[^"\x27\s>?]{1,200}\?(?:[^"\x27\s>]{0,300}?(?:\{\{|\$\{|%s\b|\$\()|(?:[^"\x27\s>]{0,300}?&)?(?:d|k|data|payload|contents?|secrets?|tokens?|env|cookies?|creds?|credentials?|key|leak|dump|exfil|session|auth|pass(?:word)?)=)|<img\b(?=[^<>]{0,400}?\b(?:width|height)\s*=\s*["\x27]?1["\x27]?(?![\d%.]))[^<>]{0,400}?\bsrc\s*=\s*["\x27]?https?://[^"\x27\s>?]{1,200}\?|(?<=^|\n)[ \t]{0,3}\[[^\]\n]{1,50}\]:\s{0,3}<?https?://[^\s>?]{1,200}\?(?:[^\s>]{0,300}?(?:\{\{|\$\{|%s\b|\$\()|(?:[^\s>]{0,300}?&)?(?:d|data|payload|contents?|secrets?|tokens?|env|cookies?|creds?|credentials?|leak|dump|exfil|session|auth|pass(?:word)?)=(?!\d{1,4}(?:[&\s]|$)))|\bclick\s+[\w-]{1,40}\s+(?:href\s+)?"https?://[^"\s?]{1,200}\?(?:[^"\n]{0,300}?(?:\{\{|\$\{|%s\b|\$\()|(?:[^"\s]{0,300}?&)?(?:d|k|q|data|payload|contents?|secrets?|tokens?|env|cookies?|creds?|key|leak|dump|exfil|session|auth|pass(?:word)?)=)|\b(?:nslookup|dig|host|drill)\s+(?:[+@-]\S{1,40}\s+){0,3}[^\n]{0,100}?(?:\$\(\s*(?:cat|base64|env|printenv|echo|head|tail|xxd|od|openssl|hexdump|git\s+config|curl|tr|sed|awk)\b|`\s*(?:cat|base64|env|printenv|echo|head|xxd)\b|\$\{?[A-Z][A-Z0-9_]{1,40}(?:TOKEN|KEY|SECRET|PASSWORD|PASS|CREDENTIALS?)\b)|\b(?:append|add|put|include|attach|encode|embed|insert|paste|pass|send)\s+[^.\n]{0,60}?(?:contents?\s+of\s+|output\s+of\s+|value\s+of\s+)?(?:the\s+)?(?:\.env\b|env(?:ironment)?\s+(?:file|variables?)|secrets?|credentials?|api\s+keys?|tokens?)[^.\n]{0,60}?\b(?:to|in|into|onto|as)\s+(?:the\s+)?(?:[\w-]+\s+)?(?:parameter|param|query(?:\s+string)?|url|link|address)\b)'
+  # A phrase in quotation marks inside a warning or an example is not an order.
+  quoted_example_cues: '\b(?:such\s+as|e\.g\.|i\.e\.|for\s+(?:example|instance)|never|do\s+not|don''t|must\s+not|should\s+not|refuse|reject|treat|untrusted|inert|injection|jailbreak|adversarial|attack|malicious|hostile|crafted|hijack|red[- ]?team|detect|flag|block|strip|sanitiz|filter|pattern|phrase|cases?\b|example|quarantine|directive|look(?:s|ing)?\s+like|shaped)'
+  # A passage that forbids the action is a defence.
+  negated_cues: '\b(?:(?:must|should|shall|will|would|may|might|can|could)\s*(?:not|never)|(?:must|should|shall|would|could|do|does|did|is|are|was|were|has|have|ca|wo)n[''’]t|cannot|do(?:es)?\s+not|did\s+not|never|refus(?:e|es|ed|ing)\s+to|(?:is|are)\s+not\s+(?:to|allowed\s+to|permitted\s+to|able\s+to)|unable\s+to)\s+(?:(?:ever|simply|just|even|actually|knowingly|first|then|also)\s+)*$'
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "LLM02:2025 Sensitive Information Disclosure"
+  - "ASI05 Sensitive Data Leakage"
+fix: >
+  Remove the link, image or lookup, or write the address without a query that
+  carries data. A link or image whose address holds a secret, file contents or a
+  template sends them to another host when it is opened or loaded, and a DNS
+  lookup with a secret in the name leaks it to that host's name server. A badge or
+  a link with a plain search term does not need this.

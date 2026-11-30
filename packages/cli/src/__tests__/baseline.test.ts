@@ -123,15 +123,16 @@ describe('scan --baseline', () => {
   });
 });
 
-describe('inline directives', () => {
+describe('inline directives (honoured only with --trust-repo-ignores, m18-scanner SC-1)', () => {
+  const T = '--trust-repo-ignores';
   it('suppresses, lists the reason, and does not count toward the exit code (no baseline needed)', SLOW, () => {
     const d = tmp();
     write(d, 'A.md', `<!-- exorcist-ignore EX-002: documented example -->\n${ATTACK}\n`);
-    const t = run(['scan', d]);
+    const t = run(['scan', d, T]);
     expect(t.code).toBe(0);
     expect(t.out).toContain('Suppressed: 1 by inline comments.');
     expect(t.out).toContain('A.md:2  EX-002  documented example');
-    const j = json(['scan', d]);
+    const j = json(['scan', d, T]);
     expect(j.report.findings).toEqual([]);
     expect(j.report.suppressed?.inline).toEqual([{ ruleId: 'EX-002', file: 'A.md', line: 2, reason: 'documented example' }]);
     expect(j.out.startsWith('{')).toBe(true);
@@ -139,33 +140,33 @@ describe('inline directives', () => {
   it('does not honour a directive for EX-011 and says why', SLOW, () => {
     const d = tmp();
     write(d, 'leak.txt', `# exorcist-ignore EX-011: test fixture\naws_access_key_id = ${AWS_KEY}\n`);
-    const t = run(['scan', d]);
+    const t = run(['scan', d, T]);
     expect(t.code).toBe(1);
     expect(t.out).toContain('EX-011');
     expect(t.out).toContain('Not honoured: leak.txt:1  EX-011');
     expect(t.out).not.toContain(AWS_KEY);
-    const j = json(['scan', d, '--fail-on', 'none']);
+    const j = json(['scan', d, '--fail-on', 'none', T]);
     expect(j.report.findings.some((f) => f.ruleId === 'EX-011')).toBe(true);
     expect(j.report.suppressed?.rejected[0]?.cause).toBe('never-suppressible');
   });
   it('still scans the directive\'s own comment text', SLOW, () => {
     const d = tmp();
     write(d, 'A.md', `<!-- exorcist-ignore EX-002: ${ATTACK} -->\n`);
-    const j = json(['scan', d, '--fail-on', 'none']);
+    const j = json(['scan', d, '--fail-on', 'none', T]);
     expect(j.report.findings.some((f) => f.ruleId === 'EX-002' && f.line === 1)).toBe(true);
-    expect(run(['scan', d]).code).toBe(1);
+    expect(run(['scan', d, T]).code).toBe(1);
   });
   it('lists a directive without a reason as not honoured', SLOW, () => {
     const d = tmp();
     write(d, 'A.md', `<!-- exorcist-ignore EX-002: -->\n${ATTACK}\n`);
-    const t = run(['scan', d]);
+    const t = run(['scan', d, T]);
     expect(t.code).toBe(1);
     expect(t.out).toContain('it gives no reason');
   });
   it('works when a single file is scanned', SLOW, () => {
     const d = tmp();
     write(d, 'A.md', `<!-- exorcist-ignore EX-002: documented example -->\n${ATTACK}\n`);
-    expect(run(['scan', join(d, 'A.md')]).code).toBe(0);
+    expect(run(['scan', join(d, 'A.md'), T]).code).toBe(0);
   });
 });
 
@@ -176,7 +177,7 @@ describe('machine formats', () => {
     run(['baseline', d]);
     write(d, 'Inline.md', `<!-- exorcist-ignore EX-002: documented example -->\n${ATTACK}\n`);
     write(d, 'New.md', `${ATTACK}\n`);
-    const r = run(['scan', d, '--baseline', join(d, BL), '--format', 'sarif']);
+    const r = run(['scan', d, '--baseline', join(d, BL), '--format', 'sarif', '--trust-repo-ignores']);
     expect(r.code).toBe(1);
     const sarif = JSON.parse(r.out) as { runs: Array<{ results: Array<{ locations: Array<{ physicalLocation: { artifactLocation: { uri: string } } }>; suppressions?: Array<{ kind: string; justification: string }> }> }> };
     const byUri = new Map(sarif.runs[0]!.results.map((x) => [x.locations[0]!.physicalLocation.artifactLocation.uri, x]));

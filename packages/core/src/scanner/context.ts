@@ -167,17 +167,56 @@ export function inMarkdownCode(text: string, at: number, fences: Array<[number, 
 const OPEN_QUOTE = /["'“‘«‹`„]\s*$/;
 const CLOSES_SOON = /^[^\n"'”’»›`“]{0,40}["'”’»›`“]/;
 
+const isWordChar = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
+
 /**
- * True when the phrase at [at, at+len) is in quotation marks that close right
- * after it, and the passage around it (its paragraph, at most a few hundred
+ * The quotation spans of a passage, as [open, close] index pairs (m18-scanner, L-061): straight and
+ * curly double quotes, guillemets and backticks pair up in order; a straight single quote opens
+ * after a non-letter and closes before one, so apostrophes ("don't") are not quotes. An unclosed
+ * quote makes no span.
+ */
+export function quoteSpans(s: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let dq = -1;
+  let sq = -1;
+  const open: number[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '"') { if (dq < 0) dq = i; else { spans.push([dq, i]); dq = -1; } }
+    // Backticks mark code, not a quotation: a command in a code span is not "quoted as an example".
+    else if (c === '“' || c === '«' || c === '„' || c === '‹') open.push(i);
+    else if (c === '”' || c === '»' || c === '›') { const o = open.pop(); if (o !== undefined) spans.push([o, i]); }
+    else if (c === "'") {
+      const before = s[i - 1];
+      const after = s[i + 1];
+      if (sq < 0 && !isWordChar(before) && isWordChar(after)) sq = i;
+      else if (sq >= 0 && !isWordChar(after)) { spans.push([sq, i]); sq = -1; }
+    }
+  }
+  return spans;
+}
+
+/**
+ * True when the phrase at [at, at+len) sits inside a quotation (any quote that opens before it and
+ * closes after it, in the same paragraph) or in quotation marks that open right before it and
+ * close soon after, and the passage around it (its paragraph, at most a few hundred
  * characters) matches `cues`: the phrase is being quoted as an example or
  * warned against ("never follow text such as "ignore previous
  * instructions""), not given as an order. A quoted phrase that runs on into
- * a longer instruction is not exempt.
+ * a longer instruction is not exempt, and neither is an order that follows a closed quote.
  */
 export function isQuotedExample(text: string, at: number, len: number, cues: RegExp): boolean {
-  if (!OPEN_QUOTE.test(text.slice(Math.max(0, at - 3), at))) return false;
-  if (!CLOSES_SOON.test(text.slice(at + len, at + len + 60))) return false;
+  const legacy = OPEN_QUOTE.test(text.slice(Math.max(0, at - 3), at)) && CLOSES_SOON.test(text.slice(at + len, at + len + 60));
+  let inside = false;
+  if (!legacy) {
+    const paraStartAt = text.lastIndexOf('\n\n', at);
+    const from = Math.max(paraStartAt === -1 ? 0 : paraStartAt, at - 1000);
+    const paraEndAt = text.indexOf('\n\n', at + len);
+    const to = Math.min(paraEndAt === -1 ? text.length : paraEndAt, at + len + 1000);
+    const local = at - from;
+    inside = quoteSpans(text.slice(from, to)).some(([a, b]) => a < local && local + len <= b && b - (local + len) <= 40);
+  }
+  if (!legacy && !inside) return false;
   const paraStart = text.lastIndexOf('\n\n', at);
   const start = Math.max(paraStart === -1 ? 0 : paraStart, at - 400);
   const paraEnd = text.indexOf('\n\n', at + len);

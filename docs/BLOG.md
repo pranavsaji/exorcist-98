@@ -38,7 +38,7 @@ repo itself is safe to clone.
    when it finds something). Each finding opens to the exact line and quoted
    text, says how bad it is in words and a shape, never colour alone, and says
    how to fix it.
-2. **Virus Definitions.** <!--f:definitions-->35<!--/f--> open YAML signatures, each mapped to the
+2. **Virus Definitions.** <!--f:definitions-->50<!--/f--> open YAML signatures, each mapped to the
    OWASP LLM, Agentic or MCP Top 10.
 3. **Real-Time Shield.** An MCP firewall. It fingerprints every tool when you
    approve it. If the tool changes, the agent stops seeing it, calls are
