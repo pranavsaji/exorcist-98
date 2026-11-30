@@ -10,6 +10,8 @@ export type OsVerdict = 'ok' | 'denied' | 'error' | 'timeout';
 
 /** Never throws across the package boundary: failures are verdicts. */
 export interface OsAuth {
+  /** Plain name of the system prompt this uses (shown in the Shield's log), when it has one. */
+  readonly method?: string;
   available(): Promise<boolean>;
   verify(reason: string): Promise<OsVerdict>;
 }
@@ -205,7 +207,7 @@ export function macOsAuth(o: MacOsAuthOptions = {}): OsAuth {
   };
 }
 
-export type Release = { mode: 'os' | 'terminal'; note?: string };
+export type Release = { mode: 'os' | 'terminal'; note?: string; /** Which system prompt, when mode is os. */ method?: string };
 
 /** Choose the release mode once. `terminal` never asks the OS; otherwise fall back with a plain note. */
 export async function resolveRelease(policyValue: 'os' | 'terminal' | undefined, osAuth: OsAuth): Promise<Release> {
@@ -217,9 +219,9 @@ export async function resolveRelease(policyValue: 'os' | 'terminal' | undefined,
   } catch {
     threw = true;
   }
-  if (ok) return { mode: 'os' };
+  if (ok) return { mode: 'os', ...(osAuth.method ? { method: osAuth.method } : {}) };
   const why = threw
     ? 'the check for the system prompt failed'
-    : (blockedReason() ?? 'macOS LocalAuthentication is not available here');
+    : (blockedReason() ?? 'a system prompt is not available here');
   return { mode: 'terminal', note: why };
 }

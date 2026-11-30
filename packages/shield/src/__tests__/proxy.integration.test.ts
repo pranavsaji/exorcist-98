@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { runProxy } from '../proxy.js';
+import { signPolicyFile } from '../policy.js';
 import { alertsPath, approveHost, loadState, saveState, statePath, vaultPath } from '../state.js';
 import { listEntries, restoreEntry } from '../vault.js';
 import { plantCanaries } from '../canary.js';
@@ -28,7 +29,7 @@ function start(opts: { policy?: object; withConfig?: boolean; corruptPins?: bool
   const log = join(root, 'backend-calls.log');
   const configPath = join(root, 'mcp.json');
   writeFileSync(log, '');
-  if (opts.policy) { saveState(statePath(dir), { version: 1, servers: {} }); writeFileSync(join(dir, 'policy.json'), JSON.stringify(opts.policy)); }
+  if (opts.policy) { saveState(statePath(dir), { version: 1, servers: {} }); writeFileSync(join(dir, 'policy.json'), JSON.stringify(opts.policy)); signPolicyFile(join(dir, 'policy.json')); }
   if (opts.corruptPins) { saveState(statePath(dir), { version: 1, servers: {} }); writeFileSync(statePath(dir), '{corrupt'); }
   const planted = opts.canaries ? plantCanaries(root) : null;
   if (planted && !planted.ok) throw new Error(planted.error);

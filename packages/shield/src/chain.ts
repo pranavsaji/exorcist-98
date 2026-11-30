@@ -10,6 +10,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, rea
 import { join } from 'node:path';
 import { z } from 'zod';
 import { HEX64, HeadRecordSchema, verifyChain } from './chain-core.js';
+import { checkAnchor } from './anchor.js';
 import type { ChainStatus, Genesis, HeadRecord, VerifyOptions } from './chain-core.js';
 import { MAX_LINE_BYTES, ShieldEventSchema, eventsPath, oldEventsPath } from './events.js';
 import type { ShieldEvent } from './events.js';
@@ -186,7 +187,7 @@ function readEventsInto(path: string, out: ShieldEvent[]): ChainResult<null> {
  * start after seq 1. An unreadable log or damaged head/genesis file is reported as
  * `broken` / `head-mismatch`, never thrown.
  */
-export function verifyLogDir(dir: string, opts?: VerifyOptions): ChainStatus {
+export function verifyLogDir(dir: string, opts?: VerifyOptions & { anchor?: boolean }): ChainStatus {
   const unreadable = (what: string, error: string): ChainStatus =>
     ({ status: 'broken', atSeq: 1, reason: 'head-mismatch', detail: `${what} could not be read: ${error}` });
 
@@ -206,5 +207,22 @@ export function verifyLogDir(dir: string, opts?: VerifyOptions): ChainStatus {
   const cur = readEventsInto(eventsPath(dir), events);
   if (!cur.ok) return unreadable('events.jsonl', cur.error);
 
-  return verifyChain(events, head.value, genesis.value, { ...opts, allowRotatedStart: rotated });
+  const { anchor: useAnchor, ...verifyOpts } = opts ?? {};
+  const status = verifyChain(events, head.value, genesis.value, { ...verifyOpts, allowRotatedStart: rotated });
+  if (useAnchor === false || status.status === 'broken') return status;
+
+  // MS-9: the log must still match the signed anchor kept outside the state folder.
+  const tip = status.status === 'intact' ? { seq: status.head.seq, hash: status.head.hash } : null;
+  const hashAt = (seq: number): string | null => {
+    for (const e of events) {
+      const c = e as { seq?: unknown; hash?: unknown };
+      if (c.seq === seq && typeof c.hash === 'string') return c.hash;
+    }
+    return null;
+  };
+  const a = checkAnchor(dir, tip, hashAt);
+  if (a.status === 'tampered') {
+    return { status: 'broken', atSeq: tip?.seq ?? 1, reason: 'expect-mismatch', detail: `Tampering: ${a.detail}` };
+  }
+  return status;
 }

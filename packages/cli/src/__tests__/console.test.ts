@@ -9,7 +9,7 @@ import { request } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EventLog, FileSessionStore } from '@exorcist-98/shield';
+import { EventLog, FileSessionStore, forgetUserKeys } from '@exorcist-98/shield';
 import { startConsole, safeJson, pageCsp, MAX_CLIENTS } from '../console/server.js';
 import type { ConsoleServer } from '../console/server.js';
 import { ConsoleModel } from '../console/model.js';
@@ -156,7 +156,7 @@ describe('console server: who may connect', () => {
     const html = consolePage('A'.repeat(24));
     expect(html).not.toMatch(/<form|<input|<textarea|method=/i);
     expect(html).toContain('Read-only view');
-    expect(html).toContain('exorcist approve session');
+    expect(html).toContain('exorcist approve call');
     expect(html).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
   });
 });
@@ -263,7 +263,7 @@ describe('console model', () => {
     expect(m.state().sessions).toEqual([]);
   });
 
-  it('shows a session\'s facts, armed or not, once per fact, and a release from the terminal', () => {
+  it('shows a session\'s facts, armed or not, once per fact, and ignores a claimed terminal release', () => {
     const dir = tmp();
     const now = new Date();
     const t = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -280,10 +280,11 @@ describe('console model', () => {
     expect(s.untrusted).toEqual([expect.objectContaining({ tool: 'get_issue', time: t(3000), text: 'reads issues and pull requests written by anyone' })]);
     expect(s.private).toEqual([expect.objectContaining({ tool: 'read_file', ruleId: 'EX-011' })]);
 
+    // Session-wide releases are gone (m18-shield MS-8): a record that claims one changes nothing in the console either.
     store.write({ version: 1, writer: 'cli', updated: t(0), facts: [], grants: [{ time: t(1000), by: 'cli' }] });
     const after = m.state().sessions[0]!;
-    expect(after.armed).toBe(false);
-    expect(after.releasedAt).toBe(t(1000));
+    expect(after.armed).toBe(true);
+    expect(after.releasedAt).toBeUndefined();
   });
 
   it('says where a held call is released: the system prompt under OS release, the terminal otherwise', () => {
@@ -320,7 +321,7 @@ describe('console model', () => {
   it('the page text names the system prompt for OS release and the terminal command for terminal mode', () => {
     const html = consolePage('abcdefghijklmnop1234');
     expect(html).toContain('Touch ID');
-    expect(html).toContain('exorcist approve session');
+    expect(html).toContain('exorcist approve call');
     expect(html).toContain('release-how');
   });
   it('a damaged session file is reported, not fatal', () => {
@@ -333,7 +334,7 @@ describe('console model', () => {
 });
 
 describe('exorcist console command', () => {
-  it('prints the URL, opens it, and stops cleanly', async () => {
+  it('opens the browser itself without printing the secret URL, and stops cleanly (MS-9.3)', async () => {
     const out: string[] = [];
     const opened: string[] = [];
     const code = await consoleCommand(['--dir', tmp()], { out: (s) => out.push(s), err: (s) => out.push(s) }, {
@@ -345,8 +346,39 @@ describe('exorcist console command', () => {
     });
     expect(code).toBe(0);
     expect(opened).toHaveLength(1);
-    expect(out.join('\n')).toContain(opened[0]!);
+    expect(out.join('\n')).not.toContain(opened[0]!);
+    expect(out.join('\n')).not.toMatch(/http:\/\/127\.0\.0\.1:\d+\//);
     expect(out.join('\n')).toContain('read-only');
+  });
+
+  it('--no-open prints the URL instead (MS-9.3)', async () => {
+    const out: string[] = [];
+    let url = '';
+    const code = await consoleCommand(['--dir', tmp(), '--no-open'], { out: (s) => out.push(s), err: (s) => out.push(s) }, { until: async (server) => { url = server.url; } });
+    expect(code).toBe(0);
+    expect(out.join('\n')).toContain(url);
+  });
+
+  it('--verify reports a rewritten log as tampering and exits 1, an intact one as intact (MS-9.2)', async () => {
+    const dir = join(tmp(), 'state');
+    const log = new EventLog(dir, { server: 'notes', pid: 99 });
+    for (let i = 1; i <= 3; i++) log.write({ kind: 'call', tool: `t${i}`, decision: 'allowed', prompt: i });
+    const out: string[] = [];
+    const io = { out: (s: string) => out.push(s), err: (s: string) => out.push(s) };
+    expect(await consoleCommand(['--dir', dir, '--verify'], io)).toBe(0);
+    expect(out.join('\n')).toContain('intact');
+    // A rewrite of the whole folder (log, head and genesis), by someone who cannot write the user's config folder.
+    for (const f of ['events.jsonl', 'events.head.json', 'events.genesis.json']) rmSync(join(dir, f), { force: true });
+    const real = process.env['EXORCIST_USER_DIR'];
+    process.env['EXORCIST_USER_DIR'] = join(tmp(), 'attacker-user');
+    forgetUserKeys();
+    const forged = new EventLog(dir, { server: 'notes', pid: 99 });
+    for (let i = 1; i <= 3; i++) forged.write({ kind: 'call', tool: `forged${i}`, decision: 'allowed', prompt: i });
+    if (real === undefined) delete process.env['EXORCIST_USER_DIR']; else process.env['EXORCIST_USER_DIR'] = real;
+    forgetUserKeys();
+    out.length = 0;
+    expect(await consoleCommand(['--dir', dir, '--verify'], io)).toBe(1);
+    expect(out.join('\n')).toContain('TAMPERED');
   });
 
   it('--no-open does not open a browser; a bad port is an error', async () => {
@@ -358,16 +390,16 @@ describe('exorcist console command', () => {
     expect(await consoleCommand(['--port', '70000'], io, { until: async () => {} })).toBe(2);
   });
 
-  it('the banner and --help say that under OS release a held session is released in the system prompt', async () => {
+  it('the banner and --help say how a held call is released: the system prompt, or approve call with a one-time code', async () => {
     const out: string[] = [];
     const io = { out: (s: string) => out.push(s), err: (s: string) => out.push(s) };
     expect(await consoleCommand(['--dir', tmp(), '--no-open'], io, { until: async () => {} })).toBe(0);
     expect(await consoleCommand(['--help'], io)).toBe(0);
     const text = out.join('\n');
     expect(text.match(/system prompt/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(text).toContain('macOS');
-    expect(text).toContain('exorcist approve session');
-    expect(text).not.toMatch(/use "exorcist approve \.\.\." in your own terminal for that/);
+    expect(text).toContain('polkit');
+    expect(text).toContain('exorcist approve call');
+    expect(text).not.toContain('exorcist approve session');
   });
   it('opens only its own URL, without a shell', () => {
     expect(openCommand('darwin', `http://127.0.0.1:5000/${TOKEN}/`)).toEqual({ file: 'open', args: [`http://127.0.0.1:5000/${TOKEN}/`] });

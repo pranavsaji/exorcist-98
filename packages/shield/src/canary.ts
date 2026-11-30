@@ -17,6 +17,7 @@ import {
 } from '@exorcist-98/core';
 import type { Canary, CanaryRecord, CanaryShape } from '@exorcist-98/core';
 import { policyPath } from './state.js';
+import { policyIsSigned, policySigPath, signPolicyFile } from './policy.js';
 
 export type { Canary, CanaryRecord, CanaryShape } from '@exorcist-98/core';
 export { newToken, canariesPath } from '@exorcist-98/core';
@@ -263,7 +264,12 @@ function setPolicyCanaries(stateDir: string, recordsFile: string): { ok: true } 
   if (!p.ok) return p;
   try {
     mkdirSync(stateDir, { recursive: true });
-    writeFileSync(policyPath(stateDir), `${JSON.stringify({ ...p.obj, canaries: resolve(recordsFile) }, null, 2)}\n`);
+    const file = policyPath(stateDir);
+    // The command is run by the user, so what it writes is signed. A policy that was not signed before (it may have
+    // come from a repository) is written as before but is not signed on the user's behalf.
+    const sign = !existsSync(file) || policyIsSigned(file);
+    writeFileSync(file, `${JSON.stringify({ ...p.obj, canaries: resolve(recordsFile) }, null, 2)}\n`);
+    if (sign) signPolicyFile(file);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: firstLine(err) };
@@ -275,8 +281,10 @@ function clearPolicyCanaries(stateDir: string, recordsFile: string): void {
   if (!p.ok || p.obj['canaries'] !== resolve(recordsFile)) return;
   const { canaries: _gone, ...rest } = p.obj;
   try {
-    if (Object.keys(rest).length === 0) rmSync(policyPath(stateDir));
-    else writeFileSync(policyPath(stateDir), `${JSON.stringify(rest, null, 2)}\n`);
+    const file = policyPath(stateDir);
+    const sign = policyIsSigned(file);
+    if (Object.keys(rest).length === 0) { rmSync(file); rmSync(policySigPath(file), { force: true }); }
+    else { writeFileSync(file, `${JSON.stringify(rest, null, 2)}\n`); if (sign) signPolicyFile(file); }
   } catch {
     // the traps are gone; a stale path in the policy only means an empty list
   }

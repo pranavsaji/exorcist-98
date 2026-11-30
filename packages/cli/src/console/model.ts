@@ -6,7 +6,7 @@
  */
 import { lstatSync, readdirSync } from 'node:fs';
 import type { CapabilityRule } from '@exorcist-98/core';
-import { EventTail, FileSessionStore, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, isSessionKey, oldEventsPath, readHead, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
+import { EventTail, FileSessionStore, HOLD_TTL_MS, SESSION_TTL_MS, assessSession, cleanText, eventsPath, genesisPath, headPath, isSessionKey, oldEventsPath, readHead, sessionsPath, verifyLogDir } from '@exorcist-98/shield';
 import type { CallShieldEvent, ChainStatus, Fact, ShieldEvent } from '@exorcist-98/shield';
 
 /** Events kept in memory and sent to a newly opened page. */
@@ -182,7 +182,8 @@ export class ConsoleModel {
     const shields = [...this.shields.values()]
       .map((s) => ({ ...s, running: isAlive(s.pid) }))
       .sort((a, b) => Number(b.running) - Number(a.running) || b.lastSeen.localeCompare(a.lastSeen));
-    const waiting = [...this.held.values()].filter((e) => isAlive(e.pid));
+    // A held call whose answer window (five minutes) has passed is not waiting any more, whatever the process does.
+    const waiting = [...this.held.values()].filter((e) => isAlive(e.pid) && this.now().getTime() - Date.parse(e.time) <= HOLD_TTL_MS);
     const modes = new Set(shields.filter((s) => s.running).map((s) => s.release));
     return {
       stateDir: this.dir,
@@ -209,7 +210,8 @@ export class ConsoleModel {
       let isDir = false;
       try { isDir = lstatSync(`${root}/${key}`).isDirectory(); } catch { isDir = false; }
       const view = isDir ? new FileSessionStore(this.dir, key).read(now) : { records: [], problems: [] };
-      const a = assessSession(view.records, view.problems, now);
+      // Session-wide grants are no longer honoured (m18-shield MS-8), so a record claiming one changes nothing here.
+      const a = assessSession(view.records, view.problems, now, undefined, undefined, { ignoreGrants: true });
       const live = view.records.flatMap((r) => r.facts).filter((f) => {
         const t = Date.parse(f.time);
         return t <= n + MAX_SKEW_MS && n - t <= SESSION_TTL_MS;
@@ -223,7 +225,6 @@ export class ConsoleModel {
       }
       const facts = [...byId.values()].sort((x, y) => Date.parse(y.time) - Date.parse(x.time));
       const show = (f: Fact): FactView => ({ kind: f.kind, tool: cleanText(f.tool, 80), server: cleanText(f.server, 80), ruleId: f.ruleId, time: f.time, text: factText(f, rules) });
-      const released = view.records.find((r) => r.writer === 'cli')?.grants.map((g) => g.time).filter((t) => Date.parse(t) <= n + MAX_SKEW_MS).sort().pop();
       const held = waiting.filter((w) => w.session === key);
       if (facts.length === 0 && held.length === 0 && a.problems.length === 0) continue;
       views.push({
@@ -232,7 +233,6 @@ export class ConsoleModel {
         cautious: a.cautious,
         untrusted: facts.filter((f) => f.kind === 'untrusted').slice(0, MAX_FACTS_SHOWN).map(show),
         private: facts.filter((f) => f.kind === 'private').slice(0, MAX_FACTS_SHOWN).map(show),
-        ...(released ? { releasedAt: released } : {}),
         problems: a.problems.slice(0, 5).map((p) => cleanText(p, 300)),
         release: shields.some((s) => s.running && s.session === key && s.release === 'os') || held.some((h) => h.via === 'os') ? 'os' : 'terminal',
         waiting: held,

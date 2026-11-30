@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { closeSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { createTwoFilesPatch } from 'diff';
 import { z } from 'zod';
+import { canonicalJson } from './canonical.js';
+import { getUserKey, signText, verifyText } from './userkey.js';
 
 /** A path inside the exorcised folder: relative, no `..`, no backslashes. */
 const SafeRel = z.string().min(1).max(1024).refine(
@@ -30,13 +32,91 @@ const EntrySchema = z.object({
   createdAt:  z.string(),
   sha256:     z.string(),
   status:     z.enum(['quarantined', 'restored']),
+  /** The project the entry was made for, when the target is inside it (MS-5): a restore must stay inside. */
+  root:       z.string().optional(),
+  /** Where the target's folder really was when the entry was made, so a symlink put there later is noticed (MS-5). */
+  realDir:    z.string().optional(),
+  /** HMAC with the user key over every other field (MS-5). Missing or wrong: the entry is not trusted. */
+  mac:        z.string().optional(),
 });
 
-export type VaultEntry = z.infer<typeof EntrySchema>;
+export type VaultEntry = z.infer<typeof EntrySchema> & {
+  /** Set when a manifest is read: true only if it carries a valid signature from this user's key. */
+  trusted?: boolean;
+};
 export type VaultResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const sha256 = (data: Buffer | string): string => createHash('sha256').update(data).digest('hex');
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+
+const VAULT_DOMAIN = 'exorcist-98:vault:v1';
+const entryText = (e: VaultEntry): string => {
+  const { mac: _mac, trusted: _trusted, ...rest } = e;
+  return canonicalJson(rest);
+};
+
+/**
+ * Refuse a state folder or vault folder that is a symlink, is not a folder, or belongs to
+ * another user; create what is missing one step at a time, never through a link (MS-5).
+ * Everything above the state folder is the user's own path and may contain links (for
+ * example /var on macOS).
+ */
+export function ensureSafeVault(vaultDir: string): string | null {
+  const me = typeof process.getuid === 'function' ? process.getuid() : undefined;
+  const state = dirname(vaultDir);
+  try {
+    mkdirSync(dirname(state), { recursive: true });
+    for (const d of [state, vaultDir]) {
+      const st = lstatSync(d, { throwIfNoEntry: false });
+      if (st === undefined) { mkdirSync(d, { mode: 0o700 }); continue; }
+      if (st.isSymbolicLink()) return `${d} is a symbolic link, so nothing was written there. Remove the link and try again.`;
+      if (!st.isDirectory()) return `${d} is not a folder.`;
+      if (me !== undefined && process.platform !== 'win32' && st.uid !== me) return `${d} belongs to another user, so nothing was written there.`;
+    }
+    return null;
+  } catch (e) {
+    return `The vault folder could not be prepared (${e instanceof Error ? e.message.split('\n')[0] : 'error'}).`;
+  }
+}
+
+/** Write a file that must not follow a symlink (the folder was checked above; this guards the last step). */
+function writeFileSafe(path: string, text: string): void {
+  const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o600);
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error('not a regular file');
+    writeSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+const insideDir = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+
+/** The project folder an entry belongs to: the parent of a state folder named `.exorcist`, when the target is inside it. */
+function rootFor(vaultDir: string, target: string): string | undefined {
+  const state = dirname(vaultDir);
+  if (basename(state) !== '.exorcist') return undefined;
+  const project = dirname(state);
+  return insideDir(resolve(target), resolve(project)) ? resolve(project) : undefined;
+}
+
+function realDirOf(target: string): string | undefined {
+  try { return realpathSync(dirname(target)); } catch { return undefined; }
+}
+
+/** The target's folder is where it was when the entry was made, and still inside the project (MS-5). */
+function targetProblem(e: VaultEntry): string | null {
+  const dir = e.kind === 'exorcise' ? e.target : dirname(e.target);
+  let real: string;
+  try { real = realpathSync(existsSync(dir) ? dir : dirname(dir)); } catch { return `${e.target} cannot be resolved.`; }
+  if (e.kind !== 'exorcise' && e.realDir !== undefined && realDirOf(e.target) !== e.realDir) return `The folder of ${e.target} is not where it was when this entry was made (a link may have been put there), so nothing was restored.`;
+  if (e.root !== undefined) {
+    let root: string;
+    try { root = realpathSync(e.root); } catch { return `The project folder ${e.root} cannot be resolved.`; }
+    if (!insideDir(real, root)) return `${e.target} resolves outside the project ${e.root}, so nothing was restored.`;
+  }
+  return null;
+}
 
 function newId(label: string, now: Date): string {
   const stamp = now.toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
@@ -49,18 +129,24 @@ function entryDir(vaultDir: string, id: string): string {
 }
 
 function writeManifest(vaultDir: string, e: VaultEntry): void {
-  writeFileSync(join(entryDir(vaultDir, e.id), 'manifest.json'), `${JSON.stringify(e, null, 2)}\n`, 'utf8');
+  const key = getUserKey({ create: true });
+  const { trusted: _t, ...plain } = e;
+  const body: VaultEntry = key.ok ? { ...plain, mac: signText(key.key, VAULT_DOMAIN, entryText(plain)) } : plain;
+  writeFileSafe(join(entryDir(vaultDir, e.id), 'manifest.json'), `${JSON.stringify(body, null, 2)}\n`);
 }
 
 export function listEntries(vaultDir: string): VaultEntry[] {
   if (!existsSync(vaultDir)) return [];
+  const key = getUserKey();
   const out: VaultEntry[] = [];
   for (const name of readdirSync(vaultDir)) {
     const file = join(vaultDir, name, 'manifest.json');
     if (!existsSync(file)) continue;
     try {
+      const st = lstatSync(file);
+      if (!st.isFile()) continue;
       const parsed = EntrySchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
-      if (parsed.success) out.push(parsed.data);
+      if (parsed.success) out.push({ ...parsed.data, trusted: key.ok && verifyText(key.key, VAULT_DOMAIN, entryText(parsed.data), parsed.data.mac) });
     } catch {
       /* skip unreadable manifests */
     }
@@ -120,16 +206,22 @@ export function quarantineServer(o: {
     return fail(`"${o.serverName}" is already in the vault. Restore it first or leave it quarantined.`);
   }
 
+  const safe = ensureSafeVault(o.vaultDir);
+  if (safe !== null) return fail(safe);
+
   const now = o.now ?? new Date();
   const id = newId(o.serverName, now);
   const dir = entryDir(o.vaultDir, id);
   mkdirSync(dir, { recursive: true });
   const backup = `${JSON.stringify(entry, null, 2)}\n`;
-  writeFileSync(join(dir, 'entry.json'), backup, 'utf8');
+  writeFileSafe(join(dir, 'entry.json'), backup);
 
+  const root = rootFor(o.vaultDir, configPath);
+  const realDir = realDirOf(configPath);
   const e: VaultEntry = {
     id, kind: 'mcp-server', target: configPath, serverName: o.serverName,
     reason: o.reason, createdAt: now.toISOString(), sha256: sha256(backup), status: 'quarantined',
+    ...(root ? { root } : {}), ...(realDir ? { realDir } : {}),
   };
   writeManifest(o.vaultDir, e);
 
@@ -145,6 +237,8 @@ export function quarantineFile(o: { filePath: string; reason: string; vaultDir: 
   const target = resolve(o.filePath);
   if (!existsSync(target) || !statSync(target).isFile()) return fail(`${target} is not a file.`);
   if (activeFor(o.vaultDir, target)) return fail(`${target} is already in the vault.`);
+  const safe = ensureSafeVault(o.vaultDir);
+  if (safe !== null) return fail(safe);
 
   const now = o.now ?? new Date();
   const id = newId(basename(target), now);
@@ -157,7 +251,9 @@ export function quarantineFile(o: { filePath: string; reason: string; vaultDir: 
     rmSync(dir, { recursive: true, force: true });
     return fail('The backup did not match the original, so nothing was moved.');
   }
-  const e: VaultEntry = { id, kind: 'file', target, reason: o.reason, createdAt: now.toISOString(), sha256: digest, status: 'quarantined' };
+  const root = rootFor(o.vaultDir, target);
+  const realDir = realDirOf(target);
+  const e: VaultEntry = { id, kind: 'file', target, reason: o.reason, createdAt: now.toISOString(), sha256: digest, status: 'quarantined', ...(root ? { root } : {}), ...(realDir ? { realDir } : {}) };
   writeManifest(o.vaultDir, e);
   rmSync(target);
   return { ok: true, value: e };
@@ -189,6 +285,8 @@ export function backupAndRewrite(o: {
       return fail(`${f.rel} changed since it was scanned; nothing was changed. Run exorcise again.`);
     }
   }
+  const safe = ensureSafeVault(o.vaultDir);
+  if (safe !== null) return fail(safe);
   const now = o.now ?? new Date();
   const id = newId(`exorcise-${basename(root)}`, now);
   const dir = entryDir(o.vaultDir, id);
@@ -206,9 +304,11 @@ export function backupAndRewrite(o: {
     rmSync(dir, { recursive: true, force: true });
     return fail('A backup did not match its original, so nothing was changed.');
   }
+  const exRoot = rootFor(o.vaultDir, root);
   const e: VaultEntry = {
     id, kind: 'exorcise', target: root, files, reason: o.reason, createdAt: now.toISOString(),
     sha256: sha256(files.map((f) => `${f.rel}\0${f.sha256}`).join('\n')), status: 'quarantined',
+    ...(exRoot ? { root: exRoot } : {}),
   };
   writeManifest(o.vaultDir, e);
   for (const f of o.files) writeFileSync(join(root, f.rel), f.after, 'utf8');
@@ -279,7 +379,15 @@ export function restoreEntry(vaultDir: string, id: string, opts: { force?: boole
   const e = getEntry(vaultDir, id);
   if (!e) return fail(`There is no vault entry "${id}".`);
   if (e.status === 'restored') return fail(`"${id}" was already restored.`);
-
+  // MS-5: only an entry this machine wrote, for a target that is still where it was, is restored.
+  if (e.trusted !== true) return fail(`The vault entry "${id}" was not written by this machine's Exorcist 98 (its signature is missing or wrong), so nothing was restored.`);
+  const problem = targetProblem(e);
+  if (problem !== null) return fail(problem);
+  if (e.kind === 'exorcise') {
+    for (const f of e.files ?? []) {
+      if (!SafeRel.safeParse(f.rel).success) return fail(`The vault entry lists an unsafe path (${f.rel}), so nothing was restored.`);
+    }
+  }
   if (e.kind === 'exorcise') {
     const r = restoreExorcised(vaultDir, e, opts.force === true);
     if (!r.ok) return r;

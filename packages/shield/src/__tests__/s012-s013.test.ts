@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { cleanText, notifyCommand, throttle } from '../notify.js';
 import { findDefinitionsDir, findStateDir } from '../locate.js';
 import { runProxy } from '../proxy.js';
+import { signPolicyFile } from '../policy.js';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -64,7 +65,7 @@ describe('S-012 desktop notifications', () => {
       const root = tmp();
       const dir = join(root, '.exorcist');
       mkdirSync(dir, { recursive: true });
-      if (policy) writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy));
+      if (policy) { writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy)); signPolicyFile(join(dir, 'policy.json')); }
       const seen: string[] = [];
       const stdin = new PassThrough();
       const stdout = new PassThrough();

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { checkLaunch, configLabel, launchEntryOf, launchFingerprint, packageSpec, specIsPinned } from '../launch.js';
 import type { FileReader } from '../launch.js';
 import { runProxy, FAIL_CLOSED_EXIT } from '../proxy.js';
+import { signPolicyFile } from '../policy.js';
 import { alertsPath, approveServer, emptyState, loadState, saveState, serverState, statePath } from '../state.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -159,7 +160,7 @@ describe('checkLaunch and approve server', () => {
 /** Start the real proxy on a copy of the fake server, send initialize and tools/list, then close. */
 async function startOnce(root: string, policy?: object, configPath?: string, extraEnv: Record<string, string> = {}): Promise<{ code: number; err: string; listed: boolean }> {
   const dir = join(root, '.exorcist');
-  if (policy) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy)); }
+  if (policy) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy)); signPolicyFile(join(dir, 'policy.json')); }
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   const stderr = new PassThrough();

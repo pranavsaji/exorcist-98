@@ -21,7 +21,9 @@ import { checkLaunch, configLabel, launchEntryOf, launchFingerprint, loaderEnvKe
 import type { LaunchCheck, LaunchEntry, LaunchEntryResult, LaunchPin } from './launch.js';
 import { AiReview } from './ai-review.js';
 import type { AiJudge } from './ai-review.js';
-import { macOsAuth, resolveRelease } from './os-auth.js';
+import { resolveRelease } from './os-auth.js';
+import { defaultOsAuth } from './os-auth-platform.js';
+import { ApprovalStore } from './approval.js';
 import type { OsAuth, OsVerdict } from './os-auth.js';
 import { throttle } from './notify.js';
 import type { Notifier } from './notify.js';
@@ -83,6 +85,11 @@ export type ShieldSetupOptions = {
   sessionKey?: string;
   /** How a held Session Guard call is released (EX-027). Default: macOsAuth(), which never prompts under tests or CI. Tests pass a fake. */
   osAuth?: OsAuth;
+  /**
+   * Rewrite request ids so a server cannot answer under another id (MS-1). Default true. Only a test that drives
+   * `prepareShield`'s engine directly with the agent's own ids on both sides turns it off.
+   */
+  strictIds?: boolean;
 };
 
 export type ShieldContext = {
@@ -115,6 +122,7 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   mkdirSync(o.dir, { recursive: true });
   const policy = loadPolicy(policyPath(o.dir));
   if (!policy.ok) { log(policy.error); return FAIL_CLOSED_EXIT; }
+  for (const n of policy.notes) log(n);
   // What this Shield decides, for `exorcist console` (events.ts): decisions,
   // rule ids, names and the Shield's own reasons, never arguments or results.
   const events = process.env['EXORCIST_EVENTS'] === '0' ? null : new EventLog(o.dir, { server: o.server });
@@ -124,6 +132,12 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   };
   const first = loadState(statePath(o.dir));
   if (!first.ok) { log(first.error); return FAIL_CLOSED_EXIT; }
+  const foreignAlerts: Alert[] = [];
+  if (first.foreign) {
+    // MS-2: pins that this user's key did not sign are ignored; every tool is inspected as new.
+    log(`Warning: ${first.foreign}.`);
+    foreignAlerts.push({ time: new Date().toISOString(), server: o.server, ruleId: 'SHIELD', severity: 'medium', message: `Pins not trusted: ${first.foreign}.` });
+  }
   let defs;
   try {
     defs = await loadDefinitions(o.definitionsDir);
@@ -174,7 +188,7 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
     }
   }
 
-  const launchAlerts: Alert[] = [];
+  const launchAlerts: Alert[] = [...foreignAlerts];
   if (o.launch && policy.policy.launchPin !== 'off') {
     const { command, args, cwd } = o.launch;
     const s = serverState(first.state, o.server);
@@ -264,7 +278,8 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
       const m = readMtime();
       if (m !== mtime) {
         const r = loadState(statePath(o.dir));
-        if (r.ok) { cached = r.state; mtime = m; dirty = true; }
+        if (r.ok && r.foreign) { mtime = m; log(`Warning: ${r.foreign}. Using the last good copy.`); }
+        else if (r.ok) { cached = r.state; mtime = m; dirty = true; }
         else log(`${r.error} Using the last good copy.`);
       }
       return cached;
@@ -301,15 +316,26 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   const serverSpec: ServerSpec | undefined = o.launch ? { command: o.launch.command, args: o.launch.args } : o.url ? { url: o.url } : undefined;
 
   // Release of held calls (m6): chosen once. Only the mode and a plain note are logged.
-  const osAuth = o.osAuth ?? macOsAuth();
+  const codeChannel = policy.policy.notify && o.notify ? 'a desktop notification' : undefined;
+  const approvals = new ApprovalStore();
+  const osAuth = o.osAuth ?? defaultOsAuth();
   let release: { mode: 'os' | 'terminal'; note?: string } | undefined;
   if (session) {
-    release = await resolveRelease(policy.policy.sessionRelease, osAuth);
-    log(`Session Guard release: ${release.mode}${release.note ? ` (${release.note})` : ''}.`);
+    const chosen = await resolveRelease(policy.policy.sessionRelease, osAuth);
+    release = { mode: chosen.mode, ...(chosen.note ? { note: chosen.note } : {}) };
+    log(`Session Guard release: ${chosen.mode}${chosen.method ? ` via ${chosen.method}` : ''}${chosen.note ? ` (${chosen.note})` : ''}.`);
+    if (chosen.mode === 'terminal') {
+      log(codeChannel
+        ? `Without a system prompt, a held call is released with a one-time code shown by ${codeChannel} (never to the agent).`
+        : 'Without a system prompt and without a desktop notification there is no out-of-band way to release a held call from a terminal; held calls stay refused.');
+    }
   }
 
   const engine = new ShieldEngine({
     server: o.server, io, policy: policy.policy, defs,
+    strictIds: o.strictIds ?? true,
+    approvals,
+    ...(codeChannel ? { codeChannel } : {}),
     ...(release ? { release } : {}),
     ...(session ? { session } : {}),
     capabilities: { rules: capabilityRules, ...(serverSpec ? { server: serverSpec } : {}) },
@@ -356,6 +382,12 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
       else if (a.type === 'log') log(a.text);
       else if (a.type === 'alert') recordAlert(a.alert);
       else if (a.type === 'verify-owner') verifyOwner(a.ticket, a.reason);
+      else if (a.type === 'show-code') {
+        // The code goes to the desktop notification and nowhere else: not to stderr, the log, the events or the agent.
+        const short = a.digest.slice(0, 12);
+        if (notifier) notifier(`Exorcist 98: code to release a held call (${o.server})`, `One-time code ${a.code} for the call to "${a.tool}" (id ${short}). Type it in your own terminal: exorcist approve call ${short}. Expires in 5 minutes.`);
+        log(`A one-time release code for the held call to "${a.tool}" (id ${short}) was shown in a desktop notification. It is not shown here.`);
+      }
       else if (o.configPath) {
         const r = quarantineServer({ configPath: o.configPath, serverName: o.server, reason: a.reason, vaultDir: vaultPath(o.dir) });
         log(r.ok ? `Quarantined "${o.server}" (vault entry ${r.value.id}). Restore with: exorcist vault restore ${r.value.id}` : `Could not quarantine: ${r.error}`);

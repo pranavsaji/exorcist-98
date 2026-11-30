@@ -9,10 +9,10 @@
  * itself; it never parses data as HTML. The server puts no data in the HTML.
  *
  * The page is a read-only view: it has no form, no button that changes
- * anything and no endpoint to call. A held session is released by a person:
- * in the system prompt (Touch ID or login password) when a Shield runs with
- * `sessionRelease: os`, otherwise with `exorcist approve session <key>` in a
- * real terminal. The page only says which.
+ * anything and no endpoint to call. A held call is released by a person:
+ * in the system prompt (Touch ID, polkit or Windows Hello) when a Shield runs
+ * with `sessionRelease: os`, otherwise with `exorcist approve call <id>` in a
+ * real terminal, using the one-time code shown in a desktop notification. The page only says which.
  */
 
 /** Short names for the rules the console shows most, next to the rule id. */
@@ -392,7 +392,7 @@ const SCRIPT = String.raw`
     if (s.armed || s.cautious) {
       const r = el('p', 'release');
       if (s.release === 'os') kids(r, document.createTextNode('Only you can release it: the Shield opens a system prompt on this computer (Touch ID or your login password) for each held call, and one verification releases that one call only. Nothing is released from a terminal or from this page.'));
-      else kids(r, document.createTextNode('Only you can release it: run '), el('code', null, 'exorcist approve session ' + s.key), document.createTextNode(' in your own terminal. It asks you to confirm. A release given in one server\'s prompt counts for that server only.'));
+      else kids(r, document.createTextNode('Only you can release it, one call at a time: the Shield shows a one-time code in a desktop notification (never to the agent); run '), el('code', null, 'exorcist approve call <id>'), document.createTextNode(' in your own terminal and type it. The release is for that exact call, lasts five minutes and works once.'));
       card.append(r);
     }
     return card;
@@ -434,9 +434,9 @@ const SCRIPT = String.raw`
   }
 
   const RELEASE_TEXT = {
-    terminal: 'a held session is released only by running exorcist approve session <key> in your own terminal.',
-    os: 'a held session is released only in the system prompt on this computer (Touch ID or your login password), never from a terminal command or from this page.',
-    mixed: 'a held session is released in the system prompt (Touch ID or your login password) for Shields set to sessionRelease os, and by running exorcist approve session <key> in your own terminal for the others.',
+    terminal: 'a held call is released only by running exorcist approve call <id> in your own terminal, with the one-time code the Shield showed in a desktop notification.',
+    os: 'a held call is released only in the system prompt on this computer (Touch ID, polkit or Windows Hello), never from a terminal command or from this page.',
+    mixed: 'a held call is released in the system prompt for Shields set to sessionRelease os, and by running exorcist approve call <id> in your own terminal for the others.',
   };
   let state = null;
   function renderState(s) {
@@ -537,7 +537,7 @@ export function consolePage(nonce: string): string {
     <div class="body head-body">
       <p class="lede">What the Shield is doing right now with your agent's MCP tool calls: allowed, held or blocked, by which rule, on which server, and what the Session Guard has seen.</p>
       <span class="conn" id="conn" data-live="false" role="status"><span class="dot" aria-hidden="true"></span><span id="conn-text">CONNECTING</span></span>
-      <div class="readonly" role="note"><strong>Read-only view.</strong><span>Nothing on this page can approve, allow or release anything. Calls held for a host are answered in your agent's approval prompt; <span id="release-how">a held session is released only by running exorcist approve session &lt;key&gt; in your own terminal.</span></span></div>
+      <div class="readonly" role="note"><strong>Read-only view.</strong><span>Nothing on this page can approve, allow or release anything. Calls held for a host are answered in your agent's approval prompt; <span id="release-how">a held call is released only by running exorcist approve call &lt;id&gt; in your own terminal, with the one-time code the Shield showed in a desktop notification.</span></span></div>
       <p class="where">State folder: <span class="mono" id="where"></span><span id="skipped"></span></p>
       <p class="where" id="chain">Event log chain: <span id="chain-badge" class="badge chain-none" role="status" aria-label="Event log chain status"><span class="shape ring" aria-hidden="true"></span>not chained</span> <span class="mono" id="chain-head">no head hash yet</span><span id="chain-why"></span></p>
     </div>

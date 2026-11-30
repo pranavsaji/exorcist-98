@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { loadCapabilityRules, loadDefinitions } from '@exorcist-98/core';
 import { ShieldEngine, readsSensitivePath } from '../engine.js';
 import type { Action } from '../engine.js';
-import { DEFAULT_POLICY, loadPolicy } from '../policy.js';
+import { DEFAULT_POLICY, loadPolicy, signPolicyFile } from '../policy.js';
 import type { Policy } from '../policy.js';
 import {
   FileSessionStore, MAX_FACTS, MemorySessionStore, SESSION_TTL_MS, SessionGuard, assessSession, grantSession, isLauncher,
@@ -501,6 +501,7 @@ describe('EX-027 session key and policy', () => {
     writeFileSync(p, JSON.stringify({ sessionGuard: 'ask' }));
     expect(loadPolicy(p).ok).toBe(false);
     writeFileSync(p, JSON.stringify({ sessionGuard: 'monitor' }));
+    signPolicyFile(p); // m18: a setting that weakens protection counts only in a policy the user signed
     const r = loadPolicy(p);
     expect(r.ok && r.policy.sessionGuard).toBe('monitor');
     expect(DEFAULT_POLICY.sessionGuard).toBe('hold');
