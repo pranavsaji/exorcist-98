@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### m18-fixup4: close the holes in the tool table and the key-folder guard
+
+- **FX4-1.** `docker`, `podman` and `nerdctl` `run`, `create` and `exec` are blocked when they would reach the host (a bind mount, `--privileged`, a host namespace or network, added capabilities, devices, security options, `--volumes-from`, a secret or `.env` value). Named volumes pass and the inner command is still followed. Compose `up`, `run`, `create`, `exec` and `start` are blocked unless the tool is in the user-level `known-programs.json`. `build` with `--secret`, `--ssh` or an outside `--build-context` is blocked.
+- **FX4-2.** kubectl (project kubeconfig, `exec`, `debug`, `cp`, `port-forward`), helm (`--post-renderer`, `HELM_PLUGINS`, `plugin`), terraform and tofu (all but `fmt`, `version`, help), pulumi, cdk, sam and serverless (all but version and help), cloud config files inside the project, local-file installs (brew, apt, dpkg, yum, dnf, apk) and gh extensions, aliases and secret `api --input` are blocked unless listed. A tool in the table with no plan is no longer plain.
+- **FX4-3.** The key-folder guard refuses a tree-wide command on a folder above the key folder (`~`, `~/.config`, `/`), expands globs, follows symlinks to an ancestor and covers Kiro's search tools. `ls ~` stays allowed.
+- **FX4-4.** An unknown global flag before the subcommand is blocked for kubectl, gh, brew, helm, aws, gcloud and az; the key-folder check uses native real paths, ignores case on macOS and Windows, checks every word and the parts of `a:b` specs, and follows `-C`, `--directory`, `--cwd` and `cd`.
+- Changed on purpose: `docker compose up`, `terraform plan`, `terraform apply`, `tofu init` and `kubectl exec` used to pass; they are now blocked unless listed.
+
 ### m18-fixup3: no release path a same-user process can complete
 
 - **FX3-1.** With no system prompt, a held call stays refused on macOS too, as it already did on Linux and Windows. The Shield logs the same plain message everywhere, including how to turn the Session Guard off in the user-level config, and shows no code.

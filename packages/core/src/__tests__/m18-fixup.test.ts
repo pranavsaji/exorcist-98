@@ -116,16 +116,16 @@ describe('FX-4: common developer CLIs', () => {
 
   it('FX-4.1 the benign form of every listed tool is allowed', () => {
     for (const c of [
-      'docker build .', 'docker ps -a', 'docker images', 'docker run --rm alpine ls -la', 'docker compose up -d', 'podman build -t x .',
+      'docker build .', 'docker ps -a', 'docker images', 'docker run --rm alpine ls -la', 'docker compose ps', 'podman build -t x .',
       'kubectl get pods', 'kubectl -n prod get deploy', 'kubectl apply -f k.yaml', 'kubectl logs pod-1', 'helm list', 'helm install web ./chart',
-      'terraform plan', 'terraform apply', 'tofu init', 'aws s3 ls', 'aws sts get-caller-identity', 'gcloud compute instances list', 'az group list',
+      'terraform fmt', 'terraform version', 'tofu version', 'aws s3 ls', 'aws sts get-caller-identity', 'gcloud compute instances list', 'az group list',
       'gh pr list', 'gh issue view 3', 'gh extension list', 'brew install jq', 'brew update', 'apt-get update', 'apt install -y jq', 'sudo apt-get install jq',
     ]) expect(ok(c), c).toBe(true);
   });
 
   it('FX-4.2 a subcommand that runs another command is followed: a plain inner command is allowed', () => {
     for (const c of [
-      'docker run --rm alpine sh -c "echo hi"', 'docker exec -it web ls /app', 'kubectl exec pod-1 -- ls /', 'kubectl exec -n prod pod-1 -c app -- cat /etc/hostname',
+      'docker run --rm alpine sh -c "echo hi"', 'docker exec -it web ls /app', 'kubectl run job --image=alpine -- ls /', 'kubectl run -n prod job --image=alpine -- cat /etc/hostname',
       'aws ecs execute-command --cluster c --task t --command "ls"', 'docker run --rm --entrypoint ls alpine -la',
     ]) expect(ok(c), c).toBe(true);
   });
@@ -183,10 +183,10 @@ describe('FX-4: common developer CLIs', () => {
     const words = (s: string) => { const p = parseShell(s); if (!p.ok) throw new Error('parse'); return (p.commands[0]?.words ?? []).slice(1); };
     expect(devToolPlan('docker', words('docker build .')).kind).toBe('plain');
     expect(devToolPlan('docker', words('docker run alpine ls -la'))).toMatchObject({ kind: 'follow' });
-    expect(devToolPlan('kubectl', words('kubectl exec p -- ls'))).toMatchObject({ kind: 'follow' });
+    expect(devToolPlan('kubectl', words('kubectl run j --image=a -- ls'))).toMatchObject({ kind: 'follow' });
     expect(devToolPlan('kubectl', words('kubectl exec p ls')).kind).toBe('reject');
     expect(devToolPlan('aws', words('aws ssm send-command --x y')).kind).toBe('reject');
-    expect(devToolPlan('terraform', words('terraform plan')).kind).toBe('plain');
+    expect(devToolPlan('terraform', words('terraform fmt')).kind).toBe('plain');
   });
 });
 

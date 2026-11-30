@@ -140,8 +140,9 @@ describe('FX-4: guard-run-scripts lets ordinary tools through and names the unkn
     return { code, err: o.err.join('\n') };
   };
 
-  it('FX-4.1 the four commands of the review pass', () => {
-    for (const c of ['docker build .', 'kubectl get pods', 'terraform plan', 'brew install jq']) expect(run(c).code, c).toBe(0);
+  it('FX-4.1 the four commands of the review pass (terraform plan loads project code, so FX4-2 blocks it; fmt stays plain)', () => {
+    for (const c of ['docker build .', 'kubectl get pods', 'terraform fmt', 'brew install jq']) expect(run(c).code, c).toBe(0);
+    expect(run('terraform plan').code).toBe(2);
   });
 
   it('FX-4.2 a code-running form is blocked when it cannot be followed', () => {

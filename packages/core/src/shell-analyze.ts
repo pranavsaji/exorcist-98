@@ -16,10 +16,10 @@ import { basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { parseShell } from './shell-parse.js';
 import type { RawCommand, Redirect, SWord } from './shell-parse.js';
-import { DEV_TOOLS, devToolPlan, userKnownPrograms } from './dev-tools.js';
+import { DEV_TOOLS, devToolPlan, unknownProgramReason, userKnownPrograms } from './dev-tools.js';
 
 /** Where the user's own list of extra programs lives, for the block message. */
-export const KNOWN_PROGRAMS_HINT = '~/.config/exorcist-98/known-programs.json (a JSON list of program names, or EXORCIST_USER_DIR/known-programs.json)';
+export { KNOWN_PROGRAMS_HINT } from './dev-tools.js';
 
 export type { SWord, Redirect } from './shell-parse.js';
 export type Exec = {
@@ -158,7 +158,7 @@ function pushExec(ctx: Ctx, f: Frame, words: readonly SWord[], rawProg: string):
   const known = local || KNOWN_PROGRAMS.has(prog) || DEV_TOOLS.has(prog) || userKnownPrograms().has(prog);
   if (!known && ctx.mode === 'agent' && ctx.lenient === 0) {
     const p = prog.slice(0, 40);
-    reject(`"${p}" is a program the guard does not know. If you trust it, add "${p}" to the list of programs in your own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`, FIX_RUN_FILE);
+    reject(unknownProgramReason(p), FIX_RUN_FILE);
   }
   ctx.execs.push({
     prog: local ? progName(rawProg) : prog, rawProg, args: words.slice(1), env: { ...f.env }, redirects: f.redirects,
@@ -349,7 +349,7 @@ function resolveWords(words: readonly SWord[], f: Frame, ctx: Ctx): void {
   if (prog === 'git') checkGit(words.slice(1), ctx);
   checkSpecial(prog, f, words, ctx);
   if (ctx.mode === 'agent' && DEV_TOOLS.has(prog)) {
-    const plan = devToolPlan(prog, words.slice(1));
+    const plan = devToolPlan(prog, words.slice(1), { env: f.env });
     if (plan.kind === 'reject') reject(plan.reason, FIX_SIMPLE);
     pushExec(ctx, f, words, raw);
     if (plan.kind === 'follow' || plan.kind === 'follow-string') {
