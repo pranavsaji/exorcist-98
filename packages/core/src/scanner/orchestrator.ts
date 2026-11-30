@@ -104,10 +104,11 @@ export async function trifectaReport(
  * distinct parent path (the key is the path up to and including the segment);
  * the finding's file is that relative path, at line 1, column 1.
  */
-export async function* pathNameFindings(root: string, def: VirusDefinition): AsyncIterable<SignatureFinding> {
+export async function* pathNameFindings(root: string, def: VirusDefinition, ignore?: (rel: string) => boolean): AsyncIterable<SignatureFinding> {
   const seen = new Set<string>();
   try {
     for await (const p of walkPaths(root)) {
+      if (ignore?.(p.rel)) continue;
       const segments = p.rel.split('/');
       for (let i = 0; i < segments.length; i++) {
         const prefix = segments.slice(0, i + 1).join('/');
@@ -184,6 +185,7 @@ export async function* scanRepo(
   const ex026 = defs.find((d) => d.id === 'EX-026');
   const ex036 = defs.find((d) => d.id === 'EX-036' && d.enabled !== false && d.match.analysis === 'lifecycle-scripts');
   for await (const file of walkRepo(root, options.maxFileSizeBytes)) {
+    if (options.ignore?.(file.rel)) continue;
     yield { type: 'file', file };
 
     if (file.tooLarge) {
@@ -254,7 +256,7 @@ export async function* scanRepo(
   // EX-029: the names of every walked path, each distinct path segment once.
   const ex029 = defs.find((d) => d.id === 'EX-029' && d.enabled !== false && d.match.analysis === 'path-names');
   if (ex029) {
-    for await (const finding of pathNameFindings(root, ex029)) {
+    for await (const finding of pathNameFindings(root, ex029, options.ignore)) {
       findingsTotal++;
       yield { type: 'finding', finding };
     }

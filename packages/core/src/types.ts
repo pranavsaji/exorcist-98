@@ -172,4 +172,12 @@ export type ScanOptions = {
    * uploaded or MCP-server scans; there the vault folder is ordinary files.
    */
   trustVault?:       boolean;
+  /**
+   * A skip list owned by the caller (the web server for its own demo folder):
+   * a file for which this returns true is not read, scanned or counted, and its
+   * name is not checked. It is code the caller passes in, never a file read
+   * from the scanned repository, so a repository cannot ask to be skipped
+   * (m18-web, WB-8).
+   */
+  ignore?:           (rel: string) => boolean;
 };

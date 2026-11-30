@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { HauntedHouseMap } from './HauntedHouseMap';
 import { SeverityBadge } from './SeverityBadge';
 import { plainFor } from '@/lib/plain';
 import { SEVERITY_ORDER, sortFindings } from '@/lib/severity';
+import { revealName } from '@/lib/snippet';
+import { visibleRange } from '@/lib/virtual';
 import type { FindingEntry } from '@/lib/scan-state';
 import type { HauntedMapMsg } from '@/lib/protocol';
 
@@ -49,7 +51,28 @@ export function ResultsWindow({ findings, selectedId, onSelect, scanDone = false
   );
 }
 
+/** Height of one row in the threat list. Fixed, so the list can draw only the rows in view (WB-9). */
+export const ROW_HEIGHT = 64;
+const LIST_HEIGHT = 320;
+
 function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props) {
+  const [scrollTop, setScrollTop] = useState(0);
+  // One row per rule and line: several hits on the same line are one problem.
+  const { sorted, counted, counts } = useMemo(() => {
+    const groups = new Map<string, { entry: FindingEntry; count: number }>();
+    for (const e of findings) {
+      const key = `${e.finding.ruleId}|${e.finding.severity}|${e.finding.file}|${e.finding.line}`;
+      const g = groups.get(key);
+      if (g) g.count++;
+      else groups.set(key, { entry: e, count: 1 });
+    }
+    return {
+      counted: new Map([...groups.values()].map((g) => [g.entry.id, g.count])),
+      sorted: sortFindings([...groups.values()].map((g) => ({ ...g.entry, ...g.entry.finding }))),
+      counts: SEVERITY_ORDER.map((s) => ({ s, n: findings.filter((e) => e.finding.severity === s).length })).filter((c) => c.n > 0),
+    };
+  }, [findings]);
+
   if (findings.length === 0) {
     return (
       <p className="m-0 p-2 text-sm">
@@ -59,20 +82,7 @@ function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props)
       </p>
     );
   }
-  // One row per rule and line: several hits on the same line are one problem.
-  const groups = new Map<string, { entry: FindingEntry; count: number }>();
-  for (const e of findings) {
-    const key = `${e.finding.ruleId}|${e.finding.severity}|${e.finding.file}|${e.finding.line}`;
-    const g = groups.get(key);
-    if (g) g.count++;
-    else groups.set(key, { entry: e, count: 1 });
-  }
-  const counted = new Map([...groups.values()].map((g) => [g.entry.id, g.count]));
-  const sorted = sortFindings([...groups.values()].map((g) => ({ ...g.entry, ...g.entry.finding })));
-  const counts = SEVERITY_ORDER.map((s) => ({
-    s,
-    n: findings.filter((e) => e.finding.severity === s).length,
-  })).filter((c) => c.n > 0);
+  const { start, end } = visibleRange(scrollTop, LIST_HEIGHT, ROW_HEIGHT, sorted.length);
 
   return (
     <div className="flex flex-col gap-2">
@@ -80,25 +90,31 @@ function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props)
         {findings.length} threat{findings.length === 1 ? '' : 's'} found:{' '}
         {counts.map((c) => `${c.n} ${c.s}`).join(', ')}
       </p>
-      <ul className="bevel-in m-0 max-h-80 list-none overflow-auto p-1" aria-label="Threats found, worst first">
-        {sorted.map((e) => {
+      <ul
+        className="bevel-in m-0 list-none overflow-auto p-1"
+        style={{ maxHeight: LIST_HEIGHT, paddingTop: 4 + start * ROW_HEIGHT, paddingBottom: 4 + (sorted.length - end) * ROW_HEIGHT }}
+        aria-label="Threats found, worst first"
+        data-testid="threat-list"
+        onScroll={(ev) => setScrollTop(ev.currentTarget.scrollTop)}
+      >
+        {sorted.slice(start, end).map((e) => {
           const plain = plainFor(e.finding.ruleId, e.finding.title);
           const selected = e.id === selectedId;
           return (
             <li key={e.id}>
               <button
                 type="button"
-                className="flex w-full flex-col gap-1 border-b border-shade/40 px-2 py-2 text-left hover:bg-hilite"
+                className="flex w-full flex-col gap-1 overflow-hidden border-b border-shade/40 px-2 py-2 text-left hover:bg-hilite"
                 aria-current={selected ? 'true' : undefined}
-                style={selected ? { background: '#f4f0fa', fontWeight: 700 } : undefined}
+                style={{ height: ROW_HEIGHT, ...(selected ? { background: '#f4f0fa', fontWeight: 700 } : {}) }}
                 onClick={() => onSelect(e.id)}
               >
-                <span className="flex flex-wrap items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 overflow-hidden">
                   <SeverityBadge severity={e.finding.severity} />
-                  <span className="text-sm font-semibold">{plain.headline}</span>
+                  <span className="truncate text-sm font-semibold">{plain.headline}</span>
                 </span>
-                <span className="font-mono text-xs">
-                  {e.finding.file}:{e.finding.line} &middot; {e.finding.ruleId}
+                <span className="truncate font-mono text-xs">
+                  {revealName(e.finding.file)}:{e.finding.line} &middot; {e.finding.ruleId}
                   {(counted.get(e.id) ?? 1) > 1 && ` \u00b7 ${counted.get(e.id)} places on this line`}
                 </span>
               </button>

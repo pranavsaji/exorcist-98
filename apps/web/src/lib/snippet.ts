@@ -22,6 +22,16 @@ export function revealHidden(text: string): string {
   );
 }
 
+/**
+ * A scanned file name with every format and control character (bidi
+ * overrides, zero-width and tag characters, soft hyphens, line breaks) shown
+ * as [U+XXXX], so a name cannot hide anything or reorder itself on screen
+ * (WB-5). Plain letters, digits and ordinary Unicode text are unchanged.
+ */
+export function revealName(name: string): string {
+  return name.replace(/[\p{Cf}\p{Cc}\u2028\u2029]/gu, (c) => `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}]`);
+}
+
 type Range = { start: number; end: number };
 
 function resolveRange(original: string, start: number, span: string, lineStart: number, lineEnd: number): Range | null {

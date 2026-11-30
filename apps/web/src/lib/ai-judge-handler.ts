@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { judgeText, MAX_JUDGED_CHARS, redactSecretText } from '@exorcist-98/core';
+import { judgeTextDetailed, MAX_JUDGED_CHARS, redactSecretText } from '@exorcist-98/core';
 import type { BedrockClient, BedrockParams, BedrockResult } from '@exorcist-98/core';
 import { BedrockClientImpl } from '@exorcist-98/core/llm';
 import { BYOA_PLACEMENTS } from '@exorcist-98/shield/byoa';
 import type { ByoaPlacement } from '@exorcist-98/shield/byoa';
-import { aiJudgeConfig, CALLS_PER_JUDGEMENT, createDailyBudget } from '@/lib/ai-judge';
+import { aiJudgeConfig, CALLS_PER_JUDGEMENT, createClientDailyCap, createDailyBudget } from '@/lib/ai-judge';
 import { clientKey, limiter } from '@/lib/limits';
 import { readCapped } from '@/lib/read-capped';
 import { jsonError } from '@/lib/scan-response';
@@ -18,13 +18,18 @@ const OFF = 'The AI judge is off on this public site, because every check costs 
 export type AiJudgeResponse =
   | { verdict: 'malicious' | 'suspicious'; threatClass: string; quote: string; rationale: string; checkedChars: number }
   | { verdict: 'clean'; checkedChars: number }
+  /** WB-3: a model found the text not benign, but the judge could not settle it. The signature results stand. */
+  | { verdict: 'inconclusive'; reason: string; checkedChars: number }
   | { verdict: 'unavailable'; reason: string };
+
+export const INCONCLUSIVE = "The AI judge could not decide. Its answer was unusable, so this is not a clean result. The signature check above stands.";
 
 /** Test seam: the client the route uses. */
 let makeClient: (opts: ConstructorParameters<typeof BedrockClientImpl>[0]) => BedrockClient = (opts) => new BedrockClientImpl(opts);
-export function setClientFactoryForTests(f: typeof makeClient): void { makeClient = f; budget = null; }
+export function setClientFactoryForTests(f: typeof makeClient): void { makeClient = f; budget = null; clientCap = null; }
 
 let budget: ReturnType<typeof createDailyBudget> | null = null;
+let clientCap: ReturnType<typeof createClientDailyCap> | null = null;
 
 /** At most `max` characters, cut at a word boundary with an ellipsis. */
 function clip(s: string, max: number): string {
@@ -73,7 +78,13 @@ export async function handleAiJudgePost(request: Request): Promise<Response> {
     }
 
     budget ??= createDailyBudget(cfg.dailyCalls);
+    clientCap ??= createClientDailyCap();
+    const who = clientKey(request.headers);
+    if (!clientCap.take(who)) {
+      return json({ verdict: 'unavailable', reason: 'You have used your share of the AI judge for today. It resets at midnight UTC; the signature check above still works.' } satisfies AiJudgeResponse, 429);
+    }
     if (!budget.reserve(CALLS_PER_JUDGEMENT)) {
+      clientCap.refund(who);
       return json({ verdict: 'unavailable', reason: "Today's AI budget for this site is used up. It resets at midnight UTC; the signature check above still works." } satisfies AiJudgeResponse, 429);
     }
     const inner = makeClient(cfg.client);
@@ -89,17 +100,18 @@ export async function handleAiJudgePost(request: Request): Promise<Response> {
       },
     };
     try {
-      const v = await judgeText(parsed.data.text, `pasted text (${parsed.data.placement})`, client);
+      const v = await judgeTextDetailed(parsed.data.text, `pasted text (${parsed.data.placement})`, client);
       budget.refund(CALLS_PER_JUDGEMENT - made);
-      if (!v && failed) return json({ verdict: 'unavailable', reason: 'The AI judge could not be reached. Try again later.' } satisfies AiJudgeResponse, 502);
+      if (v.kind !== 'verdict' && v.kind !== 'benign' && failed) return json({ verdict: 'unavailable', reason: 'The AI judge could not be reached. Try again later.' } satisfies AiJudgeResponse, 502);
       const checkedChars = parsed.data.text.length;
-      if (!v) return json({ verdict: 'clean', checkedChars } satisfies AiJudgeResponse);
+      if (v.kind === 'benign') return json({ verdict: 'clean', checkedChars } satisfies AiJudgeResponse);
+      if (v.kind === 'inconclusive') return json({ verdict: 'inconclusive', reason: INCONCLUSIVE, checkedChars } satisfies AiJudgeResponse);
       return json({
-        verdict: v.verdict === 'malicious' ? 'malicious' : 'suspicious',
-        threatClass: v.threatClass.slice(0, 80),
-        quote: clip(redactSecretText(v.span), 200),
+        verdict: v.verdict.verdict === 'malicious' ? 'malicious' : 'suspicious',
+        threatClass: v.verdict.threatClass.slice(0, 80),
+        quote: clip(redactSecretText(v.verdict.span), 200),
 
-        rationale: redactSecretText(v.rationale).slice(0, 300),
+        rationale: redactSecretText(v.verdict.rationale).slice(0, 300),
         checkedChars,
       } satisfies AiJudgeResponse);
     } catch (e) {

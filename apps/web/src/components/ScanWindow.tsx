@@ -8,6 +8,7 @@ import { SkullIcon } from './Icons';
 import { parseGithubUrl } from '@/lib/github';
 import { overallLevel } from '@/lib/severity';
 import type { ScanState } from '@/lib/scan-state';
+import { MAX_LOG_LINES } from '@/lib/scan-state';
 
 type Props = {
   state:         ScanState;
@@ -204,7 +205,7 @@ export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCance
             tabIndex={0}
           >
             {state.log.length === 0 && <div className="info">&gt; waiting for a scan...</div>}
-            {state.log.map((line) => (
+            {state.log.slice(-MAX_LOG_LINES).map((line) => (
               <div key={line.id} className={line.kind}>
                 &gt; {line.text}
               </div>

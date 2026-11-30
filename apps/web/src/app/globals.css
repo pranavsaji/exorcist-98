@@ -1445,3 +1445,78 @@ html[data-boot="on"] .boot {
 .taskbar-windows::-webkit-scrollbar {
   display: none;
 }
+
+/* ── Accessibility media (W-015, WB-10) ────────────────────────────────── */
+/* Forced colours (Windows high contrast) removes our colours. Every meaning
+   here also has text or a shape, so what is left is making the edges, the
+   highlight and the progress bar use the system colours. */
+@media (forced-colors: active) {
+  .btn,
+  .chip,
+  .field,
+  .win,
+  .bevel-in,
+  .bevel-out,
+  .summary,
+  .next-block,
+  .log {
+    border: 1px solid CanvasText;
+    forced-color-adjust: auto;
+  }
+  .sev,
+  .lab-tag,
+  .map-auto {
+    border: 1px solid CanvasText;
+  }
+  mark.hit {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .progress-fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .gauge-seg[data-current="true"] .gauge-box {
+    outline: 3px solid Highlight;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* A person who asks for more contrast gets the darkest text we have and no
+   dimmed items. */
+@media (prefers-contrast: more) {
+  .gauge-label,
+  .summary-kicker,
+  .guide-count,
+  .hero-more-title,
+  .summary-threat-where,
+  .btn:disabled,
+  .zip-label[data-disabled="true"] {
+    color: #120b22;
+  }
+  .summary-counts li[data-zero="true"] {
+    opacity: 1;
+  }
+  .lab-diff-ctx {
+    color: #d9d0ec;
+  }
+  .desk-scanlines,
+  .desk-fog,
+  .desk-vignette {
+    display: none;
+  }
+}
+
+/* The "possessed" glitch (a shake and a hue change) never runs for a person
+   who asks for less motion; the colour of the threat is still shown. */
+@media (prefers-reduced-motion: reduce) {
+  main[data-possessed="true"],
+  main[data-possessed="true"]::after,
+  .progress[data-possessed="true"],
+  .map-ghost {
+    animation: none;
+  }
+}

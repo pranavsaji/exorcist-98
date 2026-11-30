@@ -1,6 +1,7 @@
 import { SeverityBadge } from './SeverityBadge';
 import { displayMessage } from '@exorcist-98/core/browser';
 import { plainFor } from '@/lib/plain';
+import { revealName } from '@/lib/snippet';
 import type { FindingEntry } from '@/lib/scan-state';
 
 const ROW_1 = 'ABCDEFGHIJKLM'.split('');
@@ -102,12 +103,12 @@ export function FindingDetail({ entry }: { entry: FindingEntry | null }) {
       <section aria-labelledby={`where-${entry.id}`}>
         <h4 id={`where-${entry.id}`} className="m-0 font-bold">Where it is</h4>
         <p className="m-0 font-mono text-xs">
-          {f.file} &middot; line {f.line}, column {f.col}
+          {revealName(f.file)} &middot; line {f.line}, column {f.col}
         </p>
         {snippet.lines.length > 0 ? (
           <pre
             className="log mt-1 max-h-56 whitespace-pre-wrap break-words"
-            aria-label={`Code around line ${f.line} of ${f.file}`}
+            aria-label={`Code around line ${f.line} of ${revealName(f.file)}`}
             tabIndex={0}
           >
             {snippet.lines.map((l) => (

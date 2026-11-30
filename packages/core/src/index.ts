@@ -59,8 +59,8 @@ export { isGateFile, gateRole, gateFindings, isBlocking, tooLargeFinding, render
 export type { GateThreshold } from './gate.js';
 export { AGENT_FILE_HARD_LIMIT } from './walker.js';
 export { isTimeoutFinding } from './scanner/signature-engine.js';
-export { judgeText, locateQuote, MAX_JUDGED_CHARS } from './scanner/heuristic-engine.js';
-export type { TextVerdict } from './scanner/heuristic-engine.js';
+export { judgeText, judgeTextDetailed, locateQuote, MAX_JUDGED_CHARS } from './scanner/heuristic-engine.js';
+export type { TextVerdict, TextJudgement } from './scanner/heuristic-engine.js';
 export type { BedrockClient, BedrockParams, BedrockResult } from './types.js';
 
 export type { ScanOptions, ScanEvent, ScanStats } from './types.js';
@@ -75,7 +75,7 @@ export { walkRepo, classifyFile, walkPaths } from './walker.js';
 export type { WalkedPath } from './walker.js';
 export { checkPathSegment, escapePathSpan, nameWords, MAX_PATH_SPAN } from './path-names.js';
 export type { PathNameHit } from './path-names.js';
-export { readZip, DEFAULT_ZIP_LIMITS } from './remote/zip.js';
+export { readZip, readZipAsync, DEFAULT_ZIP_LIMITS } from './remote/zip.js';
 export type { ZipLimits, ZipResult } from './remote/zip.js';
 export { BUNDLED_DEFINITIONS_VERSION, BUNDLED_DEFINITIONS_DATE } from './definitions/version.js';
 export {

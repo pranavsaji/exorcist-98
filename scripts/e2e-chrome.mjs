@@ -387,6 +387,28 @@ await step('axe scan: home after scan (results + detail open)', async () => {
   return `${r.violations.length} violation types`;
 });
 
+// W-015 / WB-10: the same page under forced colours, more contrast and reduced motion
+// (the "possessed" glitch must not run). Needs Chrome; not run by the unit tests.
+await step('axe scan: forced-colors, more-contrast and reduced-motion media', async () => {
+  const out = [];
+  for (const [label, media] of [
+    ['forced-colors', { forcedColors: 'active' }],
+    ['more-contrast', { contrast: 'more' }],
+    ['reduced-motion', { reducedMotion: 'reduce' }],
+  ]) {
+    await page.emulateMedia(media);
+    const r = await axe(`home-${label}`);
+    axeReports.push(r);
+    if (label === 'reduced-motion') {
+      const anim = await page.evaluate(() => getComputedStyle(document.querySelector('main')).animationName);
+      if (anim !== 'none') throw new Error('the possessed glitch still animates under reduced motion: ' + anim);
+    }
+    out.push(`${label}: ${r.violations.length}`);
+  }
+  await page.emulateMedia({ forcedColors: 'none', contrast: 'no-preference', reducedMotion: 'no-preference' });
+  return out.join(', ');
+});
+
 await step('keyboard: Tab moves focus and a visible focus ring is drawn', async () => {
   // A fresh desktop. (Reloading would re-run the scan: the address bar now holds ?demo=haunted.)
   await page.goto(BASE, { waitUntil: 'networkidle' });

@@ -94,8 +94,16 @@ export function AiJudgePanel({ placement, text }: { placement: string; text: str
   );
 }
 
-function AiAnswer({ a }: { a: AiJudgeResponse }) {
+export function AiAnswer({ a }: { a: AiJudgeResponse }) {
   if (a.verdict === 'unavailable') return <p className="m-0 mt-1 font-semibold">{a.reason}</p>;
+  if (a.verdict === 'inconclusive') {
+    return (
+      <p className="m-0 mt-1" data-ai-verdict="inconclusive">
+        <strong>The AI judge could not decide.</strong> Its answer was unusable, so this is not a clean result and
+        not a verdict. The signature results above stand.
+      </p>
+    );
+  }
   if (a.verdict === 'clean') {
     return (
       <p className="m-0 mt-1" data-ai-verdict="clean">

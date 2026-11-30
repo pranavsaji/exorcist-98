@@ -1,5 +1,6 @@
 import { plainFor } from './plain';
 import { SEVERITY_INFO } from './severity';
+import { revealName } from './snippet';
 import type { HauntedMapMsg, PatchEvent, ScanEventMsg, Snippet, WebFinding, WebScanStats } from './protocol';
 
 export type LogKind = 'info' | 'file' | 'threat' | 'error';
@@ -26,6 +27,7 @@ export type ScanState = {
   nextId:        number;
 };
 
+/** Lines of the log kept when the log is full (file and info lines go first; threats never do). */
 export const MAX_LOG_LINES = 400;
 
 export const initialScanState: ScanState = {
@@ -60,10 +62,22 @@ function addLog(state: ScanState, kind: LogKind, text: string): Pick<ScanState, 
   }
   const line: LogLine = { id: state.nextId, kind, text };
   const log = [...state.log, line];
-  return {
-    log: log.length > MAX_LOG_LINES ? log.slice(-MAX_LOG_LINES) : log,
-    nextId: state.nextId + 1,
-  };
+  return { log: trimLog(log), nextId: state.nextId + 1 };
+}
+
+/**
+ * Keep the log bounded without losing a finding (WB-9): when it is over
+ * MAX_LOG_LINES, the oldest file and info lines go first. Threat and error
+ * lines stay, so a noisy repository's log is complete (the list of findings
+ * is kept whole in any case).
+ */
+function trimLog(log: LogLine[]): LogLine[] {
+  let drop = log.length - MAX_LOG_LINES;
+  if (drop <= 0) return log;
+  return log.filter((l) => {
+    if (drop > 0 && (l.kind === 'file' || l.kind === 'info')) { drop--; return false; }
+    return true;
+  });
 }
 
 export function scanReducer(state: ScanState, action: ScanAction): ScanState {
@@ -92,13 +106,13 @@ export function scanReducer(state: ScanState, action: ScanAction): ScanState {
           return {
             ...state,
             filesSeen: state.filesSeen + 1,
-            ...addLog(state, 'file', `scanning ${ev.rel}`),
+            ...addLog(state, 'file', `scanning ${revealName(ev.rel)}`),
           };
         case 'finding': {
           const f = ev.finding;
           const entry: FindingEntry = { id: state.nextId, finding: f, snippet: ev.snippet };
           const headline = plainFor(f.ruleId, f.title).headline;
-          const text = `[${SEVERITY_INFO[f.severity].label}] ${f.ruleId} ${f.file}:${f.line}  ${headline}`;
+          const text = `[${SEVERITY_INFO[f.severity].label}] ${f.ruleId} ${revealName(f.file)}:${f.line}  ${headline}`;
           const logged = addLog({ ...state, nextId: state.nextId + 1 }, 'threat', text);
           return {
             ...state,
@@ -111,7 +125,7 @@ export function scanReducer(state: ScanState, action: ScanAction): ScanState {
           return {
             ...state,
             notice: ev.file === '' ? ev.message : state.notice,
-            ...addLog(state, 'error', ev.file === '' ? ev.message : `could not read ${ev.file}`),
+            ...addLog(state, 'error', ev.file === '' ? ev.message : `could not read ${revealName(ev.file)}`),
           };
         case 'map': {
           const n = ev.map.configs.length;

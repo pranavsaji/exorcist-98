@@ -81,7 +81,9 @@ The 90s gave everyone the EICAR test file. Paste any text, say where your agent 
 
 ![Signatures say CLEAN; the AI judge calls it credential exfiltration and quotes the sentence](media/ai-judge.png)
 
-The AI judge on the public site is off unless the operator turns it on, with per-visitor limits and a daily call budget ([`docs/WEB_AI.md`](WEB_AI.md)); when it is off, the panel says so and how to run it yourself.
+The AI judge on the public site is off unless the operator turns it on, with per-visitor limits, a per-visitor daily cap and a daily call budget ([`docs/WEB_AI.md`](WEB_AI.md)); when it is off, the panel says so and how to run it yourself. When a model calls the text suspicious but the judge's answer cannot be used (it does not parse, or its quote is not in your text), the page says the AI judge could not decide and that the signature results stand; it never turns that into "clean".
+
+**How the public site protects itself (m18-web).** Every page gets a fresh script nonce from a middleware, so the Content-Security-Policy needs no `'unsafe-inline'` for scripts (every page is rendered on demand because of it). Request bodies are capped (2 KB for `/api/scan`, read only after a rate-limit slot is taken), an IPv6 visitor is limited by its /64, and a full table never resets a visitor who is still limited. A ZIP whose entries overlap or reuse one local file is refused before anything is inflated, every inflated byte counts toward the 100 MB cap, and the reader yields to the event loop between entries. The scan sends every finding (there is no cap and no truncation notice); the browser keeps them all and draws only the rows in view. File names that hide characters (bidi overrides, zero-width, tag and control characters) are shown as `[U+XXXX]` everywhere the page prints them. The Haunted Repo's own README and test helpers are skipped by the engine through a server-owned `ignore` option, never through a file in a scanned repository.
 
 ### Field Report
 
@@ -267,7 +269,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 
 ## Measured, not claimed
 
-- **Tests:** <!--f:tests-->2,945<!--/f--> tests in <!--f:testFiles-->199<!--/f--> files (unit, <!--f:propertyTests-->221<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->45<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
+- **Tests:** <!--f:tests-->3,035<!--/f--> tests in <!--f:testFiles-->202<!--/f--> files (unit, <!--f:propertyTests-->223<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->45<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
 - **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->54<!--/f--> of <!--f:benchmarkAttacks-->54<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->48<!--/f--> of <!--f:benchmarkBenign-->48<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.

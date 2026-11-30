@@ -7,15 +7,18 @@ import { plainFor } from '@/lib/plain';
 
 export const dynamic = 'force-dynamic';
 
-type Props = { params: { id: string } };
+// Next 15: params is a Promise.
+type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const def = await getDefinition(params.id);
+  const { id } = await params;
+  const def = await getDefinition(id);
   return { title: def ? `${def.id} ${def.title} | Exorcist 98` : 'Not found | Exorcist 98' };
 }
 
 export default async function ThreatPage({ params }: Props) {
-  const def = await getDefinition(params.id);
+  const { id } = await params;
+  const def = await getDefinition(id);
   if (!def) notFound();
 
   const plain = plainFor(def.id, def.title);
