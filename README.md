@@ -41,7 +41,7 @@ Two plain-words terms used below:
 | **Disinfect** | One patch for every safe mechanical fix, with an exact backup in the Quarantine Vault. | `exorcist exorcise` |
 
 What changed lately:
-- **New in 0.3.2:** EX-037 catches an order that asks the agent to keep what it did from the user, EX-030 catches a "trust every command" wildcard, our own docs no longer scan as attacks, and three ways around the 0.3.1 checks are closed (`sh -c`, `node -r`, very long file lists) ([`docs/KIRO_UNDER_ATTACK.md`](docs/KIRO_UNDER_ATTACK.md)).
+- **New in 0.3.3:** the Kiro hooks fail closed (a shell command runs only when the guard understands all of it), the scan reads hook prompts, symlinks, UTF-16, project settings that run code, look-alike letters and terminal escapes, a repository can no longer hide its own findings, and the Shield signs its pins and policy and releases a held call only through the system prompt ([`docs/CHANGELOG.md`](docs/CHANGELOG.md)).
 - **New in 0.3.1:** EX-036 follows `pretest`, `postinstall` and other automatic package scripts into the file they run, and two new hooks block `npm test` or `npm install` when that file sends secrets out (`guard-run-scripts`) and scan files read through `cat`, `head` or `grep` (`guard-shell-read`); both are on under `init --kiro` ([`docs/KIRO_UNDER_ATTACK.md`](docs/KIRO_UNDER_ATTACK.md)).
 - **New in 0.3.0:** rules for an agent rewriting its own settings or hiding orders in page metadata (EX-030 to EX-035) with two hooks that block a web fetch or file write carrying a `.env` value ([`docs/INCIDENTS.md`](docs/INCIDENTS.md)), `init --kiro --sandbox`, a hash-chained Shield log with `exorcist verify-log`, and redacted Kiro session evidence ([`docs/KIRO_EVIDENCE.md`](docs/KIRO_EVIDENCE.md)).
 - **New in 0.2.0:** `exorcist gate` (a Kiro `Stop` hook that fails on a new high or critical finding in an agent file), `exorcist baseline` with `scan --baseline`, and rules for the published Kiro attacks (EX-028, EX-029) ([`docs/REFERENCE.md`](docs/REFERENCE.md#in-your-editor-and-your-ci)).
@@ -57,13 +57,13 @@ Only what is published today:
 
 | What | Where | How |
 |---|---|---|
-| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.3.2 | `npx -y @exorcist-98/cli scan .` |
-| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.3.2 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
+| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.3.3 | `npx -y @exorcist-98/cli scan .` |
+| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.3.3 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
 | Editor extension | [Open VSX `exorcist-98.exorcist-98-kiro`](https://open-vsx.org/extension/exorcist-98/exorcist-98-kiro) | `kiro --install-extension exorcist-98.exorcist-98-kiro` |
 | GitHub Action | this repository | `uses: pranavsaji/exorcist-98@main` |
 | Kiro Power | this repository, [`power/`](power) | Powers panel, *Add Custom Power*, *Import power from a repository URL*: `https://github.com/pranavsaji/exorcist-98/tree/main/power` |
 
-Npm has 0.3.2, published on 2026-11-29 from CI with npm provenance, the same version as this repository. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
+Npm has 0.3.3, published on 2026-11-29 from CI with npm provenance, the same version as this repository. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
 
 ## Built with Kiro
 
