@@ -16,7 +16,7 @@ import { basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { parseShell } from './shell-parse.js';
 import type { RawCommand, Redirect, SWord } from './shell-parse.js';
-import { DEV_TOOLS, devToolPlan, unknownProgramReason, userKnownPrograms } from './dev-tools.js';
+import { DEV_TOOLS, devToolPlan, envAssignRisk, unknownProgramReason, userKnownPrograms } from './dev-tools.js';
 
 /** Where the user's own list of extra programs lives, for the block message. */
 export { KNOWN_PROGRAMS_HINT } from './dev-tools.js';
@@ -122,7 +122,7 @@ export function progName(raw: string): string {
 const wordsText = (ws: readonly SWord[]): string[] => ws.map((w) => w.text);
 const anyDynamic = (ws: readonly SWord[]): boolean => ws.some((w) => w.dynamic);
 
-type Ctx = { mode: AnalyzeMode; execs: Exec[]; depth: number; lenient: number };
+type Ctx = { mode: AnalyzeMode; execs: Exec[]; depth: number; cwd?: string };
 type Frame = {
   env: Record<string, string>; redirects: Redirect[]; cmd: RawCommand;
   stdinText: string | null; stdinOther: boolean; via: string[]; argsFromStdin: boolean;
@@ -156,7 +156,7 @@ function pushExec(ctx: Ctx, f: Frame, words: readonly SWord[], rawProg: string):
   const prog = progName(rawProg);
   const local = rawProg.includes('/') && !SYSTEM_DIRS.some((d) => rawProg.startsWith(d)) && !/(^|\/)node_modules\/\.bin\//.test(rawProg);
   const known = local || KNOWN_PROGRAMS.has(prog) || DEV_TOOLS.has(prog) || userKnownPrograms().has(prog);
-  if (!known && ctx.mode === 'agent' && ctx.lenient === 0) {
+  if (!known && ctx.mode === 'agent') {
     const p = prog.slice(0, 40);
     reject(unknownProgramReason(p), FIX_RUN_FILE);
   }
@@ -349,17 +349,11 @@ function resolveWords(words: readonly SWord[], f: Frame, ctx: Ctx): void {
   if (prog === 'git') checkGit(words.slice(1), ctx);
   checkSpecial(prog, f, words, ctx);
   if (ctx.mode === 'agent' && DEV_TOOLS.has(prog)) {
-    const plan = devToolPlan(prog, words.slice(1), { env: f.env });
+    const plan = devToolPlan(prog, words.slice(1), { env: f.env, ...(ctx.cwd === undefined ? {} : { cwd: ctx.cwd }) });
     if (plan.kind === 'reject') reject(plan.reason, FIX_SIMPLE);
     pushExec(ctx, f, words, raw);
-    if (plan.kind === 'follow' || plan.kind === 'follow-string') {
-      // What runs inside a container or on another machine: followed, with programs the guard does not know allowed there.
-      ctx.lenient++;
-      try {
-        if (plan.kind === 'follow') next(plan.words, prog);
-        else parseAndResolve(plan.text, f, ctx, prog);
-      } finally { ctx.lenient--; }
-    }
+    // What runs inside a container: followed strictly, like any other command.
+    if (plan.kind === 'follow') next(plan.words, prog);
     return;
   }
   pushExec(ctx, f, words, raw);
@@ -401,12 +395,24 @@ function producedText(e: Exec | undefined): string | null {
   return null;
 }
 
+const ENV_DECLARERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
+const ASSIGN_WORD = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/;
+
+/** Agent mode: refuse a tool-config variable set inside the project or to a value built at run time. */
+function checkAssign(ctx: Ctx, name: string, value: string, dynamic: boolean): void {
+  if (ctx.mode !== 'agent') return;
+  const why = envAssignRisk(name, value, ctx.cwd, dynamic);
+  if (why !== null) reject(`${why}. If you trust it, the person can run it in their own terminal`, FIX_SIMPLE);
+}
+
 function resolveCommands(commands: readonly RawCommand[], ctx: Ctx, via: string[], baseEnv: Record<string, string>): void {
   let prevOut: string | null = null;
   let prevOther = false;
+  /** The environment later commands of the line see: `export NAME=value` and `NAME=value` statements add to it. */
+  const persist: Record<string, string> = { ...baseEnv };
   for (const c of commands) {
-    const env = { ...baseEnv };
-    for (const a of c.assigns) env[a.name] = a.value.text;
+    const env = { ...persist };
+    for (const a of c.assigns) { checkAssign(ctx, a.name, a.value.text, a.value.dynamic); env[a.name] = a.value.text; }
     let stdinText: string | null = null;
     let stdinOther = false;
     const fileIn = c.redirects.some((r) => r.op === '<' || r.op === '<>');
@@ -419,6 +425,15 @@ function resolveCommands(commands: readonly RawCommand[], ctx: Ctx, via: string[
     const f: Frame = { env, redirects: c.redirects, cmd: c, stdinText, stdinOther: stdinOther || (prevOther && c.pipeIn && stdinText === null), via, argsFromStdin: false };
     if (c.words.length === 0) pushExec(ctx, f, [{ text: ':', dynamic: false, glob: false, tilde: false }], ':');
     else resolveWords(c.words, f, ctx);
+    if (c.words.length === 0) for (const a of c.assigns) persist[a.name] = a.value.text;
+    else if (!(c.words[0] as SWord).dynamic && ENV_DECLARERS.has((c.words[0] as SWord).text)) {
+      for (const w of c.words.slice(1)) {
+        const m = ASSIGN_WORD.exec(w.text);
+        if (m === null || w.text.startsWith('-')) continue;
+        checkAssign(ctx, m[1] as string, m[2] as string, w.dynamic);
+        persist[m[1] as string] = m[2] as string;
+      }
+    }
     const mine = ctx.execs.slice(before);
     prevOut = producedText(mine[mine.length - 1]);
     prevOther = c.pipeOut && prevOut === null;
@@ -426,11 +441,11 @@ function resolveCommands(commands: readonly RawCommand[], ctx: Ctx, via: string[
 }
 
 /** Analyse one command line. Never throws and never runs anything. */
-export function analyzeShell(command: string, opts: { mode?: AnalyzeMode } = {}): Analysis {
+export function analyzeShell(command: string, opts: { mode?: AnalyzeMode; cwd?: string } = {}): Analysis {
   const mode = opts.mode ?? 'agent';
   const parsed = parseShell(command);
   if (!parsed.ok) return { ok: false, reason: `the command cannot be parsed (${parsed.reason})`, fix: FIX_SIMPLE, execs: [] };
-  const ctx: Ctx = { mode, execs: [], depth: 0, lenient: 0 };
+  const ctx: Ctx = { mode, execs: [], depth: 0, ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }) };
   try {
     resolveCommands(parsed.commands, ctx, [], {});
     return { ok: true, execs: ctx.execs };
@@ -441,9 +456,9 @@ export function analyzeShell(command: string, opts: { mode?: AnalyzeMode } = {})
 }
 
 /** Analyse a list of words as one command (an `npx x args` inner command, an `xargs` command). */
-export function analyzeWords(words: readonly SWord[], mode: AnalyzeMode = 'agent', env: Record<string, string> = {}): Analysis {
+export function analyzeWords(words: readonly SWord[], mode: AnalyzeMode = 'agent', env: Record<string, string> = {}, cwd?: string): Analysis {
   const cmd: RawCommand = { words: [...words], assigns: [], redirects: [], pipeIn: false, pipeOut: false, heredoc: null, herestring: null, sub: false };
-  const ctx: Ctx = { mode, execs: [], depth: 0, lenient: 0 };
+  const ctx: Ctx = { mode, execs: [], depth: 0, ...(cwd === undefined ? {} : { cwd }) };
   try {
     resolveCommands([cmd], ctx, [], env);
     return { ok: true, execs: ctx.execs };

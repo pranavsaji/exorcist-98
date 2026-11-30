@@ -2,6 +2,13 @@
 
 ## 0.3.3 (2026-11-29)
 
+### m18-fixup5: developer-tool plans become allowlists
+
+- **FX5-1.** Every tool in the table now has an allowlist of subcommands and, per subcommand, of flags. Any other subcommand, an unknown flag on an allowed subcommand and an unknown global flag are blocked with the `known-programs.json` hint. docker and podman `run`, `create` and `exec` take only `--rm`, `-i`, `-t`, `--name`, a literal non-secret `-e`, `-p`, `-w` and `--entrypoint`, with no mount of any kind and the inner command followed strictly. `volume create`, `buildx bake`, `plugin`, `context`, `--config` and every compose start form are blocked. kubectl, helm, terraform, tofu, pulumi, cdk, sam, serverless, aws, gcloud, az, gh, brew and the system package managers follow the lists in `docs/REFERENCE.md`. gh models `-R/--repo` and `-h/--hostname` as value flags.
+- **FX5-2.** `export NAME=value` and a plain `NAME=value` statement carry into later commands of the line. Setting a kubeconfig, a `HELM_*` name, an `AWS_*_FILE` name, `CLOUDSDK_CONFIG`, `AZURE_CONFIG_DIR`, `DOCKER_CONFIG`, `DOCKER_HOST` or a `GIT_CONFIG*` name to a path inside the project, or to a value built at run time, is blocked. The shell analysis uses the event folder (`tool_input.cwd`, then the event `cwd`), never the process folder.
+- **FX5-3.** The key-folder glob match expands braces into alternatives (with the leading-dot rule per alternative), reads `[!x]` as a negated class, and fails closed on a segment it cannot read with certainty. `ls ~/.config/*/settings.json` is blocked; `ls src/*.ts` in a project is allowed.
+- Changed on purpose: a named volume on `docker run`, `--network`, `--env-file`, `kubectl apply`, `helm install`, `gh extension list`, `gh alias list`, `brew tap`, `docker compose config` and `docker compose down` used to pass; they are now blocked unless the tool is listed. `terraform providers lock` and `terraform show` are blocked: both start provider programs that sit in the project.
+
 ### m18-fixup4: close the holes in the tool table and the key-folder guard
 
 - **FX4-1.** `docker`, `podman` and `nerdctl` `run`, `create` and `exec` are blocked when they would reach the host (a bind mount, `--privileged`, a host namespace or network, added capabilities, devices, security options, `--volumes-from`, a secret or `.env` value). Named volumes pass and the inner command is still followed. Compose `up`, `run`, `create`, `exec` and `start` are blocked unless the tool is in the user-level `known-programs.json`. `build` with `--secret`, `--ssh` or an outside `--build-context` is blocked.

@@ -32,7 +32,7 @@ describe('m18-fixup4 through the guards', () => {
     for (const c of ['docker run --privileged alpine ls', 'docker compose up', 'terraform plan', 'kubectl exec p -- ls', 'brew install ./x.rb', 'KUBECONFIG=./k kubectl get pods']) {
       expect(analyzeShell(c, { mode: 'agent' }).ok, c).toBe(false);
     }
-    for (const c of ['docker build .', 'docker ps', 'docker run -v data:/d alpine ls', 'docker compose ps', 'terraform fmt', 'kubectl get pods', 'brew install jq']) {
+    for (const c of ['docker build .', 'docker ps', 'docker compose ps', 'terraform fmt', 'kubectl get pods', 'brew install jq']) {
       expect(analyzeShell(c, { mode: 'agent' }).ok, c).toBe(true);
     }
   });

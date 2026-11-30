@@ -19,8 +19,8 @@ afterEach(() => {
 });
 const tmp = (): string => { const d = realpathSync(mkdtempSync(join(tmpdir(), 'x98-fx4-'))); dirs.push(d); return d; };
 
-const ok = (c: string): boolean => analyzeShell(c, { mode: 'agent' }).ok;
-const why = (c: string): string => { const a = analyzeShell(c, { mode: 'agent' }); return a.ok ? '' : a.reason; };
+const ok = (c: string): boolean => analyzeShell(c, { mode: 'agent', cwd: '/work/project' }).ok;
+const why = (c: string): string => { const a = analyzeShell(c, { mode: 'agent', cwd: '/work/project' }); return a.ok ? '' : a.reason; };
 
 describe('FX4-1: docker, podman and compose cannot reach the host', () => {
   it('FX4-1.1 each blocked flag form is refused, with a reason that names the user list', () => {
@@ -42,10 +42,12 @@ describe('FX4-1: docker, podman and compose cannot reach the host', () => {
 
   it('FX4-1.2 a named volume, a plain run and a plain exec stay allowed', () => {
     for (const c of [
-      'docker run -v data:/var/lib alpine ls', 'docker run --volume cache:/c alpine ls', 'docker run --mount type=volume,source=data,target=/x alpine ls', 'docker run -v /data alpine ls',
-      'docker run --rm alpine ls -la', 'docker run -e MODE=test alpine ls', 'docker run -e HOME alpine ls', 'docker run --network bridge alpine ls',
-      'docker run --env-file vars.list alpine ls', 'docker exec -it web ls /app', 'podman run --rm alpine ls',
+      'docker run --rm alpine ls -la', 'docker run -e MODE=test alpine ls', 'docker run -e HOME alpine ls', 'docker exec -it web ls /app', 'podman run --rm alpine ls',
     ]) { expect(ok(c), c).toBe(true); }
+    // m18-fixup5 (FX5-1.2): no mount of any kind is allowed, a named volume included, and no network or env-file flag
+    for (const c of ['docker run -v data:/var/lib alpine ls', 'docker run --volume cache:/c alpine ls', 'docker run --mount type=volume,source=data,target=/x alpine ls', 'docker run -v /data alpine ls', 'docker run --network bridge alpine ls', 'docker run --env-file vars.list alpine ls']) {
+      expect(ok(c), c).toBe(false);
+    }
   });
 
   it('FX4-1.2 the inner command of a plain run is still followed', () => {
@@ -59,9 +61,11 @@ describe('FX4-1: docker, podman and compose cannot reach the host', () => {
       'docker compose start', 'docker-compose run web ls', 'docker compose -f ci.yml up', 'docker compose restart',
     ]) { expect(ok(c), c).toBe(false); }
     for (const c of [
-      'docker compose ps', 'docker compose logs web', 'docker compose config', 'docker compose down', 'docker compose ls', 'docker compose version', 'docker compose images',
+      'docker compose ps', 'docker compose logs web', 'docker compose ls', 'docker compose version', 'docker compose images',
       'docker-compose ps', 'podman-compose logs', 'docker compose -f ci.yml ps',
     ]) { expect(ok(c), c).toBe(true); }
+    // m18-fixup5 (FX5-1.2): config and down are not on the allowlist
+    for (const c of ['docker compose config', 'docker compose down']) expect(ok(c), c).toBe(false);
     expect(why('docker compose up')).toContain('known-programs.json');
   });
 
@@ -71,9 +75,11 @@ describe('FX4-1: docker, podman and compose cannot reach the host', () => {
       'docker build --build-context other=../sibling .', 'docker buildx build --secret id=x,src=k .', 'podman build --secret id=x .',
     ]) { expect(ok(c), c).toBe(false); }
     for (const c of [
-      'docker build .', 'docker build -t app .', 'docker build -f Dockerfile.dev .', 'docker build --build-context other=./docs .', 'docker images', 'docker ps', 'docker ps -a', 'docker logs x',
+      'docker build .', 'docker build -t app .', 'docker build -f Dockerfile.dev .', 'docker images', 'docker ps', 'docker ps -a', 'docker logs x',
       'podman build -t x .',
     ]) { expect(ok(c), c).toBe(true); }
+    // m18-fixup5 (FX5-1.2): no extra build context at all
+    expect(ok('docker build --build-context other=./docs .')).toBe(false);
   });
 
   it('FX4-1.5 a user list that names the tool makes compose up plain', () => {
@@ -102,7 +108,9 @@ describe('FX4-2: tools that run code from configuration are not plain', () => {
     for (const c of ['helm install x ./c --post-renderer ./r.sh', 'helm template x ./c --post-renderer=./r', 'HELM_PLUGINS=./plugins helm list', 'helm plugin install https://plugins.invalid/x', 'helm --kubeconfig ./k list']) {
       expect(ok(c), c).toBe(false);
     }
-    for (const c of ['helm list', 'helm install web ./chart', 'helm -n prod list', 'helm repo update']) expect(ok(c), c).toBe(true);
+    for (const c of ['helm list', 'helm -n prod list']) expect(ok(c), c).toBe(true);
+    // m18-fixup5 (FX5-1.4): install and repo update are not on the allowlist
+    for (const c of ['helm install web ./chart', 'helm repo update']) expect(ok(c), c).toBe(false);
   });
 
   it('FX4-2.3 terraform and tofu load project code', () => {
@@ -130,12 +138,16 @@ describe('FX4-2: tools that run code from configuration are not plain', () => {
 
   it('FX4-2.6 brew', () => {
     for (const c of ['brew install ./x.rb', 'brew install /tmp/x.rb', 'brew install https://example.invalid/x.rb', 'brew reinstall ./f.rb', 'brew tap ./local-tap', 'brew tap user/repo https://example.invalid/r', 'brew install foo.rb']) expect(ok(c), c).toBe(false);
-    for (const c of ['brew install jq', 'brew reinstall jq', 'brew tap user/repo', 'brew update', 'brew list']) expect(ok(c), c).toBe(true);
+    for (const c of ['brew install jq', 'brew reinstall jq', 'brew update', 'brew list']) expect(ok(c), c).toBe(true);
+    // m18-fixup5 (FX5-1.8): tap is not on the allowlist
+    expect(ok('brew tap user/repo')).toBe(false);
   });
 
   it('FX4-2.7 gh', () => {
     for (const c of ['gh extension exec x', 'gh extension install a/b', 'gh alias set co --shell "x"', 'gh api /x --input .env', 'gh api /x --input=secrets/key.pem']) expect(ok(c), c).toBe(false);
-    for (const c of ['gh pr list', 'gh extension list', 'gh api /repos/x/y', 'gh api /x --input body.json', 'gh -R a/b pr list', 'gh alias list']) expect(ok(c), c).toBe(true);
+    for (const c of ['gh pr list', 'gh api /repos/x/y', 'gh -R a/b pr list']) expect(ok(c), c).toBe(true);
+    // m18-fixup5 (FX5-1.7): list forms of extension and alias, and an input file, are not on the allowlist
+    for (const c of ['gh extension list', 'gh api /x --input body.json', 'gh alias list']) expect(ok(c), c).toBe(false);
   });
 
   it('FX4-2.8 apt, dpkg, yum, dnf, apk', () => {

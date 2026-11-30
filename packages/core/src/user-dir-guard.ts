@@ -63,24 +63,108 @@ export function expandKeyPath(raw: string, cwd: string): string {
 /** Where a path stands against the key folder. */
 export type KeyReach = 'inside' | 'ancestor' | null;
 
-const GLOB_CHARS = /[*?[\]{}]/;
+const GLOB_CHARS = /[*?[\]{}]|[@+!]\(/;
 const segments = (p: string): string[] => p.split(/[\\/]+/).filter((x) => x !== '');
+
+/** Most alternatives a brace expansion may produce; past it the glob counts as matching (fail closed). */
+const MAX_ALTERNATIVES = 256;
+
+/** Index of the `}` that closes the `{` at `open`, or -1. */
+function closingBrace(s: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < s.length; i++) {
+    if (s[i] === '\\') { i++; continue; }
+    if (s[i] === '{') depth++;
+    else if (s[i] === '}' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** Split the inside of a brace group at its top-level commas. */
+function splitAlternatives(body: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i] as string;
+    if (ch === '\\') { cur += ch + (body[i + 1] ?? ''); i++; continue; }
+    if (ch === '{') depth++;
+    if (ch === '}') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Expand brace groups into alternatives. Null when there are too many. A group with no comma stays as written. */
+export function expandBraces(pattern: string): string[] | null {
+  let from = 0;
+  for (;;) {
+    const open = pattern.indexOf('{', from);
+    if (open < 0) return [pattern];
+    const close = closingBrace(pattern, open);
+    if (close < 0) return [pattern];
+    const alts = splitAlternatives(pattern.slice(open + 1, close));
+    if (alts.length < 2) { from = open + 1; continue; }
+    const head = pattern.slice(0, open);
+    const tail = pattern.slice(close + 1);
+    const out: string[] = [];
+    for (const a of alts) {
+      const inner = expandBraces(head + a + tail);
+      if (inner === null) return null;
+      out.push(...inner);
+      if (out.length > MAX_ALTERNATIVES) return null;
+    }
+    return out;
+  }
+}
+
+/** One brace-free glob segment as a regular expression source, or null when it cannot be read with certainty. */
+function segmentSource(pattern: string): string | null {
+  let r = '';
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i] as string;
+    if ('@+!?*'.includes(ch) && pattern[i + 1] === '(') return null;
+    if (ch === '*') r += '[^/]*';
+    else if (ch === '?') r += '[^/]';
+    else if (ch === '\\') { r += (pattern[i + 1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); i++; }
+    else if (ch === '[') {
+      let j = i + 1;
+      if (pattern[j] === '!' || pattern[j] === '^') j++;
+      if (pattern[j] === ']') j++;
+      while (j < pattern.length && pattern[j] !== ']') j++;
+      if (j >= pattern.length) return null;
+      let body = pattern.slice(i + 1, j);
+      let neg = '';
+      if (body[0] === '!' || body[0] === '^') { neg = '^'; body = body.slice(1); }
+      r += `[${neg}${body.replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/\]/g, '\\]')}]`;
+      i = j;
+    } else if (ch === '{' || ch === '}') return null;
+    else r += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return r;
+}
+
+/** The text before the first construct the translation cannot read. */
+function literalPrefix(pattern: string): string {
+  const m = /[*?[\]{}]|[@+!]\(/.exec(pattern);
+  return m === null ? pattern : pattern.slice(0, m.index);
+}
+
+function alternativeMatches(alt: string, name: string): boolean {
+  if (!GLOB_CHARS.test(alt)) return norm(alt) === norm(name);
+  const src = segmentSource(alt);
+  if (src === null) return norm(name).startsWith(norm(literalPrefix(alt)));
+  if (name.startsWith('.') && !alt.startsWith('.')) return false;
+  try { return new RegExp(`^${src}$`, CASE_INSENSITIVE ? 'i' : '').test(name); } catch { return true; }
+}
 
 function segmentMatches(pattern: string, name: string): boolean {
   if (!GLOB_CHARS.test(pattern)) return norm(pattern) === norm(name);
-  if (name.startsWith('.') && !pattern.startsWith('.')) return false;
-  let r = '';
-  let depth = 0;
-  for (const ch of pattern) {
-    if (ch === '*') r += '[^/]*';
-    else if (ch === '?') r += '.';
-    else if (ch === '[' || ch === ']') r += ch;
-    else if (ch === '{') { r += '(?:'; depth++; }
-    else if (ch === '}' && depth > 0) { r += ')'; depth--; }
-    else if (ch === ',' && depth > 0) r += '|';
-    else r += ch.replace(/[.+^$()|\\{}]/g, '\\$&');
-  }
-  try { return new RegExp(`^${r}$`, CASE_INSENSITIVE ? 'i' : '').test(name); } catch { return true; }
+  const alts = expandBraces(pattern);
+  if (alts === null) return true;
+  return alts.some((a) => alternativeMatches(a, name));
 }
 
 /** A glob pattern against the segments of the key folder: could it match the folder, inside it, or an ancestor of it? */
@@ -94,7 +178,7 @@ function globVs(pattern: readonly string[], key: readonly string[]): KeyReach {
   return pattern.length === key.length ? 'inside' : 'ancestor';
 }
 
-function globReach(abs: string, keys: readonly string[]): KeyReach {
+function globReachOne(abs: string, keys: readonly string[]): KeyReach {
   const segs = segments(abs);
   const first = segs.findIndex((s) => GLOB_CHARS.test(s));
   const prefix = first < 0 ? segs : segs.slice(0, first);
@@ -112,12 +196,8 @@ function globReach(abs: string, keys: readonly string[]): KeyReach {
   return best;
 }
 
-/** Does this path (as written, or by its real path) lie in, or above, the user key folder? Globs are expanded against the folder's name. */
-export function keyPathReach(raw: string, cwd: string, env: NodeJS.ProcessEnv = process.env): KeyReach {
-  if (raw === '' || raw.includes('\0')) return null;
-  const abs = expandKeyPath(raw, cwd);
-  const keys = userKeyDirs(env);
-  if (GLOB_CHARS.test(abs)) return globReach(abs, keys);
+/** A path with no glob character against the key folders. */
+function plainReach(abs: string, keys: readonly string[]): KeyReach {
   const real = deepReal(abs);
   let best: KeyReach = null;
   for (const d of keys) {
@@ -126,6 +206,29 @@ export function keyPathReach(raw: string, cwd: string, env: NodeJS.ProcessEnv = 
     if (inside(d, abs) || inside(rd, real) || inside(d, real) || inside(rd, abs)) best = 'ancestor';
   }
   return best;
+}
+
+/** A glob path: braces are expanded over the whole path first (a group may hold a slash), each alternative is resolved and matched. */
+function globReach(abs: string, keys: readonly string[]): KeyReach {
+  const alts = expandBraces(abs);
+  if (alts === null) return 'inside';
+  let best: KeyReach = null;
+  for (const a of alts) {
+    const p = alts.length === 1 ? a : resolve(a);
+    const r = GLOB_CHARS.test(p) ? globReachOne(p, keys) : plainReach(p, keys);
+    if (r === 'inside') return 'inside';
+    if (r === 'ancestor') best = 'ancestor';
+  }
+  return best;
+}
+
+/** Does this path (as written, or by its real path) lie in, or above, the user key folder? Globs are expanded against the folder's name. */
+export function keyPathReach(raw: string, cwd: string, env: NodeJS.ProcessEnv = process.env): KeyReach {
+  if (raw === '' || raw.includes('\0')) return null;
+  const abs = expandKeyPath(raw, cwd);
+  const keys = userKeyDirs(env);
+  if (GLOB_CHARS.test(abs)) return globReach(abs, keys);
+  return plainReach(abs, keys);
 }
 
 /** Does this path (as written, by its real path, or as a glob) lie in the user key folder? */

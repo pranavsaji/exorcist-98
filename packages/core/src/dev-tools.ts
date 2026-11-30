@@ -1,23 +1,22 @@
 /**
- * dev-tools.ts (m18-fixup FX-4, m18-fixup4 FX4-1, FX4-2, FX4-4.1)
+ * dev-tools.ts (m18-fixup FX-4, m18-fixup4 FX4-1, FX4-2, FX4-4.1, m18-fixup5 FX5-1, FX5-2)
  *
- * Common developer CLIs the shell guard knows. Fail closed: a tool whose command can run code the project
- * supplies, or can reach the host, is not plain.
+ * Common developer CLIs the shell guard knows. The rule is an allowlist: for every tool in the table there is an
+ * explicit list of the subcommands, and of the flags on each subcommand, that cannot run code the project
+ * supplies and cannot reach the host. Everything else is blocked with the `known-programs.json` hint: any other
+ * subcommand, an unknown flag on an allowed subcommand and an unknown global flag. A tool with no list takes the
+ * unknown-program path.
  *
- * - `docker run|create|exec` with host access (a bind mount, `--privileged`, host namespaces, added
- *   capabilities, devices, secret environment values) is blocked; with none of those the inner command is
- *   followed (lenient: programs the guard does not know are allowed inside a container).
- * - compose start commands, builds that take secrets, `kubectl exec`, a project kubeconfig, helm plugins,
- *   terraform and the other infrastructure tools (they load project code), a cloud config file inside the
- *   project, local-file installs and gh extensions are blocked.
+ * - `docker run|create|exec` allow a short flag list and no mount of any kind. The inner command is followed
+ *   strictly (programs the guard does not know are blocked there too).
  * - A tool the person lists in the user-level `known-programs.json` is plain. The list is never read from a
  *   repository: a project cannot ship its own allowance.
- * - Every tool in the table has its own plan; the default case is the unknown-program path.
- * - An unknown global flag before the subcommand is blocked, and value-taking global flags are modelled so a
- *   value is never taken as the subcommand.
+ * - Value-taking global flags are modelled, so a value is never taken as the subcommand.
+ * - `envAssignRisk` blocks the variables that point a tool at a config file or a daemon when they are set to a path
+ *   inside the project or to a value built at run time. The folder comes from the event, never from the process.
  */
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import type { SWord } from './shell-parse.js';
 import { userKeyDirs } from './user-dir-guard.js';
@@ -25,12 +24,10 @@ import { userKeyDirs } from './user-dir-guard.js';
 export type DevPlan =
   | { kind: 'plain' }
   | { kind: 'reject'; reason: string }
-  /** A command to follow, already split into words. */
-  | { kind: 'follow'; words: SWord[] }
-  /** A command line in one string (`--command "..."`), to be parsed and followed. */
-  | { kind: 'follow-string'; text: string };
+  /** A command to follow strictly, already split into words. */
+  | { kind: 'follow'; words: SWord[] };
 
-export type PlanCtx = { env: Readonly<Record<string, string>>; known: ReadonlySet<string> };
+export type PlanCtx = { env: Readonly<Record<string, string>>; known: ReadonlySet<string>; cwd?: string };
 
 /** Where the user's own list of extra programs lives, for the block message. */
 export const KNOWN_PROGRAMS_HINT = '~/.config/exorcist-98/known-programs.json (a JSON list of program names, or EXORCIST_USER_DIR/known-programs.json)';
@@ -41,10 +38,11 @@ export function unknownProgramReason(p: string): string {
 }
 
 const plain: DevPlan = { kind: 'plain' };
-const reject = (reason: string): DevPlan => ({ kind: 'reject', reason });
 /** A refusal that says what the person can do about it. */
-const blocked = (tool: string, what: string, why: string): DevPlan =>
-  reject(`${what} ${why}. If you trust it, the person can run it in their own terminal, or add "${tool}" to the list of programs in their own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`);
+const blocked = (tool: string, what: string, why: string): DevPlan => ({
+  kind: 'reject',
+  reason: `${what} ${why}. If you trust it, the person can run it in their own terminal, or add "${tool}" to the list of programs in their own user config, ${KNOWN_PROGRAMS_HINT} (a list inside a repository is never read)`,
+});
 
 /** Tools in the table. */
 export const DEV_TOOLS: ReadonlySet<string> = new Set([
@@ -55,14 +53,63 @@ export const DEV_TOOLS: ReadonlySet<string> = new Set([
 const t = (w: SWord): string => w.text;
 const set = (s: string): ReadonlySet<string> => new Set(s.split(' ').filter(Boolean));
 
-// ---- shared helpers -------------------------------------------------------------------------------
+// ---- paths and environment ------------------------------------------------------------------------
+
+/** A path the project can supply (relative, under the working folder, or built at run time). With no folder given, any path but `~` counts. */
+function insideProject(raw: string, cwd?: string): boolean {
+  if (raw === '') return false;
+  if (/[$`]/.test(raw)) return true;
+  if (raw.startsWith('~')) return false;
+  if (!isAbsolute(raw)) return true;
+  if (cwd === undefined) return true;
+  const rel = relative(cwd, raw);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+/** A path that stays inside the project folder. */
+function withinProject(raw: string, cwd?: string): boolean {
+  if (raw === '' || /[$`~]|:\/\//.test(raw)) return false;
+  if (cwd === undefined) return !isAbsolute(raw) && !normalize(raw).split(/[\\/]/).includes('..');
+  const rel = relative(cwd, resolve(cwd, raw));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+const anyInside = (list: string, cwd?: string): boolean => list.split(/[:;]/).some((p) => insideProject(p, cwd));
+
+/** Variables that point a tool at a config file, a plugin folder or a daemon. */
+const RISK_ENV = /^(?:KUBECONFIG|HELM_.*|AWS_.*_FILE|AWS_CONFIG_FILE|AWS_SHARED_CREDENTIALS_FILE|CLOUDSDK_CONFIG|AZURE_CONFIG_DIR|DOCKER_CONFIG|DOCKER_HOST|GIT_CONFIG.*)$/;
+
+/** Why setting this variable is refused, or null. Refused: a tool-config variable set inside the project or to a value built at run time. */
+export function envAssignRisk(name: string, value: string, cwd: string | undefined, dynamic = false): string | null {
+  if (!RISK_ENV.test(name)) return null;
+  if (dynamic || anyInside(value, cwd)) {
+    return `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
+  }
+  return null;
+}
+
+const SECRET_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE|CREDENTIAL|AUTH|_KEY$|^KEY$/i;
+/** A plain package or formula name: no path, URL, local file or variable. */
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9@._+:=~-]*$/;
+const LOCAL_FILE = /\.(?:rb|deb|rpm|apk)$/i;
+const plainNames = (pos: readonly SWord[]): string | null => {
+  const bad = pos.find((w) => w.dynamic || !PLAIN_NAME.test(t(w)) || LOCAL_FILE.test(t(w)));
+  return bad === undefined ? null : 'takes a local path, a URL, a file or a name from another source, and only plain names are allowed';
+};
+
+// ---- the allowlist engine -------------------------------------------------------------------------
 
 type Opt = { name: string; value?: SWord };
-type Globals = { value: ReadonlySet<string>; bool: ReadonlySet<string> };
-const globals = (value: string, bool: string): Globals => ({ value: set(value), bool: set(bool) });
+type Flags = { value: ReadonlySet<string>; bool: ReadonlySet<string>; shape?: RegExp; deny?: ReadonlySet<string> };
+const flags = (value: string, bool: string, shape?: RegExp, deny?: string): Flags => ({
+  value: set(value), bool: set(bool), ...(shape ? { shape } : {}), ...(deny ? { deny: set(deny) } : {}),
+});
+const merge = (a: Flags, b: Flags): Flags => ({
+  value: new Set([...a.value, ...b.value]), bool: new Set([...a.bool, ...b.bool]),
+  ...((a.shape ?? b.shape) ? { shape: (a.shape ?? b.shape) as RegExp } : {}),
+  ...((a.deny ?? b.deny) ? { deny: (a.deny ?? b.deny) as ReadonlySet<string> } : {}),
+});
 
 /** The subcommand of a tool: the first word that is not a global flag or the value of one. A string is an error. */
-function findSub(args: readonly SWord[], gl: Globals): { at: number; opts: Opt[] } | string {
+function findSub(args: readonly SWord[], gl: Flags): { at: number; opts: Opt[] } | string {
   const opts: Opt[] = [];
   for (let i = 0; i < args.length; i++) {
     const w = args[i] as SWord;
@@ -81,460 +128,431 @@ function findSub(args: readonly SWord[], gl: Globals): { at: number; opts: Opt[]
     }
     if (gl.bool.has(name)) { opts.push({ name }); continue; }
     if (!a.startsWith('--') && a.length > 2 && gl.value.has(a.slice(0, 2))) { opts.push({ name: a.slice(0, 2), value: { ...w, text: a.slice(2) } }); continue; }
+    if (!a.startsWith('--') && a.length > 2 && [...a.slice(1)].every((c) => gl.bool.has(`-${c}`))) continue;
     return `was given an option the guard does not know (${a.slice(0, 30)}) before its subcommand`;
   }
   return { at: args.length, opts };
 }
 
-/** Every value given to one of the flags, anywhere in the words (`--f v` and `--f=v`). */
-function flagValues(args: readonly SWord[], names: readonly string[]): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const a = t(args[i] as SWord);
-    for (const n of names) {
-      if (a === n) { const v = args[i + 1]; out.push(v === undefined ? '' : t(v)); }
-      else if (a.startsWith(`${n}=`)) out.push(a.slice(n.length + 1));
+type Parsed = { opts: Opt[]; pos: SWord[]; rest?: SWord[] };
+/** Read flags and positional words from `from`. With `stop`, the words after that many positionals are returned as `rest`. A string is an error. */
+function parseArgs(args: readonly SWord[], from: number, fl: Flags, stop = Infinity): Parsed | string {
+  const opts: Opt[] = [];
+  const pos: SWord[] = [];
+  let afterDD = false;
+  for (let i = from; i < args.length; i++) {
+    if (pos.length >= stop) return { opts, pos, rest: args.slice(i) };
+    const w = args[i] as SWord;
+    const a = t(w);
+    if (!afterDD && a === '--') { afterDD = true; continue; }
+    if (afterDD || !a.startsWith('-') || a === '-') { pos.push(w); continue; }
+    const unknown = `the option ${a.slice(0, 30)} is not on the list of allowed flags`;
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const name = eq > 0 ? a.slice(0, eq) : a;
+      if (fl.value.has(name)) {
+        if (eq > 0) opts.push({ name, value: { ...w, text: a.slice(eq + 1) } });
+        else { const v = args[i + 1]; opts.push(v === undefined ? { name } : { name, value: v }); i++; }
+        continue;
+      }
+      if (fl.bool.has(name)) { opts.push(eq > 0 ? { name, value: { ...w, text: a.slice(eq + 1) } } : { name }); continue; }
+      if (fl.shape !== undefined && fl.shape.test(name) && !fl.deny?.has(name)) {
+        if (eq > 0) opts.push({ name, value: { ...w, text: a.slice(eq + 1) } });
+        else {
+          const v = args[i + 1];
+          if (v !== undefined && !t(v).startsWith('-')) { opts.push({ name, value: v }); i++; } else opts.push({ name });
+        }
+        continue;
+      }
+      return unknown;
+    }
+    if (fl.value.has(a)) { const v = args[i + 1]; opts.push(v === undefined ? { name: a } : { name: a, value: v }); i++; continue; }
+    if (fl.bool.has(a)) { opts.push({ name: a }); continue; }
+    if (a.length > 2 && fl.value.has(a.slice(0, 2))) { opts.push({ name: a.slice(0, 2), value: { ...w, text: a.slice(2) } }); continue; }
+    if (a.length > 2 && [...a.slice(1)].every((c) => fl.bool.has(`-${c}`))) { for (const c of a.slice(1)) opts.push({ name: `-${c}` }); continue; }
+    return unknown;
+  }
+  return { opts, pos };
+}
+
+type Check = (pos: readonly SWord[], opts: readonly Opt[], c: PlanCtx) => string | null;
+type Entry = { flags: Flags; stop?: number; check?: Check };
+type Tool = {
+  name: string;
+  globals: Flags;
+  /** Flags every subcommand of the tool shares, besides its own. */
+  after: Flags;
+  tree: ReadonlyMap<string, Entry>;
+  /** A flag refused in any position, with the reason. */
+  never?: ReadonlyMap<string, string>;
+  /** A first word handled by its own plan. */
+  delegate?: ReadonlyMap<string, (rest: readonly SWord[], c: PlanCtx) => DevPlan>;
+};
+
+const ent = (value = '', bool = '', check?: Check, stop?: number): Entry => ({
+  flags: flags(value, bool), ...(check ? { check } : {}), ...(stop !== undefined ? { stop } : {}),
+});
+/** One entry under several names. */
+const tree = (rows: ReadonlyArray<readonly [string, Entry]>): ReadonlyMap<string, Entry> => {
+  const m = new Map<string, Entry>();
+  for (const [names, e] of rows) for (const n of names.split('|')) m.set(n, e);
+  return m;
+};
+
+function route(tool: Tool, args: readonly SWord[], c: PlanCtx): DevPlan {
+  const n = tool.name;
+  if (tool.never !== undefined) {
+    for (const w of args) {
+      const a = t(w);
+      const why = tool.never.get(a.includes('=') ? a.slice(0, a.indexOf('=')) : a);
+      if (why !== undefined) return blocked(n, n, why);
     }
   }
-  return out;
+  const p = findSub(args, tool.globals);
+  if (typeof p === 'string') return blocked(n, `${n}:`, p);
+  const sw = args[p.at];
+  if (sw === undefined) return plain;
+  const first = t(sw);
+  const d = tool.delegate?.get(first);
+  if (d !== undefined) return d(args.slice(p.at + 1), c);
+  const nextW = args[p.at + 1];
+  let key = first;
+  let used = 1;
+  if (nextW !== undefined && !nextW.dynamic && !t(nextW).startsWith('-') && tool.tree.has(`${first} ${t(nextW)}`)) { key = `${first} ${t(nextW)}`; used = 2; }
+  const entry = tool.tree.get(key);
+  if (entry === undefined) return blocked(n, `${n} ${first.slice(0, 30)}`, 'is not on the list of allowed subcommands, because it can run code the project supplies or reach your computer');
+  const parsed = parseArgs(args, p.at + used, merge(entry.flags, tool.after), entry.stop);
+  if (typeof parsed === 'string') return blocked(n, `${n} ${key}:`, parsed);
+  const bad = entry.check?.(parsed.pos, parsed.opts, c) ?? null;
+  if (bad !== null) return blocked(n, `${n} ${key}`, bad);
+  if (entry.stop !== undefined) {
+    const ep = parsed.opts.find((o) => o.name === '--entrypoint')?.value;
+    const inner = [...(ep === undefined ? [] : [ep]), ...(parsed.rest ?? [])];
+    return inner.length === 0 ? plain : { kind: 'follow', words: inner };
+  }
+  return plain;
 }
-
-/** A path the project can supply (relative, under the working folder, or built at run time). */
-function insideProject(raw: string): boolean {
-  if (raw === '') return false;
-  if (/[$`]/.test(raw)) return true;
-  if (raw.startsWith('~')) return false;
-  if (!isAbsolute(raw)) return true;
-  const rel = relative(process.cwd(), raw);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-}
-/** A path that stays inside the project folder. */
-function withinProject(raw: string): boolean {
-  if (raw === '' || /[$`~]|:\/\//.test(raw)) return false;
-  const rel = relative(process.cwd(), resolve(process.cwd(), raw));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-}
-const anyInside = (list: string): boolean => list.split(/[:;]/).some((p) => insideProject(p));
-
-const SECRET_FILE = /(?:^|[\\/])\.env(?:\.[^\\/]*)?$|\.(?:pem|key|p12|pfx|jks|keystore)$|(?:^|[\\/])(?:id_[a-z0-9_]+|credentials|\.npmrc|\.netrc|\.pgpass)$|secret/i;
-const SECRET_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE|CREDENTIAL|AUTH|_KEY$|^KEY$/i;
-/** A name that is a local file, a URL or a file of a given kind. */
-const looksLocal = (a: string, ext: RegExp): boolean => ext.test(a) || a.includes('://') || /^(?:\.{1,2}[\\/]|[\\/]|~|\.$|git@)/.test(a);
 
 // ---- docker / podman ------------------------------------------------------------------------------
 
-const DOCKER_GLOBAL_VALUE = new Set(['-H', '--host', '--context', '-c', '--config', '-l', '--log-level', '--tlscacert', '--tlscert', '--tlskey', '--connection', '--url', '--identity']);
-const RUN_VALUE = new Set([
-  '-e', '--env', '-v', '--volume', '-p', '--publish', '-w', '--workdir', '-u', '--user', '--name', '--network', '--net', '--env-file', '-l', '--label', '--mount', '--platform', '-m', '--memory',
-  '--cpus', '--restart', '--add-host', '--cap-add', '--cap-drop', '--device', '--hostname', '-h', '--pull', '--runtime', '--shm-size', '--tmpfs', '--ulimit', '-a', '--attach', '--log-driver',
-  '--log-opt', '--security-opt', '--group-add', '--expose', '--ip', '--dns', '--link', '--pid', '--ipc', '--cgroupns', '--stop-signal', '--stop-timeout', '--health-cmd', '--health-interval',
-  '--detach-keys', '--cidfile', '--volumes-from', '--entrypoint', '-c', '--cpu-shares', '--gpus', '--secret', '--userns', '--uts', '--sysctl', '--annotation', '--pod', '--replace', '-f', '--file', '--profile', '-T',
-  '--device-cgroup-rule', '--cgroup-parent',
-]);
-const RUN_BOOL = new Set(['--rm', '-i', '--interactive', '-t', '--tty', '-d', '--detach', '--init', '--privileged', '--read-only', '--no-healthcheck', '--sig-proxy', '-P', '--publish-all', '-q', '--quiet', '--oom-kill-disable', '--no-deps', '--build', '--no-TTY', '--service-ports', '--use-aliases', '--tls']);
-const SHORT_BOOL = new Set(['i', 't', 'd', 'P', 'q', 'T']);
-const SHORT_VALUE = new Set(['e', 'v', 'p', 'w', 'u', 'l', 'h', 'm', 'a', 'c', 'f']);
+const literalValues: Check = (_pos, opts) => (opts.some((o) => o.value?.dynamic === true) ? 'was given a value built at run time, which cannot be read' : null);
 
-type Skipped = { at: number; entrypoint?: SWord; opts: Opt[] };
-/** Index of the first positional word after the options starting at `from`, the options seen, or an error. */
-function skipOptions(args: readonly SWord[], from: number, value: ReadonlySet<string>, bool: ReadonlySet<string>): Skipped | string {
-  let entrypoint: SWord | undefined;
-  const opts: Opt[] = [];
-  const done = (at: number): Skipped => ({ at, opts, ...(entrypoint ? { entrypoint } : {}) });
-  for (let i = from; i < args.length; i++) {
-    const w = args[i] as SWord;
-    const a = t(w);
-    if (a === '--') return done(i + 1);
-    if (!a.startsWith('-') || a === '-') return done(i);
-    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
-    const name = eq > 0 ? a.slice(0, eq) : a;
-    if (eq > 0) {
-      if (name === '--entrypoint') entrypoint = { ...w, text: a.slice(eq + 1) };
-      if (value.has(name) || bool.has(name)) { opts.push({ name, value: { ...w, text: a.slice(eq + 1) } }); continue; }
-      return `the option ${a.slice(0, 30)} is not one the guard knows`;
-    }
-    if (value.has(a)) {
-      const v = args[i + 1];
-      if (a === '--entrypoint' && v) entrypoint = v;
-      opts.push(v === undefined ? { name: a } : { name: a, value: v });
-      i++; continue;
-    }
-    if (bool.has(a)) { opts.push({ name: a }); continue; }
-    if (!a.startsWith('--') && a.length > 2) {
-      if (SHORT_VALUE.has(a[1] as string)) { opts.push({ name: `-${a[1]}`, value: { ...w, text: a.slice(2) } }); continue; }
-      if ([...a.slice(1)].every((c) => SHORT_BOOL.has(c))) continue;
-    }
-    return `the option ${a.slice(0, 30)} is not one the guard knows`;
-  }
-  return done(args.length);
-}
-
-/** Is the source of a `-v` spec a host path (anything but a volume name)? A spec with no `:` is an anonymous volume. */
-function hostSource(spec: SWord): boolean {
-  if (spec.dynamic) return true;
-  const v = t(spec);
-  const k = v.indexOf(':');
-  if (k < 0) return false;
-  const src = v.slice(0, k);
-  if (src === '') return false;
-  if (/^[A-Za-z]$/.test(src) && /^[\\/]/.test(v.slice(k + 1))) return true;
-  return !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(src);
-}
-function mountIsHost(spec: SWord): boolean {
-  if (spec.dynamic) return true;
-  const kv = new Map<string, string>();
-  for (const part of t(spec).split(',')) { const k = part.indexOf('='); kv.set((k < 0 ? part : part.slice(0, k)).trim(), k < 0 ? '' : part.slice(k + 1)); }
-  const type = kv.get('type') ?? kv.get('t') ?? 'volume';
-  if (type === 'bind') return true;
-  if (kv.has('device') || /bind/.test(kv.get('o') ?? '') || /bind/.test(kv.get('volume-opt') ?? '')) return true;
-  if (type === 'tmpfs') return false;
-  const src = kv.get('source') ?? kv.get('src') ?? '';
-  return src !== '' && !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(src);
-}
-function envRisk(o: Opt): boolean {
-  if (o.value === undefined) return false;
+/** A `-e` value that is not a literal, or that names or carries a secret. */
+function envOptRisk(o: Opt): boolean {
+  if (o.value === undefined || o.value.dynamic) return true;
   const text = t(o.value);
+  if (/[$`]/.test(text)) return true;
   const eq = text.indexOf('=');
   const name = eq > 0 ? text.slice(0, eq) : text;
-  const val = eq > 0 ? text.slice(eq + 1) : null;
-  if (o.value.dynamic) return true; // a value built at run time (a substitution can read a .env file) cannot be read
-  if (val === null) return SECRET_NAME.test(name);
-  if (/\.env\b/.test(val)) return true;
-  if (val.includes('$')) return SECRET_NAME.test(name) || /\$\{?[A-Za-z_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|PRIVATE|AUTH)/i.test(val);
-  return false;
+  const val = eq > 0 ? text.slice(eq + 1) : '';
+  return SECRET_NAME.test(name) || /\.env\b/.test(val);
 }
-const HOST_NS = set('--pid --ipc --uts --userns --cgroupns');
-const ALWAYS_HOST = set('--cap-add --device --security-opt --volumes-from --device-cgroup-rule --cgroup-parent');
 
-/** Why a run, create or exec reaches the host, or null. */
-function hostAccess(opts: readonly Opt[]): string | null {
+const runCheck: Check = (pos, opts, c) => {
+  const lit = literalValues(pos, opts, c);
+  if (lit !== null) return lit;
+  if (opts.some((o) => (o.name === '-e' || o.name === '--env') && envOptRisk(o))) return 'passes an environment value that is not a plain literal, or that is a secret or comes from a .env file, into the container';
+  return null;
+};
+
+const buildCheck: Check = (pos, opts, c) => {
+  if (pos.length !== 1 || pos[0] === undefined || !withinProject(t(pos[0]), c.cwd)) return 'uses a build context outside the project, or none';
   for (const o of opts) {
-    const n = o.name;
-    const v = o.value === undefined ? undefined : t(o.value);
-    if (n === '--privileged' && v !== 'false') return 'runs a privileged container';
-    if (HOST_NS.has(n) && v === 'host') return `shares the host's namespace (${n} host)`;
-    if ((n === '--network' || n === '--net') && v === 'host') return "uses the host's network (--network host)";
-    if (ALWAYS_HOST.has(n)) return `asks for host access (${n})`;
-    if ((n === '-v' || n === '--volume') && o.value !== undefined && hostSource(o.value)) return 'mounts a host folder (a bind mount)';
-    if (n === '--mount' && o.value !== undefined && mountIsHost(o.value)) return 'mounts a host folder (a bind mount)';
-    if (n === '--env-file' && v !== undefined && (o.value?.dynamic === true || SECRET_FILE.test(v))) return 'passes the values of a secret or .env file into the container';
-    if ((n === '-e' || n === '--env') && envRisk(o)) return 'passes a secret value from your environment or a .env file into the container';
+    if (o.value === undefined) continue;
+    if (o.name === '-f' || o.name === '--file') { if (o.value.dynamic || !withinProject(t(o.value), c.cwd)) return 'uses a build file outside the project'; }
+    if (o.name === '--build-arg' && envOptRisk(o)) return 'passes a secret or a value built at run time as a build argument';
   }
   return null;
-}
+};
 
-function containerCommand(args: readonly SWord[], from: number, what: string, tool: string): DevPlan {
-  const o = skipOptions(args, from, RUN_VALUE, RUN_BOOL);
-  if (typeof o === 'string') return reject(`${what}: ${o}, so it cannot tell where the command it runs starts`);
-  const risk = hostAccess(o.opts);
-  if (risk !== null) return blocked(tool, what, `${risk}, so the container is the same as your computer`);
-  const target = args[o.at]; // the image, container or service
-  if (target === undefined) return plain;
-  const rest = args.slice(o.at + 1);
-  const inner = o.entrypoint ? [o.entrypoint, ...rest] : rest;
-  if (inner.length === 0) return plain;
-  return { kind: 'follow', words: [...inner] };
-}
+const DOCKER_AFTER = flags('', '--help');
+const dockerEntries: ReadonlyArray<readonly [string, Entry]> = [
+  ['ps|container ls|container ps|container list', ent('-f --filter --format -n --last', '-a --all -q --quiet --no-trunc -s --size -l --latest')],
+  ['images|image ls|image list', ent('-f --filter --format', '-a --all -q --quiet --no-trunc --digests')],
+  ['logs|container logs', ent('--tail --since --until -n', '-f --follow -t --timestamps --details')],
+  ['inspect|container inspect|image inspect', ent('-f --format --type', '-s --size')],
+  ['version|info', ent('-f --format')],
+  ['pull|image pull', ent('--platform', '-q --quiet -a --all-tags --disable-content-trust')],
+  ['stop|container stop', ent('-t --time -s --signal')],
+  ['rm|container rm', ent('', '-f --force -v --volumes -l --link')],
+  ['rmi|image rm', ent('', '-f --force --no-prune')],
+  ['network ls', ent('-f --filter --format', '-q --quiet --no-trunc')],
+  ['volume ls', ent('-f --filter --format', '-q --quiet')],
+  ['system df', ent('--format', '-v --verbose')],
+  ['build|buildx build|image build|builder build', ent('-t --tag -f --file --build-arg --target --platform --progress', '--no-cache --pull -q --quiet --rm --load', buildCheck)],
+  ['run|container run|create|container create|exec|container exec', ent('-e --env -p --publish -w --workdir --name --entrypoint', '--rm -i --interactive -t --tty', runCheck, 1)],
+];
 
-function buildPlan(args: readonly SWord[], from: number, what: string, tool: string): DevPlan {
-  for (let i = from; i < args.length; i++) {
-    const a = t(args[i] as SWord);
-    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
-    const name = eq > 0 ? a.slice(0, eq) : a;
-    if (name === '--secret' || name === '--ssh' || name === '--allow') return blocked(tool, what, `passes ${name} into the build, which can reach your secrets or the host`);
-    if (name === '--build-context') {
-      const v = eq > 0 ? a.slice(eq + 1) : args[i + 1] === undefined ? '' : t(args[i + 1] as SWord);
-      const target = v.slice(v.indexOf('=') + 1);
-      if (!target.startsWith('docker-image://') && !withinProject(target)) return blocked(tool, what, 'uses a build context outside the project');
-    }
-  }
-  return plain;
-}
-
-const COMPOSE_G = globals(
-  '-f --file -p --project-name --profile --env-file --project-directory --ansi --parallel -H --host --context --progress --tlscacert --tlscert --tlskey',
-  '--verbose --compatibility --dry-run --all-resources --no-ansi --version -v --help -h --tls --tlsverify --skip-hostname-check',
-);
-const COMPOSE_PLAIN = set('ps logs config down ls version images help top port events pull stop rm kill pause unpause');
-function composePlan(args: readonly SWord[], who: string, tool: string, c: PlanCtx): DevPlan {
-  const p = findSub(args, COMPOSE_G);
-  if (typeof p === 'string') return reject(`${who} ${p}`);
-  const s = args[p.at];
-  if (s === undefined) return plain;
-  const sub = t(s);
-  if (COMPOSE_PLAIN.has(sub)) return plain;
+const COMPOSE_TOOL: Tool = {
+  name: 'docker-compose',
+  globals: flags('-f --file -p --project-name --profile', '--help -h --version'),
+  after: DOCKER_AFTER,
+  tree: tree([
+    ['ps', ent('--format --filter --status', '-a --all -q --quiet --services')],
+    ['ls', ent('--format --filter', '-a --all -q --quiet')],
+    ['logs', ent('--tail --since --until -n', '-f --follow -t --timestamps --no-color --no-log-prefix')],
+    ['images', ent('--format', '-q --quiet')],
+    ['version', ent('-f --format', '--short')],
+  ]),
+};
+function composePlan(args: readonly SWord[], c: PlanCtx): DevPlan {
   if (c.known.has('compose') || c.known.has('docker-compose') || c.known.has('podman-compose')) return plain;
-  return blocked(tool, `${who} ${sub.slice(0, 30)}`, 'starts containers from a compose file, which the project supplies');
+  return route(COMPOSE_TOOL, args, c);
 }
 
-function dockerPlan(args: readonly SWord[], name: string, c: PlanCtx): DevPlan {
-  let i = 0;
-  for (; i < args.length; i++) {
-    const a = t(args[i] as SWord);
-    if (!a.startsWith('-')) break;
-    if (DOCKER_GLOBAL_VALUE.has(a)) { i++; continue; }
-    if (a.includes('=') || ['-D', '--debug', '--tls', '--tlsverify', '--remote', '-r', '--version', '-v', '--help'].includes(a)) continue;
-    return reject(`${name} was given an option the guard does not know (${a.slice(0, 30)})`);
-  }
-  const subW = args[i];
-  if (subW === undefined) return plain;
-  if (subW.dynamic) return reject(`the ${name} subcommand is built at run time`);
-  let sub = t(subW);
-  let from = i + 1;
-  if (sub === 'compose') return composePlan(args.slice(from), `${name} compose`, 'docker-compose', c);
-  if ((sub === 'container' || sub === 'image' || sub === 'buildx') && args[from] && !args[from]?.dynamic && !t(args[from] as SWord).startsWith('-')) { sub = `${sub === 'buildx' ? 'buildx ' : ''}${t(args[from] as SWord)}`; from += 1; }
-  if (sub === 'run' || sub === 'create' || sub === 'exec') return containerCommand(args, from, `${name} ${sub}`, name);
-  if (sub === 'build' || sub === 'buildx build' || sub === 'buildx bake' || sub === 'buildx b') return buildPlan(args, from, `${name} ${sub}`, name);
-  return plain;
+function dockerTool(name: string): Tool {
+  return {
+    name,
+    globals: flags('--context -c -l --log-level', '-D --debug --tls --tlsverify --help -h --version -v'),
+    after: DOCKER_AFTER,
+    tree: tree(dockerEntries),
+    delegate: new Map([['compose', composePlan]]),
+  };
 }
 
 // ---- kubectl --------------------------------------------------------------------------------------
 
-const KUBECTL_SUBS = set(
-  'annotate api-resources api-versions apply attach auth autoscale certificate cluster-info completion config cordon cp create debug delete describe diff drain edit events exec explain expose get help '
-  + 'kustomize label logs options patch plugin port-forward proxy replace rollout run scale set taint top uncordon version wait',
-);
-const KUBECTL_G = globals(
-  '-n --namespace --context --kubeconfig -s --server --cluster --user --token --as --as-group --as-uid --cache-dir --certificate-authority --client-certificate --client-key --request-timeout -v --v --profile --profile-output --tls-server-name --username --password --log-flush-frequency',
-  '--insecure-skip-tls-verify --warnings-as-errors --match-server-version --disable-compression --help -h --version --add-dir-header --logtostderr --alsologtostderr',
-);
-
-/** A kubeconfig in the project can run a program (`users[].user.exec`). */
-function kubeconfigPlan(tool: string, args: readonly SWord[], c: PlanCtx): DevPlan | null {
-  const env = c.env['KUBECONFIG'];
-  const files = [...flagValues(args, ['--kubeconfig']), ...(env === undefined ? [] : [env])];
-  if (files.some(anyInside)) return blocked(tool, tool, 'was given a kubeconfig file inside the project, and a kubeconfig can name a program to run');
-  return null;
-}
-
-function kubectlPlan(args: readonly SWord[], c: PlanCtx): DevPlan {
-  const kc = kubeconfigPlan('kubectl', args, c);
-  if (kc) return kc;
-  const p = findSub(args, KUBECTL_G);
-  if (typeof p === 'string') return reject(`kubectl ${p}`);
-  const subW = args[p.at];
-  if (subW === undefined) return plain;
-  const sub = t(subW);
-  if (!KUBECTL_SUBS.has(sub)) return reject(`kubectl "${sub.slice(0, 30)}" is not a kubectl command the guard knows (it may be a plugin, which is a program on your computer)`);
-  if (sub === 'plugin') return reject('kubectl plugin runs a plugin program');
-  if (['exec', 'debug', 'cp', 'port-forward', 'edit'].includes(sub)) return blocked('kubectl', `kubectl ${sub}`, 'runs a command in a container, copies files or opens a tunnel, or starts your editor');
-  if (sub === 'run') {
-    const dd = args.findIndex((w, k) => k > p.at && t(w) === '--');
-    if (dd >= 0) { const inner = args.slice(dd + 1); return inner.length === 0 ? plain : { kind: 'follow', words: [...inner] }; }
-  }
-  if (sub === 'config' && args.some((w) => t(w).startsWith('--exec'))) return reject('kubectl config would set a program to run');
-  return plain;
-}
+const KUBE_FLAGS = flags('-n --namespace --context --cluster --user --as --as-group --request-timeout -v --v -s --server', '--help -h --version');
+const KUBE_NEVER = new Map([['--kubeconfig', 'was given a kubeconfig file, and a kubeconfig can name a program to run']]);
+const KUBECTL_TOOL: Tool = {
+  name: 'kubectl',
+  globals: KUBE_FLAGS,
+  after: KUBE_FLAGS,
+  never: KUBE_NEVER,
+  tree: tree([
+    ['get', ent('-o --output -l --selector --field-selector --sort-by -L --label-columns --chunk-size --template', '-A --all-namespaces --show-labels --no-headers --ignore-not-found -w --watch --show-kind')],
+    ['describe', ent('-l --selector', '-A --all-namespaces --show-events')],
+    ['logs', ent('-c --container --tail --since --since-time -l --selector --limit-bytes --max-log-requests', '-f --follow --timestamps -p --previous --all-containers --prefix')],
+    ['version', ent('-o --output', '--client --short')],
+    ['api-resources', ent('-o --output --api-group --verbs', '--namespaced --no-headers --cached')],
+    ['api-versions', ent()],
+    ['explain', ent('--api-version', '--recursive')],
+    ['top', ent('-l --selector --sort-by', '-A --all-namespaces --containers --no-headers')],
+    ['config view', ent('-o --output', '--minify --flatten')],
+    ['config get-contexts', ent('-o --output', '--no-headers')],
+    ['config current-context', ent()],
+    ['config use-context', ent()],
+  ]),
+};
 
 // ---- helm -----------------------------------------------------------------------------------------
 
-const HELM_G = globals(
-  '-n --namespace --kube-context --kubeconfig --kube-apiserver --kube-token --kube-as-user --kube-as-group --kube-ca-file --kube-tls-server-name --registry-config --repository-cache --repository-config --burst-limit --qps --log-level',
-  '--debug --kube-insecure-skip-tls-verify -h --help --version',
-);
-const HELM_SUBS = set('completion create dependency dep env get help history install lint list ls package plugin pull push registry repo rollback search show status template test uninstall upgrade verify version');
-function helmPlan(args: readonly SWord[], c: PlanCtx): DevPlan {
-  if (c.env['HELM_PLUGINS'] !== undefined) return blocked('helm', 'helm', 'was given HELM_PLUGINS, which points it at plugin programs');
-  if (args.some((w) => t(w) === '--post-renderer' || t(w).startsWith('--post-renderer='))) return blocked('helm', 'helm', 'was given --post-renderer, a program that runs on the output');
-  const kc = kubeconfigPlan('helm', args, c);
-  if (kc) return kc;
-  const p = findSub(args, HELM_G);
-  if (typeof p === 'string') return reject(`helm ${p}`);
-  const s = args[p.at];
-  if (s === undefined) return plain;
-  const sub = t(s);
-  if (sub === 'plugin') return reject('helm plugin installs and runs plugin programs');
-  if (!HELM_SUBS.has(sub)) return reject(`helm "${sub.slice(0, 30)}" is not a helm command the guard knows (it may be a plugin, which is a program on your computer)`);
-  return plain;
-}
+const HELM_FLAGS = flags('-n --namespace --kube-context', '--debug -h --help --version');
+const HELM_TOOL: Tool = {
+  name: 'helm',
+  globals: HELM_FLAGS,
+  after: HELM_FLAGS,
+  never: new Map([
+    ['--kubeconfig', 'was given a kubeconfig file, and a kubeconfig can name a program to run'],
+    ['--post-renderer', 'was given --post-renderer, a program that runs on the output'],
+  ]),
+  tree: tree([
+    ['list|ls', ent('-o --output -f --filter -l --selector --date --max --offset', '-a --all -A --all-namespaces -q --short --reverse --failed --pending --superseded --uninstalled --uninstalling --deployed -d')],
+    ['status', ent('-o --output --revision', '--show-desc --show-resources')],
+    ['history', ent('-o --output --max')],
+    ['version', ent('--template', '--short')],
+    ['repo list', ent('-o --output')],
+    ['search repo|search hub', ent('-o --output --version --max-col-width -r --regexp', '-l --versions --devel')],
+    ['show chart|show values|show readme|show all|show crds', ent('--version', '--devel')],
+    ['get all|get values|get manifest|get notes|get hooks|get metadata', ent('--revision -o --output --template', '-a --all')],
+  ]),
+};
 
 // ---- infrastructure tools that load project code ----------------------------------------------------
 
-function iacPlan(tool: string, args: readonly SWord[]): DevPlan {
+const FMT_FLAGS = set('-check -diff -recursive -no-color -list -write');
+function iacPlan(tool: string, args: readonly SWord[], c: PlanCtx): DevPlan {
+  const chdir = args.filter((w) => t(w).startsWith('-chdir='));
+  for (const w of chdir) if (w.dynamic || !withinProject(t(w).slice(7), c.cwd)) return blocked(tool, tool, 'was given a folder outside the project');
   const rest = args.filter((w) => !t(w).startsWith('-chdir='));
   const first = rest[0];
   if (first === undefined) return plain;
-  if (!first.dynamic && ['-help', '--help', '-h', '-version', '--version', 'version', 'help', 'fmt'].includes(t(first))) return plain;
-  return blocked(tool, `${tool} ${t(first).slice(0, 30)}`, 'loads the configuration, providers or program of the project, which is code the project supplies');
+  if (first.dynamic) return blocked(tool, tool, 'has a subcommand built at run time');
+  const f = t(first);
+  if (['-help', '--help', '-h', '-version', '--version', 'version', 'help'].includes(f) && rest.length <= 2) return plain;
+  if (f === 'fmt') {
+    for (const w of rest.slice(1)) {
+      const a = t(w);
+      if (a.startsWith('-') && a !== '-') { if (!FMT_FLAGS.has(a.split('=')[0] as string)) return blocked(tool, `${tool} fmt`, `was given ${a.slice(0, 30)}, which is not on the list of allowed flags`); }
+      else if (a !== '-' && (w.dynamic || !withinProject(a, c.cwd))) return blocked(tool, `${tool} fmt`, 'was given a path outside the project');
+    }
+    return plain;
+  }
+  return blocked(tool, `${tool} ${f.slice(0, 30)}`, 'is not on the list of allowed subcommands: it loads the configuration, providers or program of the project, which is code the project supplies');
 }
 function versionOnlyPlan(tool: string, args: readonly SWord[]): DevPlan {
   const first = args[0];
   if (first === undefined) return plain;
   if (!first.dynamic && ['version', '--version', '-version', 'help', '--help', '-h', '-help'].includes(t(first)) && args.length <= 2) return plain;
-  return blocked(tool, `${tool} ${t(first).slice(0, 30)}`, 'runs the code of the project (its program, stack or functions)');
+  return blocked(tool, `${tool} ${t(first).slice(0, 30)}`, 'is not on the list of allowed subcommands: it runs the code of the project (its program, stack or functions)');
 }
 
 // ---- kind, minikube -------------------------------------------------------------------------------
 
-const KIND_PLAIN = set('version get delete help completion load export');
-function kindPlan(args: readonly SWord[]): DevPlan {
-  const first = args.find((w) => !t(w).startsWith('-'));
-  if (first === undefined) return plain;
-  if (!first.dynamic && KIND_PLAIN.has(t(first))) return plain;
-  return blocked('kind', `kind ${t(first).slice(0, 30)}`, 'builds a cluster from a config that can mount host folders');
-}
-const MINIKUBE_PLAIN = set('status version ip profile logs addons service node update-check help stop delete pause unpause start config completion');
-function minikubePlan(args: readonly SWord[]): DevPlan {
-  const first = args.find((w) => !t(w).startsWith('-'));
-  if (first === undefined) return plain;
-  if (first.dynamic || !MINIKUBE_PLAIN.has(t(first))) return reject(`minikube ${t(first).slice(0, 30)} opens a shell, mounts a folder or runs a program`);
-  if (t(first) === 'start' && args.some((w) => t(w).startsWith('--mount') || t(w) === '--driver=none' || t(w) === '--vm-driver=none')) return reject('minikube start would mount a host folder or run without isolation');
-  return plain;
-}
+const KIND_TOOL: Tool = {
+  name: 'kind',
+  globals: flags('', '--help -h --version'),
+  after: flags('', '--help'),
+  tree: tree([['version|help', ent()], ['get clusters|get nodes', ent('-n --name')]]),
+};
+const MINIKUBE_TOOL: Tool = {
+  name: 'minikube',
+  globals: flags('-p --profile', '--help -h'),
+  after: flags('-p --profile', '--help'),
+  tree: tree([['status', ent('-o --output')], ['version', ent('-o --output', '--short')], ['ip|help', ent()]]),
+};
 
 // ---- cloud CLIs -----------------------------------------------------------------------------------
 
-/** The value of a `--command`-style flag, when it is literal text. */
-function flagString(args: readonly SWord[], names: readonly string[]): { text: string } | 'dynamic' | null {
-  for (let i = 0; i < args.length; i++) {
-    const a = t(args[i] as SWord);
-    for (const n of names) {
-      if (a === n) { const v = args[i + 1]; return v === undefined || v.dynamic ? 'dynamic' : { text: t(v) }; }
-      if (a.startsWith(`${n}=`)) { return args[i]?.dynamic ? 'dynamic' : { text: a.slice(n.length + 1) }; }
-    }
-  }
-  return null;
-}
+const REMOTE_VALUE = /^(?:file|fileb|https?|ftp):\/\//i;
+const valuesPlan = (tool: string, what: string, words: readonly SWord[]): DevPlan | null => {
+  const hit = words.find((w) => w.dynamic || REMOTE_VALUE.test(t(w)) || /^(?:file|fileb):/i.test(t(w)));
+  return hit === undefined ? null : blocked(tool, what, 'was given a value that reads a file, a URL or text built at run time');
+};
+const optWords = (opts: readonly Opt[]): SWord[] => opts.flatMap((o) => (o.value === undefined ? [] : [o.value]));
+const LONG_FLAG = /^--[a-z][a-z0-9-]*$/;
 
-function cloudPlan(args: readonly SWord[], tool: string, blockedSubs: ReadonlySet<string>, commandFlags: readonly string[]): DevPlan {
-  const hit = args.find((w) => blockedSubs.has(t(w)));
-  if (hit === undefined) return plain;
-  const f = flagString(args, commandFlags);
-  if (f !== null && f !== 'dynamic') return { kind: 'follow-string', text: f.text };
-  return reject(`${tool} ${t(hit)} runs a command on another machine or in a container, and its command cannot be read`);
-}
-
-const CLOUD_CONFIG_ENV = ['AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'CLOUDSDK_CONFIG', 'AZURE_CONFIG_DIR'];
-function cloudEnvPlan(tool: string, c: PlanCtx): DevPlan | null {
-  for (const n of CLOUD_CONFIG_ENV) {
-    const v = c.env[n];
-    if (v !== undefined && insideProject(v)) return blocked(tool, tool, `was given ${n} pointing into the project, and a cloud config file can name a program to run (credential_process)`);
-  }
-  return null;
-}
-
-const AWS_G = globals(
-  '--profile --region --output --endpoint-url --ca-bundle --cli-read-timeout --cli-connect-timeout --color --query --cli-binary-format',
-  '--debug --no-verify-ssl --no-paginate --no-sign-request --no-cli-pager --no-cli-auto-prompt --cli-auto-prompt --version --help -h',
-);
-const GCLOUD_G = globals(
-  '--project --account --configuration --format --verbosity --impersonate-service-account --billing-project --flags-file --flatten --filter --sort-by --limit --page-size --access-token-file',
-  '--quiet -q --help -h --version --log-http --no-log-http --user-output-enabled --no-user-output-enabled --trace-token',
-);
-const AZ_G = globals('--subscription --output -o --query', '--debug --verbose --only-show-errors --help -h --version');
-
-function awsPlan(args: readonly SWord[], c: PlanCtx): DevPlan {
-  const env = cloudEnvPlan('aws', c);
-  if (env) return env;
+const AWS_G = flags('--profile --region --output --query --color --cli-read-timeout --cli-connect-timeout', '--debug --no-paginate --no-cli-pager --version --help -h');
+const AWS_DENY = '--cli-input-json --cli-input-yaml --endpoint-url --ca-bundle --flags-file';
+const AWS_SECRET_OP = /secret|password|token|credential|login|get-object|decrypt|private|key-pair|session/i;
+const AWS_DENY_SERVICES = set('ssm ssm-guiconnect ssm-sap secretsmanager ec2-instance-connect cloudshell sso');
+function awsPlan(args: readonly SWord[], _c: PlanCtx): DevPlan {
   const p = findSub(args, AWS_G);
-  if (typeof p === 'string') return reject(`aws ${p}`);
-  const texts = args.map(t);
-  if (texts.includes('configure') && texts.some((x) => /credential_process/i.test(x))) return reject('aws configure would set a credential_process, a program that runs on every call');
-  const ssh = texts.includes('ssh') && (texts.includes('ec2-instance-connect') || texts.includes('emr'));
-  if (ssh) return reject('aws ssh opens a shell on another machine');
-  return cloudPlan(args, 'aws', set('start-session send-command execute-command start-command-session'), ['--command']);
+  if (typeof p === 'string') return blocked('aws', 'aws:', p);
+  const sw = args[p.at];
+  if (sw === undefined) return plain;
+  const svc = t(sw);
+  if (svc === 'help') return plain;
+  const opW = args[p.at + 1];
+  if (opW === undefined || opW.dynamic) return blocked('aws', `aws ${svc.slice(0, 30)}`, 'has no readable operation, and only read-only operations are on the allowlist');
+  const op = t(opW);
+  const named = (svc === 's3' && op === 'ls') || (svc === 'sts' && op === 'get-caller-identity') || (svc === 'configure' && (op === 'list' || op === 'list-profiles'));
+  const readOnly = !AWS_DENY_SERVICES.has(svc) && /^(?:describe|list|get)-[a-z0-9-]+$/.test(op) && !AWS_SECRET_OP.test(op);
+  if (!named && !readOnly) return blocked('aws', `aws ${svc.slice(0, 30)} ${op.slice(0, 30)}`, 'is not on the allowlist, which is read-only describe, list and get forms, sts get-caller-identity, s3 ls and configure list');
+  const parsed = parseArgs(args, p.at + 2, flags('', '', LONG_FLAG, AWS_DENY));
+  if (typeof parsed === 'string') return blocked('aws', `aws ${svc} ${op}:`, parsed);
+  const words = [...parsed.pos.filter((w) => !(svc === 's3' && t(w).startsWith('s3://'))), ...optWords(parsed.opts)];
+  return valuesPlan('aws', `aws ${svc} ${op}`, words) ?? plain;
 }
-function gcloudPlan(args: readonly SWord[], c: PlanCtx): DevPlan {
-  const env = cloudEnvPlan('gcloud', c);
-  if (env) return env;
-  const p = findSub(args, GCLOUD_G);
-  if (typeof p === 'string') return reject(`gcloud ${p}`);
-  const texts = args.map(t);
-  if (texts[p.at] === 'components' && texts.some((x) => ['install', 'update', 'reinstall', 'repair'].includes(x))) return reject('gcloud components installs programs');
-  return cloudPlan(args, 'gcloud', set('ssh'), ['--command']);
+
+const GCLOUD_G = flags('--project --account --configuration --format --verbosity --billing-project --filter --sort-by --limit --page-size --flatten', '--quiet -q --help -h --version --no-user-output-enabled --user-output-enabled');
+const GCLOUD_DENY_FLAGS = '--flags-file --access-token-file --impersonate-service-account --log-http';
+const GCLOUD_DENY_WORDS = set('ssh scp cloud-shell start-iap-tunnel connect-to-serial-port print-access-token print-identity-token');
+function verbPlan(tool: string, args: readonly SWord[], gl: Flags, denyFlags: string, verbs: ReadonlySet<string>, denyWords: ReadonlySet<string>, named: (path: string[]) => boolean): DevPlan {
+  const p = findSub(args, gl);
+  if (typeof p === 'string') return blocked(tool, `${tool}:`, p);
+  if (args[p.at] === undefined) return plain;
+  const parsed = parseArgs(args, p.at, merge(gl, flags('', '', LONG_FLAG, denyFlags)));
+  if (typeof parsed === 'string') return blocked(tool, `${tool}:`, parsed);
+  const path = parsed.pos.map(t);
+  const dynamic = parsed.pos.some((w) => w.dynamic);
+  const idx = path.findIndex((x) => verbs.has(x));
+  const prefix = idx < 0 ? path : path.slice(0, idx);
+  const readForm = idx > 0 && prefix.length <= 5 && prefix.every((x) => /^[a-z][a-z0-9-]*$/.test(x) && !denyWords.has(x));
+  if (dynamic || (!readForm && !named(path))) return blocked(tool, `${tool} ${path.slice(0, 3).join(' ').slice(0, 40)}`, 'is not on the allowlist, which is read-only list, describe and show forms');
+  return valuesPlan(tool, tool, optWords(parsed.opts)) ?? plain;
 }
-function azPlan(args: readonly SWord[], c: PlanCtx): DevPlan {
-  const env = cloudEnvPlan('az', c);
-  if (env) return env;
-  const p = findSub(args, AZ_G);
-  if (typeof p === 'string') return reject(`az ${p}`);
-  const texts = args.map(t);
-  if (texts[p.at] === 'extension' && texts.some((x) => ['add', 'update'].includes(x))) return reject('az extension installs extension code');
-  return cloudPlan(args, 'az', set('ssh run-command exec invoke'), ['--exec-command', '--command']);
+function gcloudPlan(args: readonly SWord[]): DevPlan {
+  return verbPlan('gcloud', args, GCLOUD_G, GCLOUD_DENY_FLAGS, set('list describe get-value'), GCLOUD_DENY_WORDS, (p) => (p.length === 1 && (p[0] === 'version' || p[0] === 'info')) || p.length === 0);
+}
+const AZ_G = flags('--subscription --output -o --query -g --resource-group -n --name', '--debug --verbose --only-show-errors --help -h --version');
+const AZ_DENY_WORDS = set('ssh run-command exec invoke extension login logout keyvault secret keys key credential cloud-shell');
+function azPlan(args: readonly SWord[]): DevPlan {
+  return verbPlan('az', args, AZ_G, '--ids', set('list show'), AZ_DENY_WORDS, (p) => p.length === 1 && p[0] === 'version');
 }
 
 // ---- gh -------------------------------------------------------------------------------------------
 
-const GH_SUBS = set(
-  'alias api attestation auth browse cache codespace completion config extension gist gpg-key help issue label licenses org pr project release repo ruleset run search secret ssh-key status variable version workflow',
+const GH_FLAGS = flags('-R --repo -h --hostname', '--help --version');
+const GH_READ = ent(
+  '-L --limit -s --state -a --author -A --assignee -l --label -B --base -H --head -S --search --json -q --jq -t --template -b --branch -e --event -u --user --workflow -m --milestone --app --language --topic --visibility',
+  '-c --comments --log --log-failed -v --verbose --exit-status --name-only --patch --color --compact --required --archived --no-archived --fork --source --draft -d --no-color',
 );
-const GH_G = globals('-R --repo', '--help -h --version');
-function ghPlan(args: readonly SWord[]): DevPlan {
-  const p = findSub(args, GH_G);
-  if (typeof p === 'string') return reject(`gh ${p}`);
-  const subW = args[p.at];
-  if (subW === undefined) return plain;
-  const sub = t(subW);
-  if (!GH_SUBS.has(sub)) return reject(`gh "${sub.slice(0, 30)}" is not a gh command the guard knows (it may be an extension, which is a program on your computer)`);
-  const restW = args.slice(p.at + 1);
-  const rest = restW.map(t);
-  const second = rest.find((x) => !x.startsWith('-'));
-  if (sub === 'extension' && ['exec', 'install', 'upgrade', 'create'].includes(second ?? '')) return reject(`gh extension ${second} runs extension code`);
-  if (sub === 'alias' && (second === 'set' || second === 'import') && rest.some((x) => x.startsWith('!') || x === '--shell' || x === '-s')) return reject('gh alias would set a shell alias');
-  if (sub === 'codespace' && second === 'ssh') return reject('gh codespace ssh opens a shell on another machine');
-  if (sub === 'config' && second === 'set' && ['editor', 'pager', 'browser'].includes(rest.filter((x) => !x.startsWith('-'))[1] ?? '')) return reject('gh config would set a program to run');
-  if (sub === 'api') {
-    const inputs = flagValues(restW, ['--input']);
-    const fields = flagValues(restW, ['-F', '--field']).filter((v) => v.includes('=@')).map((v) => v.slice(v.indexOf('=@') + 2));
-    if ([...inputs, ...fields].some((f) => SECRET_FILE.test(f) || /[$`]/.test(f))) return reject('gh api would send the content of a secret file');
-  }
-  return plain;
+const ghApiCheck: Check = (pos, opts) => {
+  const m = opts.find((o) => o.name === '-X' || o.name === '--method')?.value;
+  if (m !== undefined && t(m).toUpperCase() !== 'GET') return 'uses a method other than GET';
+  return pos.length > 1 ? 'was given more than one endpoint' : null;
+};
+const GH_ROWS: Array<readonly [string, Entry]> = [];
+for (const noun of ['pr', 'issue', 'run', 'repo', 'release', 'workflow']) for (const verb of ['list', 'view', 'status', 'diff', 'checks']) GH_ROWS.push([`${noun} ${verb}`, GH_READ]);
+GH_ROWS.push(['auth status', ent('-h --hostname', '--active')]);
+GH_ROWS.push(['api', ent('-X --method -H --header -q --jq -t --template -h --hostname --cache -p --preview', '--paginate --slurp -i --include --silent --verbose', ghApiCheck)]);
+const GH_TOOL: Tool = { name: 'gh', globals: GH_FLAGS, after: GH_FLAGS, tree: tree(GH_ROWS) };
+
+// ---- brew, system package managers ----------------------------------------------------------------
+
+const namesCheck: Check = (pos) => plainNames(pos);
+const BREW_GLOBAL = flags('', '-d --debug -v --verbose -q --quiet --version --help -h');
+const BREW_INSTALL = ent('', '--formula --formulae --cask --casks -q --quiet -v --verbose --dry-run -n -f --force -d --debug --greedy', namesCheck);
+const BREW_TOOL: Tool = {
+  name: 'brew',
+  globals: BREW_GLOBAL,
+  after: flags('', '--help'),
+  tree: tree([
+    ['install|upgrade|reinstall', BREW_INSTALL],
+    ['uninstall|remove', ent('', '--formula --cask -f --force -q --quiet -v --verbose', namesCheck)],
+    ['info', ent('', '--json --installed --formula --cask -v --verbose -q --quiet', namesCheck)],
+    ['list|ls', ent('', '--formula --formulae --cask --casks --versions -1 -l -r -t --full-name --pinned --multiple -q --quiet -v --verbose', namesCheck)],
+    ['search', ent('', '--formula --formulae --cask --casks --desc -q --quiet', namesCheck)],
+    ['update', ent('', '-f --force -q --quiet -v --verbose --merge --auto-update')],
+    ['outdated', ent('', '--json --formula --cask --greedy -q --quiet -v --verbose')],
+  ]),
+};
+
+const PM_GLOBAL = flags('', '-y --yes --assume-yes --assumeyes -q --quiet -qq --help -h --version');
+const APT_INSTALL = ent('', '-y --yes --assume-yes -q --quiet -qq -s --simulate --dry-run --no-install-recommends -V --verbose-versions', namesCheck);
+const APT_READ = ent('', '-q --quiet --installed --upgradable --all-versions -a', namesCheck);
+const aptTool = (name: string): Tool => ({
+  name,
+  globals: PM_GLOBAL,
+  after: flags('', '--help'),
+  tree: tree([['install|remove', APT_INSTALL], ['search|list|show', APT_READ], ['update', ent('', '-q --quiet -qq')]]),
+});
+const dnfTool = (name: string): Tool => ({
+  name,
+  globals: PM_GLOBAL,
+  after: flags('', '--help'),
+  tree: tree([['install|remove', ent('', '-y --assumeyes -q --quiet --refresh', namesCheck)], ['search|list|info', ent('', '-q --quiet --installed --available', namesCheck)], ['update', ent('', '-y --assumeyes -q --quiet --refresh')]]),
+});
+const APK_TOOL: Tool = {
+  name: 'apk',
+  globals: flags('', '-q --quiet --help -h --version'),
+  after: flags('', '--help'),
+  tree: tree([['add|del', ent('', '--no-cache -q --quiet -U --update --update-cache', namesCheck)], ['search|list|info', ent('', '-q --quiet -v --verbose', namesCheck)], ['update', ent('', '-q --quiet')]]),
+};
+function dpkgPlan(args: readonly SWord[]): DevPlan {
+  const parsed = parseArgs(args, 0, flags('', '-l -s -L -S --list --status --listfiles --search --help --version'));
+  if (typeof parsed === 'string') return blocked('dpkg', 'dpkg:', parsed);
+  const bad = plainNames(parsed.pos);
+  return bad === null ? plain : blocked('dpkg', 'dpkg', bad);
 }
 
-// ---- brew -----------------------------------------------------------------------------------------
-
-const BREW_G = globals('', '-d --debug -v --verbose -q --quiet -f --force --version --help -h --prefix --cellar --cache --repository --repo --env --config --caskroom');
-const BREW_SUBS = set(
-  'install reinstall upgrade uninstall remove rm list ls info search update outdated leaves deps uses tap untap tap-info pin unpin link unlink doctor config cleanup autoremove fetch desc home services '
-  + 'analytics commands completions casks formulae log missing options shellenv help version cat',
-);
-function brewPlan(args: readonly SWord[]): DevPlan {
-  const p = findSub(args, BREW_G);
-  if (typeof p === 'string') return reject(`brew ${p}`);
-  const subW = args[p.at];
-  if (subW === undefined) return plain;
-  const sub = t(subW);
-  if (['ruby', 'irb', 'sh', 'shell', 'edit', 'pry', 'bundle', 'audit', 'style', 'test', 'readall', 'create', 'extract'].includes(sub)) return reject(`brew ${sub} runs code or a shell`);
-  if (!BREW_SUBS.has(sub)) return reject(`brew "${sub.slice(0, 30)}" is not a brew command the guard knows (it may be an external command, which is a program on your computer)`);
-  if (['install', 'reinstall', 'upgrade', 'fetch', 'tap'].includes(sub)) {
-    const bad = args.slice(p.at + 1).find((w) => !t(w).startsWith('-') && (w.dynamic || looksLocal(t(w), /\.rb$/i)));
-    if (bad) return blocked('brew', `brew ${sub}`, 'installs from a local path, a URL or a .rb file, which is Ruby code that runs on your computer');
-  }
-  return plain;
-}
-
-// ---- system package managers ----------------------------------------------------------------------
-
-function packagePlan(tool: string, args: readonly SWord[]): DevPlan {
-  const texts = args.map(t);
-  if (texts.some((x) => ['-o', '--option', '-c', '--config', '--config-file', '--setopt', '--repofrompath'].includes(x) || x.startsWith('--option=') || x.startsWith('--setopt=') || x.startsWith('--config='))) {
-    return blocked(tool, tool, 'was given a configuration option, which can run a program before or after the install');
-  }
-  const bad = args.find((w) => !t(w).startsWith('-') && (w.dynamic || looksLocal(t(w), /\.(?:deb|rpm|apk)$/i)));
-  if (bad) return blocked(tool, tool, 'installs a local package file or a URL, which runs install scripts as root');
-  return plain;
-}
+const TOOLS: Record<string, Tool> = {
+  kubectl: KUBECTL_TOOL, helm: HELM_TOOL, kind: KIND_TOOL, minikube: MINIKUBE_TOOL, gh: GH_TOOL, brew: BREW_TOOL,
+  apt: aptTool('apt'), 'apt-get': aptTool('apt-get'), dnf: dnfTool('dnf'), yum: dnfTool('yum'), apk: APK_TOOL,
+};
 
 /** What the table says about one command of a listed tool. */
 export function devToolPlan(prog: string, args: readonly SWord[], ctx: Partial<PlanCtx> = {}): DevPlan {
-  const c: PlanCtx = { env: ctx.env ?? {}, known: ctx.known ?? userKnownPrograms() };
+  const c: PlanCtx = { env: ctx.env ?? {}, known: ctx.known ?? userKnownPrograms(), ...(ctx.cwd === undefined ? {} : { cwd: ctx.cwd }) };
   if (c.known.has(prog)) return plain;
+  for (const [k, v] of Object.entries(c.env)) {
+    const risk = envAssignRisk(k, v, c.cwd);
+    if (risk !== null) return blocked(prog, prog, `was given ${risk}`);
+  }
   switch (prog) {
-    case 'docker': case 'podman': case 'nerdctl': return dockerPlan(args, prog, c);
-    case 'docker-compose': case 'podman-compose': return composePlan(args, prog, prog, c);
-    case 'kubectl': return kubectlPlan(args, c);
-    case 'helm': return helmPlan(args, c);
-    case 'kind': return kindPlan(args);
-    case 'minikube': return minikubePlan(args);
-    case 'terraform': case 'tofu': return iacPlan(prog, args);
+    case 'docker': case 'podman': case 'nerdctl': return route(dockerTool(prog), args, c);
+    case 'docker-compose': case 'podman-compose': return composePlan(args, c);
+    case 'terraform': case 'tofu': return iacPlan(prog, args, c);
     case 'pulumi': case 'cdk': case 'sam': case 'serverless': case 'sls': return versionOnlyPlan(prog, args);
     case 'aws': return awsPlan(args, c);
-    case 'gcloud': return gcloudPlan(args, c);
-    case 'az': return azPlan(args, c);
-    case 'gh': return ghPlan(args);
-    case 'brew': return brewPlan(args);
-    case 'apt': case 'apt-get': case 'dpkg': case 'yum': case 'dnf': case 'apk': return packagePlan(prog, args);
-    default: return reject(unknownProgramReason(prog.slice(0, 40)));
+    case 'gcloud': return gcloudPlan(args);
+    case 'az': return azPlan(args);
+    case 'dpkg': return dpkgPlan(args);
+    default: {
+      const tool = TOOLS[prog];
+      return tool === undefined ? { kind: 'reject', reason: unknownProgramReason(prog.slice(0, 40)) } : route(tool, args, c);
+    }
   }
 }
 

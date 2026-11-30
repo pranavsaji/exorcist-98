@@ -288,7 +288,7 @@ function runAction(a: PmAction, e: Exec, dir: string, dirs: readonly string[], c
       return;
     }
     case 'inline': {
-      const r = analyzeShell(a.text, { mode: 'agent' });
+      const r = analyzeShell(a.text, { mode: 'agent', cwd: dir });
       return followAnalysis(r, [dir], ctx);
     }
     case 'inner': {
@@ -300,7 +300,7 @@ function runAction(a: PmAction, e: Exec, dir: string, dirs: readonly string[], c
       for (const p of pkgs.length > 0 ? pkgs : [dir]) checkLocalBin(p, ctx, name);
       const local = [dir, ...pkgs].some((p) => findLocalBin(p, name) !== null);
       if (a.download && !local && !CORE_PROGRAMS.has(name.toLowerCase())) stop(`${e.prog} would download "${name.slice(0, 40)}" and run it, and downloaded code cannot be checked`, 'add the package to the project and run its file directly, or ' + FIX_ASK);
-      const r = analyzeWords(a.words, local ? 'script' : 'agent');
+      const r = analyzeWords(a.words, local ? 'script' : 'agent', {}, dir);
       return followAnalysis(r, [dir], ctx);
     }
     case 'testrun': {
@@ -411,7 +411,7 @@ export function decideRunScripts(event: unknown, fallbackCwd: string): RunScript
     const command = eventCommand(event);
     if (command === null) return { block: false };
     const cwd = eventCwd(event, fallbackCwd);
-    const a = analyzeShell(command, { mode: 'agent' });
+    const a = analyzeShell(command, { mode: 'agent', cwd });
     if (!a.ok) return { block: true, hit: null, reason: a.reason, fix: a.fix };
     const folders = execFolders(a.execs, cwd);
     if (!folders.ok) return { block: true, hit: null, reason: folders.reason, fix: folders.fix };
