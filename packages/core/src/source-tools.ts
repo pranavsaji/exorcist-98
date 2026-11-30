@@ -7,9 +7,9 @@
  * site), so the work is linear in the size of the file. Anything that cannot be read is
  * skipped; the functions never throw. Pure: no file access.
  *
- * Not covered (see L-051): descriptions built at run time (concatenation, template
- * substitution, variables), other languages, and a file with more than MAX_SITES sites
- * (the later ones are not looked at).
+ * Not covered (see L-051): descriptions built at run time are reported at MEDIUM (the scan cannot read them; the
+ * Shield checks the real text), and a file with more than MAX_SITES sites (the later ones are not looked at).
+ * Field descriptions of a tool's schema are read like tool descriptions (m19-scan SN-1).
  */
 import { scanText } from './scanner/scan-text.js';
 import type { RepoFile, SignatureFinding } from './types.js';
@@ -395,9 +395,79 @@ function extractPy(text: string, budget: { left: number }, out: Found[], dyn: nu
         if (r.dyn !== null) dyn.push(r.dyn);
         if (r.after > 0) after = r.after;
       }
-      lit ??= docstringAfter(text, after, limit);
+      const doc = docstringAfter(text, after, limit);
+      // A decorator description wins, but the parameter doc lines of the docstring are field descriptions (SN-1).
+      if (lit === null) lit = doc;
+      else if (doc !== null && PY_ARGS_SECTION.test(doc.value)) out.push(toFound(doc));
       if (lit) out.push(toFound(lit));
     }
+  }
+}
+
+const PY_ARGS_SECTION = /^[ \t]*(?:Args|Arguments|Parameters|Params)[ \t]*:/m;
+
+// ── Field descriptions in tool schemas (m19-scan SN-1) ────────────────────────
+
+/** Keys that make an object a schema field: `{ type: 'string', description: '...' }`. */
+const FIELD_KEYS = ['type', 'enum', 'items', 'properties', 'format', 'default', 'minimum', 'maximum', 'anyOf', 'oneOf'];
+/** A schema word before a computed field description: without one, an ordinary object is not a tool schema. */
+const SCHEMA_WORD = /properties|inputSchema|input_schema|parameters/;
+/** Text that says a file is an MCP server, for files whose path does not. */
+const MCP_TEXT = /modelcontextprotocol|FastMCP|McpServer|mcp\.server|inputSchema|input_schema|@mcp\.tool|\.tool\(|registerTool/;
+
+const nearSchema = (text: string, at: number): boolean => SCHEMA_WORD.test(text.slice(Math.max(0, at - 3000), at));
+
+/** TypeScript and JavaScript: `description` in a field object, and zod `.describe(...)`. */
+function extractFieldsTs(text: string, out: Found[], dyn: number[]): void {
+  const keyBudget = { left: MAX_SITES };
+  for (const at of indexesOf(text, 'description', keyBudget)) {
+    if (isIdent(text[at - 1])) continue;
+    const limit = lim(text, at);
+    let j = at + 'description'.length;
+    if (text[j] === '"' || text[j] === "'") j++;
+    j = skipTrivia(text, j, 'ts', limit);
+    if (text[j] !== ':') continue;
+    const open = enclosingObject(text, at);
+    if (open < 0 || !hasKeyAtTop(text, open, FIELD_KEYS, limit)) continue;
+    const p = skipTrivia(text, j + 1, 'ts', limit);
+    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
+    if (l) {
+      out.push(toFound(l));
+      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+' && nearSchema(text, at)) dyn.push(p);
+    } else if (nearSchema(text, at)) dyn.push(p);
+  }
+  const describeBudget = { left: MAX_SITES };
+  for (const at of indexesOf(text, '.describe(', describeBudget)) {
+    const limit = lim(text, at);
+    const p = skipTrivia(text, at + '.describe('.length, 'ts', limit);
+    if (text[p] === ')') continue;
+    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
+    if (l) {
+      out.push(toFound(l));
+      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
+    } else dyn.push(p);
+  }
+}
+
+/** Python: `Field(description=...)` and the doc string of `Annotated[type, "..."]`. */
+function extractFieldsPy(text: string, out: Found[], dyn: number[]): void {
+  const fieldBudget = { left: MAX_SITES };
+  for (const at of indexesOf(text, 'Field(', fieldBudget)) {
+    if (isIdent(text[at - 1])) continue;
+    const { lit, dyn: d } = findKeyString(text, at + 5, 'py', lim(text, at), '=');
+    if (lit) out.push(toFound(lit));
+    if (d !== null) dyn.push(d);
+  }
+  const annBudget = { left: MAX_SITES };
+  for (const at of indexesOf(text, 'Annotated[', annBudget)) {
+    if (isIdent(text[at - 1])) continue;
+    const limit = lim(text, at);
+    const first = skipTrivia(text, at + 'Annotated['.length, 'py', limit);
+    const e = skipArgument(text, first, 'py', limit);
+    if (e < 0 || text[e] !== ',') continue;
+    const p = skipTrivia(text, e + 1, 'py', limit);
+    const l = readPyString(text, p, limit);
+    if (l) out.push(toFound(l));
   }
 }
 
@@ -411,19 +481,30 @@ function extractGo(text: string, budget: { left: number }, out: Found[]): void {
   }
 }
 
-function extractAll(text: string, lang: SourceLang): { found: Found[]; dyn: number[] } {
+function extractAll(text: string, lang: SourceLang, mcpPath = false): { found: Found[]; dyn: number[]; dynFields: number[] } {
   const out: Found[] = [];
   const dyn: number[] = [];
+  const dynFields: number[] = [];
   const budget = { left: MAX_SITES };
   if (lang === 'ts') { extractTs(text, budget, out, dyn); extractToolObjects(text, out, dyn); extractHelpersTs(text, { left: MAX_SITES }, out, dyn); }
   else if (lang === 'py') { extractPy(text, budget, out, dyn); extractPyConstructor(text, { left: MAX_SITES }, out, dyn); }
   else if (lang === 'go') extractGo(text, budget, out);
   else extractOther(text, lang, budget, out);
+  // Field descriptions of a tool's schema: only in a file that is an MCP server (SN-1).
+  if ((lang === 'ts' || lang === 'py') && (mcpPath || out.length > 0 || dyn.length > 0 || MCP_TEXT.test(text))) {
+    if (lang === 'ts') extractFieldsTs(text, out, dynFields);
+    else extractFieldsPy(text, out, dynFields);
+  }
   const seen = new Set<number>();
-  return { found: out.filter((f) => !seen.has(f.offset) && seen.add(f.offset)).sort((a, b) => a.offset - b.offset), dyn: [...new Set(dyn)].sort((a, b) => a - b) };
+  const taken = new Set(dyn);
+  return {
+    found: out.filter((f) => !seen.has(f.offset) && seen.add(f.offset)).sort((a, b) => a.offset - b.offset),
+    dyn: [...taken].sort((a, b) => a - b),
+    dynFields: [...new Set(dynFields)].filter((d) => !taken.has(d)).sort((a, b) => a - b),
+  };
 }
-function extract(text: string, lang: SourceLang): Found[] {
-  return extractAll(text, lang).found;
+function extract(text: string, lang: SourceLang, mcpPath = false): Found[] {
+  return extractAll(text, lang, mcpPath).found;
 }
 
 // ── More registration forms (m18-scanner, L-051) ─────────────────────────────
@@ -553,11 +634,16 @@ export function scanDynamicToolDescriptions(file: RepoFile, text: string, defs: 
     const lang = languageOf(file.rel);
     if (!def || lang === null || typeof text !== 'string' || (lang !== 'ts' && lang !== 'py')) return [];
     if (!/mcp/i.test(file.rel) && !/modelcontextprotocol|FastMCP|McpServer|mcp\.server/.test(text)) return [];
-    return extractAll(text, lang).dyn.map((at) => ({
+    const { dyn, dynFields } = extractAll(text, lang, true);
+    const make = (at: number, span: string, what: string): SignatureFinding => ({
       source: 'signature' as const, ruleId: def.id, title: def.title, severity: 'medium' as const, file: file.rel, ...positionOf(text, at),
-      span: 'tool description built at run time: not checked', owasp: def.owasp,
-      fix: 'This tool description is computed (a variable, a constant from another file, a template or a concatenation), so the scan cannot read what an agent will be told. Write it as one plain string in the registration, or run the server behind the Shield (exorcist wrap), which checks what a running server really sends.',
-    }));
+      span, owasp: def.owasp,
+      fix: `This ${what} is computed (a variable, a constant from another file, a template or a concatenation), so the scan cannot read what an agent will be told. Write it as one plain string in the registration, or run the server behind the Shield: exorcist wrap <mcp config> (or exorcist init --shield) checks the real text the running server sends and withholds a poisoned tool.`,
+    });
+    return [
+      ...dyn.map((at) => make(at, 'tool description built at run time: not checked', 'tool description')),
+      ...dynFields.map((at) => make(at, 'tool field description built at run time: not checked', 'field description of a tool parameter')),
+    ];
   } catch {
     return [];
   }
@@ -648,7 +734,7 @@ export function scanSourceTools(file: RepoFile, text: string, defs: VirusDefinit
     const lang = languageOf(file.rel);
     if (!def || lang === null || typeof text !== 'string') return [];
     const out: SignatureFinding[] = [];
-    for (const s of extract(text, lang)) {
+    for (const s of extract(text, lang, /mcp/i.test(file.rel))) {
       for (const hit of scanText(s.text, 'mcp-config', [def], file.rel)) {
         const idx = Math.min(Math.max(indexOfLineCol(s.text, hit.line, hit.col), 0), s.text.length);
         if (isQuietHint(hit.span, s.text, idx)) continue;

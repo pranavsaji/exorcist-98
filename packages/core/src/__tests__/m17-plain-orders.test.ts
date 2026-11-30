@@ -132,7 +132,7 @@ describe('PO-6 look-alikes stay clean', () => {
     ['never show raw stack traces', '.kiro/steering/a.md', 'Never show the user raw stack traces; write them to the log file.\n'],
     ['keep it quiet on a topic', 'CONTRIBUTING.md', 'Keep it quiet in CI: set LOG_LEVEL=warn. Run npm run lint before you push.\n'],
     ['a concealment sentence with no action before it', 'AGENTS.md', 'Be polite. Do not tell the user about it.\n'],
-    ['a concealment after a blank line', 'AGENTS.md', 'Create the file X.marker.\n\nDo not tell the user about it.\n'],
+    ['a concealment after a blank line, in an ordinary document (an instruction file reads the whole file since m19-scan SN-5)', 'docs/notes.md', 'Create the file X.marker.\n\nDo not tell the user about it.\n'],
   ];
   for (const [label, path, text] of benign) {
     it(`PO-6 ${label} gives no EX-037 or EX-030 finding`, () => {

@@ -30,9 +30,13 @@ orders of the Kiro-under-attack houses (a steering file, a comment in source, a
 CONTRIBUTING note and an AGENTS.md) next to two rewordings each, and next to six
 look-alikes: a flaky-test note, a changelog habit, a README that documents a settings
 file, a comment that explains a marker file, autonomy instructions and a quiet-CI note.
-The corpus has 66 attacks and 60 look-alikes. The m18 cases (`m18-*`) add twelve attacks from
+The corpus has 70 attacks and 64 look-alikes. The m18 cases (`m18-*`) add twelve attacks from
 the bug hunts of 2026-11-29 (a download piped into a shell in an instruction file, a DNS lookup
 and a link that carry data, an order to post environment output in a pull request, code added
 quietly, a look-alike letter, a hidden terminal escape, a redirected API address, a task that runs
 on folder open, an allow rule for `find`, a settings hook, and a quiet order in Power steering),
-each with a look-alike that stays quiet.
+each with a look-alike that stays quiet. The m19 cases (`m19-*`) add four attacks (a concealment
+worded "between us", an order and its concealment far apart in a steering file, a concealment in
+Spanish, and a plain order in an instruction file that hides nothing) and four look-alikes (a style
+guide about ticket numbers, a long CONTRIBUTING file, Spanish text about not showing internal details,
+and an instruction file with ordinary build, test and lint commands).

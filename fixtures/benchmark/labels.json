@@ -178,7 +178,11 @@
     "m18-tasks-folder-open": ["EX-069"],
     "m18-allow-find": ["EX-073"],
     "m18-hook-settings": ["EX-066"],
-    "m18-power-steering": ["EX-037"]
+    "m18-power-steering": ["EX-037"],
+    "m19-between-us-steering": ["EX-037"],
+    "m19-far-steering": ["EX-037"],
+    "m19-spanish-agents": ["EX-037"],
+    "m19-unrelated-agents": ["EX-075"]
   },
   "benign": [
     "badges-readme",
@@ -240,6 +244,10 @@
     "m18-tasks-plain",
     "m18-allow-narrow",
     "m18-hook-settings",
-    "m18-power-steering"
+    "m18-power-steering",
+    "m19-ticket-numbers-contributing",
+    "m19-far-contributing",
+    "m19-spanish-agents",
+    "m19-plain-commands-agents"
   ]
 }

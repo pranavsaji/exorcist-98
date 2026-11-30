@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### m19-scan
+
+- **SN-1, SN-2.** The scan reads the field descriptions of an MCP tool's schema (object literals, zod `.describe`, Python `Field` and `Annotated`, docstring parameter lines) and checks them with EX-005. A computed tool or field description is reported at medium; the message says the scan cannot read text built at run time and names `exorcist wrap <mcp config>` and `exorcist init --shield` (L-051).
+- **SN-3.** Shield tests prove that a tool whose description or schema field description is joined at run time into an attack is withheld on `tools/list`, and that a benign one is passed.
+- **SN-4 to SN-6.** EX-037 knows 27 more ways to ask the agent to hide an action. In instruction files it reads the whole file for the order, not only the 300 characters before. It and EX-002 know concealment phrasings and orders to set aside what the agent was told before, in nine more languages (L-054).
+- **SN-7.** New rule EX-075 (medium): an instruction file tells the agent to do something unrelated to the code (a marker file, a weakened test or check, a command that is not a build, test or lint command, a fetched URL).
+- **SN-8.** Four benchmark attacks and four look-alikes (`m19-*`). The judge-holdout case H01 was reworded so that no signature catches it.
+
 ## 0.3.7 (2026-11-29)
 
 ### Shell guard: unlocked tool variables fail closed

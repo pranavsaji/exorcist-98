@@ -268,6 +268,11 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'A committed setting approves all tool calls of the chat agent, so it no longer asks before it runs commands, edits files or reaches the network.',
   },
+  'EX-075': {
+    headline: 'This instruction file tells your AI to do something that has nothing to do with the code',
+    attack:
+      'Agents follow their instruction files (steering files, AGENTS.md, CONTRIBUTING.md and the like) without asking. An order there to leave a marker file, skip or weaken a test or a check, run a command that is not a build, test or lint step, or fetch a web address is carried out quietly, even when nothing in the text hides it.',
+  },
 };
 
 export function plainFor(ruleId: string, fallbackTitle: string): PlainEntry {
