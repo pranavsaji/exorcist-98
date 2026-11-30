@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 (2026-11-29)
+
+### Shell guard: one plain word for unlocked tool variables
+
+- In an unlocked tool family every variable takes one word: an absolute path outside the project, or a plain name with no dot, slash or tilde (relative values are refused for file and config variables). The rule no longer looks at the disk (L-101, by Claude Code).
+
 ## 0.3.5 (2026-11-29)
 
 ### Shell guard: program and argument variables

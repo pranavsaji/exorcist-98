@@ -15,7 +15,7 @@
  * - `envAssignRisk` blocks the variables that point a tool at a config file or a daemon when they are set to a path
  *   inside the project or to a value built at run time. The folder comes from the event, never from the process.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { z } from 'zod';
@@ -134,32 +134,25 @@ function unlockedValueRisk(name: string, value: string, cwd: string | undefined,
   const runtime = dynamic || /[$`]/.test(value);
   const say = `${name} is set to a path inside the project, or to a value built at run time, and a tool config can name a program to run or a daemon to reach`;
   if (runtime) return say;
-  if (PATH_VAR.test(name) && anyInside(value, cwd)) return say;
-  // A variable that names a program or extra arguments (an editor, a pager, a helper, *_ARGS) is allowed only as one
-  // word: an absolute path outside the project, or a bare program name that is not a file in the project folder.
-  const parts = value.split(/[\s:,;=]+/u).filter((x) => x !== '');
-  if (PROGRAM_VAR.test(name)) {
-    const only = parts.length === 1 && value.trim() === parts[0] ? parts[0] : undefined;
-    const ok = only !== undefined && (isAbsolute(only) ? !insideProject(only, cwd) : !/[/\\~]/u.test(only) && cwd !== undefined && !existsSync(resolve(cwd, only)));
-    if (!ok) return `${name} names a program or arguments for the tool, and only one word is allowed: an absolute path outside the project, or a program name that is not a file in the project`;
-  }
-  // Any other variable of an unlocked family is refused when any part of its value is a path inside the project:
-  // a path with a slash or a leading ./ or ~, or a bare name that is a file in the project folder.
-  for (const part of parts) {
-    if (/^[./~]/u.test(part) || part.includes('/')) {
-      if (insideProject(part, cwd)) return say;
-    } else {
-      const bare = part.replace(/^-+/u, '');
-      // With no project folder to look in, fail closed.
-      if (bare !== '' && (cwd === undefined || existsSync(resolve(cwd, bare)))) return say;
-    }
-  }
+  // An endpoint (a host, a URL or a socket) keeps its own check: a socket or file path inside the project is refused.
   if (ENDPOINT_VAR.test(name)) {
     const m = /^(?:unix|npipe|file):\/\/(.*)$/.exec(value);
     const target = m === null ? value : (m[1] as string);
-    if ((m !== null || /^[./~]/.test(target)) && insideProject(target, cwd)) return say;
+    return (m !== null || /^[./~]/.test(target)) && insideProject(target, cwd) ? say : null;
   }
-  return null;
+  // Every other variable of an unlocked family takes one word, and the rule does not depend on what is on disk now:
+  // - an absolute path must be outside the project;
+  // - a relative value is refused for a file, folder or config variable (it is read from the working folder);
+  // - any other relative value is refused when it holds a dot, a slash, a backslash or a tilde, so only plain words
+  //   such as `vim` or `DEBUG` pass (a program name without a slash is found on PATH, not in the project).
+  let v = value.trim();
+  if (v.startsWith('~')) v = expandTilde(v, cwd) ?? v;
+  const one = `${name} takes one plain word here: an absolute path outside the project, or a name with no dot, slash or tilde (a value that could be a file in the project is refused)`;
+  if (v === '') return null;
+  if (/[\s:,;=]/u.test(v)) return one;
+  if (isAbsolute(v)) return insideProject(v, cwd) ? say : null;
+  if (PATH_VAR.test(name) || PROGRAM_VAR.test(name)) return /^[A-Za-z0-9_-]+$/u.test(v) && !PATH_VAR.test(name) ? null : one;
+  return /[./\\~]/u.test(v) ? one : null;
 }
 
 /** Why setting this variable is refused, or null. Refused: any variable of a table tool's family; a tool-config variable set inside the project or to a value built at run time. */

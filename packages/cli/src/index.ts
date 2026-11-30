@@ -26,7 +26,7 @@ import { vaultCommand } from './commands/vault.js';
 import { verifyLogCommand } from './commands/verify-log.js';
 import { stdio } from './util.js';
 
-const VERSION = '0.3.5';
+const VERSION = '0.3.6';
 
 const HELP = `Exorcist 98 ${VERSION}: antivirus for AI coding agents
 
