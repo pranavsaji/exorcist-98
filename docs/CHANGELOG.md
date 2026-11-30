@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3 (2026-11-29)
 
 ### m18-fixup4: close the holes in the tool table and the key-folder guard
 
