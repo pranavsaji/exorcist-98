@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9 (2026-11-30)
+
+- The check that refuses a user-level folder inside a git repository walks all the way up to the root, with no fixed depth limit (third m19 review, by Claude Code; test RV-5).
+
 ## 0.3.8 (2026-11-30)
 
 ### m19 review fixes (Claude Code, for the maintainer)

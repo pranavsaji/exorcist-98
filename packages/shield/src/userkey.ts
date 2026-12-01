@@ -29,14 +29,14 @@ export function userDirOverrideProblem(dir: string, cwd: string = process.cwd())
   const real = (p: string): string => {
     let cur = resolve(p);
     let rest = '';
-    for (let i = 0; i < 64; i++) {
+    // Up to the root, with no fixed limit: dirname reaches a fixed point there (third m19 review).
+    for (;;) {
       try { return join(realpathSync.native(cur), rest); } catch { /* go up */ }
       const up = dirname(cur);
-      if (up === cur) break;
+      if (up === cur) return resolve(p);
       rest = join(basename(cur), rest);
       cur = up;
     }
-    return resolve(p);
   };
   const fold = (p: string): string => (process.platform === 'darwin' || IS_WINDOWS ? p.toLowerCase() : p);
   const d = fold(real(dir));
@@ -47,11 +47,9 @@ export function userDirOverrideProblem(dir: string, cwd: string = process.cwd())
   if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return 'it is inside the current project folder';
   // Inside any git work tree (another cloned repository, wherever it is): its files and modes come from that
   // repository, not from you (second m19 review).
-  for (let cur = d, i = 0; i < 64; i++) {
+  for (let cur = d; ; cur = dirname(cur)) {
     if (existsSync(join(cur, '.git'))) return `it is inside a git repository (${cur})`;
-    const up = dirname(cur);
-    if (up === cur) break;
-    cur = up;
+    if (dirname(cur) === cur) break;
   }
   let st;
   try { st = lstatSync(dir); } catch { return null; }

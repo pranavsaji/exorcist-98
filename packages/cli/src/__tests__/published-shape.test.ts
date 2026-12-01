@@ -38,18 +38,18 @@ describe('scripts/published-shape.mjs', () => {
   }, 180_000);
 
   it('FF-4.4 the MCP judge accepts the real tool names in any order and the matching version', () => {
-    expect(judgeMcpAnswers(goodAnswers('0.3.8'), '0.3.8').every((c) => c.ok)).toBe(true);
+    expect(judgeMcpAnswers(goodAnswers('0.3.9'), '0.3.9').every((c) => c.ok)).toBe(true);
   });
 
   it('FF-4.4 the MCP judge fails on a missing tool, an extra tool, a wrong version and no answer', () => {
-    const missing = goodAnswers('0.3.8');
+    const missing = goodAnswers('0.3.9');
     missing.set(2, { result: { tools: [{ name: 'scan_repo' }] } });
-    expect(judgeMcpAnswers(missing, '0.3.8').find((c) => c.id === 'FF-4.4b')?.ok).toBe(false);
-    const extra = goodAnswers('0.3.8');
+    expect(judgeMcpAnswers(missing, '0.3.9').find((c) => c.id === 'FF-4.4b')?.ok).toBe(false);
+    const extra = goodAnswers('0.3.9');
     extra.set(2, { result: { tools: [...EXPECTED_TOOLS, 'run_shell'].map((name) => ({ name })) } });
-    expect(judgeMcpAnswers(extra, '0.3.8').find((c) => c.id === 'FF-4.4b')?.ok).toBe(false);
-    expect(judgeMcpAnswers(goodAnswers('0.1.2'), '0.3.8').find((c) => c.id === 'FF-4.4a')?.ok).toBe(false);
-    expect(judgeMcpAnswers(new Map(), '0.3.8').every((c) => !c.ok)).toBe(true);
+    expect(judgeMcpAnswers(extra, '0.3.9').find((c) => c.id === 'FF-4.4b')?.ok).toBe(false);
+    expect(judgeMcpAnswers(goodAnswers('0.1.2'), '0.3.9').find((c) => c.id === 'FF-4.4a')?.ok).toBe(false);
+    expect(judgeMcpAnswers(new Map(), '0.3.9').every((c) => !c.ok)).toBe(true);
   });
 
   it('FF-4.4 the expected tool names are the ones the server source registers', () => {

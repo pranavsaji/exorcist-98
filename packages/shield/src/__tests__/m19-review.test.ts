@@ -116,4 +116,12 @@ describe('RV-5 second review', () => {
     const w2 = resolveLogLocation(state, { isNetworkFs: () => true, platform: 'linux', env, create: true, sharedBase: shared });
     expect(w2.ok && w.ok && w2.dir === w.dir).toBe(true);
   });
+  it('the git check walks all the way up: a folder 80 levels below a repository is refused', () => {
+    const other = tmp();
+    mkdirSync(join(other, '.git'));
+    let deep = other;
+    for (let i = 0; i < 80; i++) deep = join(deep, 'd');
+    mkdirSync(deep, { recursive: true, mode: 0o700 });
+    expect(userDirOverrideProblem(deep, tmp())).toMatch(/inside a git repository/);
+  });
 });
