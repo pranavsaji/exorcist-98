@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.8 (2026-11-30)
 
 ### m19 review fixes (Claude Code, for the maintainer)
 
