@@ -91,3 +91,29 @@ describe.skipIf(!posix)('RV-4 a taken shared folder for the moved log', () => {
     if (r.ok) expect(r.dir.startsWith(run)).toBe(true);
   });
 });
+
+describe('RV-5 second review', () => {
+  it('a folder inside another git repository is refused, wherever it is', () => {
+    const other = tmp();
+    mkdirSync(join(other, '.git'));
+    const cfg = join(other, 'cfg');
+    mkdirSync(cfg, { mode: 0o700 });
+    expect(userDirOverrideProblem(cfg, tmp())).toMatch(/inside a git repository/);
+  });
+  it.skipIf(!posix)('the moved log is sticky: a reader finds it after the shared folder is freed again', () => {
+    const shared = tmp();
+    const run = tmp();
+    const state = tmp();
+    const taken = join(shared, `exorcist-98-${process.getuid!()}`);
+    mkdirSync(taken);
+    chmodSync(taken, 0o777);
+    const env = { XDG_RUNTIME_DIR: run };
+    const w = resolveLogLocation(state, { isNetworkFs: () => true, platform: 'linux', env, create: true, sharedBase: shared });
+    expect(w.ok && w.dir.startsWith(run)).toBe(true);
+    rmSync(taken, { recursive: true, force: true });
+    const r = resolveLogLocation(state, { isNetworkFs: () => true, platform: 'linux', env, sharedBase: shared });
+    expect(r.ok && w.ok && r.dir === w.dir).toBe(true);
+    const w2 = resolveLogLocation(state, { isNetworkFs: () => true, platform: 'linux', env, create: true, sharedBase: shared });
+    expect(w2.ok && w.ok && w2.dir === w.dir).toBe(true);
+  });
+});

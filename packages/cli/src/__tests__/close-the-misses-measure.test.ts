@@ -94,7 +94,7 @@ describe('CM-6 finish', () => {
     expect(t).toMatch(/\| L-063 \|[^\n]*Fixed/);
     expect(t).toMatch(/\| L-064 \|[^\n]*Fixed \(m18-hooks\)/);
     expect(t).toMatch(/\| L-065 \|[^\n]*Fixed \(m18-hooks/);
-    expect(t).toMatch(/\| L-066 \|[^\n]*Open/);
+    expect(t).toMatch(/\| L-066 \|[^\n]*Fixed/); // closed 2026-11-30: agent re-run against npm 0.3.7 (Claude Code)
   });
   it('CM-6.2 How-Kiro, the README and the log carry the result, and the brief is moved', () => {
     expect(read('apps/web/src/lib/how-kiro.ts')).toContain('guard-shell-read');

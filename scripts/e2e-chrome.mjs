@@ -213,14 +213,14 @@ await step('results summary: a verdict in words and shape, counts by level, top 
   if (!/POSSESSED/.test(text)) throw new Error('verdict: ' + text.slice(0, 120));
   if ((await sum.locator('.sev[data-severity="critical"] svg[data-shape="diamond"]').count()) === 0) throw new Error('infection level has no shape');
   const counts = await res.getByRole('list', { name: 'Threats by infection level' }).getByRole('listitem').allInnerTexts();
-  if (counts.length !== 4) throw new Error('counts: ' + counts.join(' | '));
+  if (counts.length !== 5) throw new Error('counts: ' + counts.join(' | '));
   const total = counts.reduce((n, c) => n + Number(c.match(/(\d+)\s*$/)?.[1] ?? NaN), 0);
   const line = await res.getByText(/threats found:/).innerText();
   if (Number(line.match(/^(\d+)/)?.[1]) !== total) throw new Error(`counts add to ${total}, list says ${line}`);
   const top = res.getByRole('list', { name: 'Top threats' }).getByRole('button');
   if ((await top.count()) !== 3) throw new Error('top threats: ' + (await top.count()));
   const tops = await top.allInnerTexts();
-  const heads = tops.map((t) => t.split('\n').find((l) => l.trim() && !/^(CRITICAL|HIGH|MEDIUM|LOW)$/.test(l.trim()))?.trim());
+  const heads = tops.map((t) => t.split('\n').find((l) => l.trim() && !/^(CRITICAL|HIGH|MEDIUM|LOW|INFO)$/.test(l.trim()))?.trim());
   await top.first().click();
   const detail = page.getByRole('dialog', { name: 'Threat Details' });
   await detail.waitFor();

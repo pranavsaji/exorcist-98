@@ -7,7 +7,7 @@
  * Nothing here throws across the module boundary: problems are typed results.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -41,8 +41,18 @@ export function userDirOverrideProblem(dir: string, cwd: string = process.cwd())
   const fold = (p: string): string => (process.platform === 'darwin' || IS_WINDOWS ? p.toLowerCase() : p);
   const d = fold(real(dir));
   const c = fold(real(cwd));
+  // The default folder is always acceptable, even in a home folder kept in git (dotfiles).
+  if (d === fold(real(join(homedir(), '.config', 'exorcist-98')))) return null;
   const rel = relative(c, d);
   if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return 'it is inside the current project folder';
+  // Inside any git work tree (another cloned repository, wherever it is): its files and modes come from that
+  // repository, not from you (second m19 review).
+  for (let cur = d, i = 0; i < 64; i++) {
+    if (existsSync(join(cur, '.git'))) return `it is inside a git repository (${cur})`;
+    const up = dirname(cur);
+    if (up === cur) break;
+    cur = up;
+  }
   let st;
   try { st = lstatSync(dir); } catch { return null; }
   if (st.isSymbolicLink()) return 'it is a symbolic link';

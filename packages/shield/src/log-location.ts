@@ -119,7 +119,14 @@ export function resolveLogLocation(stateDir: string, o: LocationDeps & { create?
   const leaf = `events-${createHash('sha256').update(realPathOf(stateDir)).digest('hex').slice(0, 16)}`;
   let dir: string | null = null;
   let refused = '';
+  // Sticky (second m19 review): a log that already exists in an acceptable folder is used first, by a reader and a
+  // writer alike, so the two never look in different places after the shared folder changes hands.
   for (const base of bases) {
+    const parent = join(base, `exorcist-98-${userLabel(uid)}`);
+    const candidate = join(parent, leaf);
+    if (lstatSyncOrNull(candidate) !== null && checkChain([parent, candidate], uid, windows, false) === null) { dir = candidate; break; }
+  }
+  if (dir === null) for (const base of bases) {
     const parent = join(base, `exorcist-98-${userLabel(uid)}`);
     const candidate = join(parent, leaf);
     const bad = checkChain([parent, candidate], uid, windows, o.create === true);
