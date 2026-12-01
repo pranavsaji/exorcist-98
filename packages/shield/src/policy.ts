@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { getUserKey, signText, userConfigDir, verifyText } from './userkey.js';
+import { getUserKey, signText, userConfigDir, userDirRefusal, verifyText } from './userkey.js';
 
 export const PolicySchema = z
   .object({
@@ -148,6 +148,8 @@ function parsePolicyText(path: string, text: string): { ok: true; raw: Record<st
 
 /** The user-level policy file, which may weaken protection (MS-2.3). */
 function loadUserPolicy(notes: string[]): { ok: true; raw: Record<string, unknown> } | { ok: false; error: string } {
+  const refused = userDirRefusal();
+  if (refused !== null) { notes.push(`${refused}, so no user-level policy was read and the defaults apply.`); return { ok: true, raw: {} }; }
   const file = join(userConfigDir(), 'policy.json');
   let st;
   try { st = lstatSync(file, { throwIfNoEntry: false }); } catch { return { ok: true, raw: {} }; }

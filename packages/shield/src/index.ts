@@ -4,7 +4,7 @@ export { LineSplitter, parseLine, errorResponse, toolErrorResult, JsonRpcMessage
 export type { JsonRpcMessage } from './jsonrpc.js';
 export { PolicySchema, DEFAULT_POLICY, loadPolicy, hostAllowed, signPolicyFile, signPolicyText, policySigPath, policyIsSigned } from './policy.js';
 export type { Policy, PolicyResult } from './policy.js';
-export { userConfigDir, getUserKey, signText, verifyText, ensurePrivateDir, forgetUserKeys } from './userkey.js';
+export { userConfigDir, userDirOverrideProblem, userDirRefusal, getUserKey, signText, verifyText, ensurePrivateDir, forgetUserKeys } from './userkey.js';
 export { ApprovalStore, callDigest, newCode, normalizeCode, HOLD_TTL_MS } from './approval.js';
 export { writeAnchor, readAnchor, checkAnchor, anchorPath, folderId, readEventsOffSince } from './anchor.js';
 export { isNetworkFs, classifyDf, isUncPath, clearFsKindCache, NETWORK_FS_MAGIC } from './fs-kind.js';

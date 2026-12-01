@@ -131,7 +131,8 @@ describe('HM-2 HM-3 reading the home folder', () => {
     put(h, '.cline/data/globalState.json', '{"somethingElse": 1}');
     put(h, '.kiro/settings/permissions.yaml', 'rules: 12\n');
     const r = await scanHome({ home: h, platform: 'darwin', loadSqlite: async () => null });
-    expect(r.findings).toEqual([]);
+    // m19 review (Claude Code): a file that cannot be read is also a medium finding, so a scan can fail on it.
+    expect(r.findings.map((f) => `${f.severity} ${f.file}`).sort()).toEqual(['medium ~/.cline/data/globalState.json', 'medium ~/.kiro/settings/permissions.yaml']);
     expect(r.notes).toContain("Could not read Cline's settings (unknown format): ~/.cline/data/globalState.json.");
     expect(r.notes).toContain("Could not read Kiro's permissions (unknown format): ~/.kiro/settings/permissions.yaml.");
   });

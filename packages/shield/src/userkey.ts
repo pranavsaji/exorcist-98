@@ -7,20 +7,73 @@
  * Nothing here throws across the module boundary: problems are typed results.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 const KEY_FILE = 'shield.key';
 const IS_WINDOWS = process.platform === 'win32';
 
-/** The user-level config folder. `EXORCIST_USER_DIR` (absolute) overrides it, for tests. */
+/**
+ * Why an override of the user-level folder may not be used, or null when it may (m19 review).
+ *
+ * A Shield's environment comes from an MCP config, and a project's MCP config can set it. So an override
+ * (`EXORCIST_USER_DIR`, `XDG_CONFIG_HOME`) is refused when the folder it names is inside the current folder
+ * (the project), or already exists as something other than a private folder of this user: a symbolic link, not
+ * a folder, owned by someone else, or open to the group or others (a git checkout makes folders 0755, so a
+ * folder shipped in another repository is refused). A folder that does not exist yet is allowed: it starts
+ * empty, with no policy and a new key, so the defaults apply and earlier signed state no longer verifies.
+ */
+export function userDirOverrideProblem(dir: string, cwd: string = process.cwd()): string | null {
+  // The real path of the part that exists, plus the rest, so a folder not made yet is placed correctly.
+  const real = (p: string): string => {
+    let cur = resolve(p);
+    let rest = '';
+    for (let i = 0; i < 64; i++) {
+      try { return join(realpathSync.native(cur), rest); } catch { /* go up */ }
+      const up = dirname(cur);
+      if (up === cur) break;
+      rest = join(basename(cur), rest);
+      cur = up;
+    }
+    return resolve(p);
+  };
+  const fold = (p: string): string => (process.platform === 'darwin' || IS_WINDOWS ? p.toLowerCase() : p);
+  const d = fold(real(dir));
+  const c = fold(real(cwd));
+  const rel = relative(c, d);
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return 'it is inside the current project folder';
+  let st;
+  try { st = lstatSync(dir); } catch { return null; }
+  if (st.isSymbolicLink()) return 'it is a symbolic link';
+  if (!st.isDirectory()) return 'it is not a folder';
+  const me = uid();
+  if (!IS_WINDOWS && me !== undefined && st.uid !== me) return 'it is not owned by you';
+  if (!IS_WINDOWS && (st.mode & 0o077) !== 0) return 'other users or your group can open it (a private folder is mode 0700)';
+  return null;
+}
+
+/** The user-level config folder. `EXORCIST_USER_DIR` (absolute) overrides it, for tests; `XDG_CONFIG_HOME` moves it as usual. */
 export function userConfigDir(env: NodeJS.ProcessEnv = process.env): string {
   const o = env['EXORCIST_USER_DIR'];
   if (o && isAbsolute(o)) return o;
   const xdg = env['XDG_CONFIG_HOME'];
   const base = xdg && isAbsolute(xdg) ? xdg : join(homedir(), '.config');
   return join(base, 'exorcist-98');
+}
+
+/**
+ * Why the overridden user-level folder must not be used, or null (no override, or an acceptable one). The
+ * folder is never silently swapped for another: the key, the user-level policy and so everything signed are
+ * refused instead, and the Shield runs on its safe defaults (m19 review).
+ */
+export function userDirRefusal(env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): string | null {
+  const o = env['EXORCIST_USER_DIR'];
+  const xdg = env['XDG_CONFIG_HOME'];
+  const overridden = (o && isAbsolute(o)) || (xdg && isAbsolute(xdg));
+  if (!overridden) return null;
+  const problem = userDirOverrideProblem(userConfigDir(env), cwd);
+  return problem === null ? null : `the user-level folder ${userConfigDir(env)} (set by EXORCIST_USER_DIR or XDG_CONFIG_HOME) was refused: ${problem}`;
 }
 
 export type KeyResult = { ok: true; key: Buffer } | { ok: false; error: string };
@@ -71,6 +124,10 @@ const cache = new Map<string, Buffer>();
  * folder). Without it, a missing key is an error: a reader must not invent one.
  */
 export function getUserKey(o: { create?: boolean; dir?: string } = {}): KeyResult {
+  if (o.dir === undefined) {
+    const refused = userDirRefusal();
+    if (refused !== null) return { ok: false, error: refused };
+  }
   const dir = o.dir ?? userConfigDir();
   const cached = cache.get(dir);
   if (cached) return { ok: true, key: cached };

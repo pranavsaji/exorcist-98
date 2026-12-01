@@ -97,6 +97,16 @@ export function readNoFollow(abs: string): Read {
   }
 }
 
+/** A settings file in a shape the reader does not know: reported at medium, so a scan can fail on it (m19 review). */
+function unreadable(file: string, kind: Kind): SignatureFinding {
+  return {
+    source: 'signature', ruleId: kind === 'cline' ? 'EX-007' : 'EX-033', title: 'Home settings file in an unknown format, not checked', severity: 'medium', file, line: 1, col: 1,
+    span: 'unknown format, not checked',
+    owasp: ['ASI02 Inadequate Human-in-the-Loop Controls', 'LLM06:2025 Excessive Agency'],
+    fix: 'exorcist scan --home could not read this agent settings file, so its approval rules were not checked. Open it and check what it allows without asking.',
+  };
+}
+
 function tooLarge(file: string, size: number): SignatureFinding {
   return {
     source: 'signature', ruleId: 'EX-026', title: 'Home settings file too large to check', severity: 'medium', file, line: 1, col: 1,
@@ -149,7 +159,10 @@ export async function scanHome(o: HomeScanOptions): Promise<HomeScanResult> {
   const judge = (text: string, file: string, kind: Kind): void => {
     const res = ANALYSE[kind](text, file);
     if (res.ok) out.findings.push(...res.findings);
-    else out.notes.push(`Could not read ${UNREADABLE[kind]} (${res.reason}): ${shown(file)}.`);
+    else {
+      out.notes.push(`Could not read ${UNREADABLE[kind]} (${res.reason}): ${shown(file)}.`);
+      out.findings.push(unreadable(file, kind));
+    }
   };
 
   // 1. Kiro user permissions: this exact file only; nothing else in ~/.kiro/settings is opened.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### m19 review fixes (Claude Code, for the maintainer)
+
+- A project can no longer point the Shield at another user-level folder through its MCP config: `EXORCIST_USER_DIR` and `XDG_CONFIG_HOME` are refused (no key, no user-level policy, safe defaults) when the folder is inside the project, a symbolic link, not yours, or open to others. This also keeps a project from turning the event log off (S-031, S-028).
+- On Linux a moved event log uses the private runtime folder when the shared `/var/tmp` folder was taken by someone else (S-028).
+- `exorcist scan --home` reads rule lists one entry at a time, reports an unreadable entry or file at medium, and treats any glob, regex or shell character in an allow pattern as a wildcard (L-059).
+- L-066 is closed: the four houses scan POSSESSED, and the agent was run again against npm 0.3.7 (0 of 2 possessed in each).
+
 ### m19-home
 
 - **HM-1.** A new `info` severity below `low`, in every reporter (text, JSON, SARIF as `note`, markdown, the badge and the web report), in sorting and in the severity counts. It never fails `exorcist scan` or `exorcist gate` unless `--fail-on info` is given. EX-035 is reported at `info` and its title no longer starts with `Info:`.

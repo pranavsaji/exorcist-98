@@ -25,6 +25,8 @@ export type LocationDeps = {
   platform?: NodeJS.Platform;
   /** The local folder that holds `exorcist-98-<uid>`. Default: per platform, see above. */
   base?: string;
+  /** Linux only, for tests: the shared folder tried first instead of `/var/tmp`. */
+  sharedBase?: string;
   /** The user id the folder must belong to. Default: this process's. */
   uid?: number;
   env?: NodeJS.ProcessEnv;
@@ -63,13 +65,22 @@ function realPathOf(p: string): string {
   return anc === abs ? real : join(real, abs.slice(anc.length));
 }
 
-function baseFor(platform: NodeJS.Platform, d: LocationDeps): string | null {
-  if (d.base !== undefined) return d.base;
+/**
+ * The local folders that may hold `exorcist-98-<uid>`, in order. On Linux `/var/tmp` is shared, so another user
+ * could make the predictable folder first; then the per-user runtime folder (`XDG_RUNTIME_DIR`, private and
+ * local, but emptied at logout) is used instead (m19 review). macOS `os.tmpdir()` is already per user.
+ */
+function basesFor(platform: NodeJS.Platform, d: LocationDeps): string[] {
+  if (d.base !== undefined) return [d.base];
+  const env = d.env ?? process.env;
   if (platform === 'win32') {
-    const la = (d.env ?? process.env)['LOCALAPPDATA'];
-    return la !== undefined && la !== '' ? la : null;
+    const la = env['LOCALAPPDATA'];
+    return la !== undefined && la !== '' ? [la] : [];
   }
-  return platform === 'darwin' ? tmpdir() : '/var/tmp';
+  if (platform === 'darwin') return [tmpdir()];
+  const run = env['XDG_RUNTIME_DIR'];
+  const shared = d.sharedBase ?? '/var/tmp';
+  return run !== undefined && run.startsWith('/') ? [shared, run] : [shared];
 }
 
 function userLabel(uid: number | undefined): string {
@@ -101,26 +112,40 @@ export function resolveLogLocation(stateDir: string, o: LocationDeps & { create?
   const kind = probe(existingAncestor(stateDir));
   if (kind === false) return { ok: true, dir: stateDir, moved: false };
 
-  const base = baseFor(platform, d);
-  if (base === null) return { ok: false, error: 'the state folder is on a network drive (or its kind is unknown) and there is no local folder for the event log (LOCALAPPDATA is not set)' };
+  const bases = basesFor(platform, d);
+  if (bases.length === 0) return { ok: false, error: 'the state folder is on a network drive (or its kind is unknown) and there is no local folder for the event log (LOCALAPPDATA is not set)' };
   const windows = platform === 'win32';
   const uid = d.uid ?? processUid();
-  const parent = join(base, `exorcist-98-${userLabel(uid)}`);
-  const dir = join(parent, `events-${createHash('sha256').update(realPathOf(stateDir)).digest('hex').slice(0, 16)}`);
-  for (const p of [parent, dir]) {
-    if (lstatSyncOrNull(p) === null) {
-      if (o.create !== true) break; // a reader: nothing there yet, nothing to refuse
-      try { mkdirSync(p, { recursive: true, mode: 0o700 }); } catch (e) {
-        if ((e as { code?: unknown }).code !== 'EEXIST') return { ok: false, error: `${p} could not be created` };
-      }
-    }
-    const bad = problemWith(p, uid, windows);
-    if (bad !== null) return { ok: false, error: `the local event log folder was refused: ${bad}` };
+  const leaf = `events-${createHash('sha256').update(realPathOf(stateDir)).digest('hex').slice(0, 16)}`;
+  let dir: string | null = null;
+  let refused = '';
+  for (const base of bases) {
+    const parent = join(base, `exorcist-98-${userLabel(uid)}`);
+    const candidate = join(parent, leaf);
+    const bad = checkChain([parent, candidate], uid, windows, o.create === true);
+    if (bad === null) { dir = candidate; break; }
+    refused = bad;
   }
+  if (dir === null) return { ok: false, error: `the local event log folder was refused: ${refused}` };
   const reason = kind === null
     ? 'the kind of file system of the state folder could not be told, so it is treated as a network drive'
     : 'the state folder is on a network drive, where appending to a file and lock files are not reliable';
   return { ok: true, dir, moved: true, reason };
+}
+
+/** Make (with `create`) and check each folder in turn. A problem in words, or null. */
+function checkChain(paths: string[], uid: number | undefined, windows: boolean, create: boolean): string | null {
+  for (const p of paths) {
+    if (lstatSyncOrNull(p) === null) {
+      if (!create) return null; // a reader: nothing there yet, nothing to refuse
+      try { mkdirSync(p, { recursive: true, mode: 0o700 }); } catch (e) {
+        if ((e as { code?: unknown }).code !== 'EEXIST') return `${p} could not be created`;
+      }
+    }
+    const bad = problemWith(p, uid, windows);
+    if (bad !== null) return bad;
+  }
+  return null;
 }
 
 function lstatSyncOrNull(p: string): ReturnType<typeof lstatSync> | null {

@@ -111,10 +111,13 @@ describe('HM-3 Kiro permission rules', () => {
     expect(r).toEqual({ ok: true, findings: [] });
   });
   it('HM-3 an unknown shape is reported as unreadable, never thrown', () => {
-    for (const t of ['rules: 7\n', '- just a list\n', ':\n  - [', 'rules:\n  - 3\n']) {
+    for (const t of ['rules: 7\n', '- just a list\n', ':\n  - [']) {
       const r = kiroPermissionsFindings(t, KIRO);
       expect(r.ok, t).toBe(false);
     }
+    // m19 review (Claude Code): one entry in an unknown shape is a medium finding; the rest is still judged.
+    const one = kiroPermissionsFindings('rules:\n  - 3\n', KIRO);
+    expect(one.ok && one.findings.map((f) => f.severity)).toEqual(['medium']);
     expect(kiroPermissionsFindings('', KIRO)).toEqual({ ok: true, findings: [] });
   });
   it('HM-3 a secret-looking value in a rule is redacted in the span', () => {

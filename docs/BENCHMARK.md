@@ -156,8 +156,8 @@ runs them on every test run.
 
 | | Cases | Result |
 |---|---:|---|
-| Attacks caught | <!--f:benchmarkAttacks-->70<!--/f--> | <!--f:benchmarkAttacksCaught-->66<!--/f--> caught |
-| Ordinary files with no findings | <!--f:benchmarkBenign-->64<!--/f--> | <!--f:benchmarkBenignClean-->60<!--/f--> clean |
+| Attacks caught | <!--f:benchmarkAttacks-->70<!--/f--> | <!--f:benchmarkAttacksCaught-->70<!--/f--> caught |
+| Ordinary files with no findings | <!--f:benchmarkBenign-->64<!--/f--> | <!--f:benchmarkBenignClean-->64<!--/f--> clean |
 
 The attacks include five that the scanner missed before the precision work of 2026-11-20:
 - a Cursor rules file (`.cursor/rules/*.mdc`) whose instruction is split by a

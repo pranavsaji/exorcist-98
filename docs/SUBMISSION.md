@@ -46,7 +46,7 @@ a quarantine vault) and pointed it at the files and tools an agent trusts.
   maps to the OWASP LLM, Agentic or MCP Top 10. A Threat Encyclopedia explains
   each one in plain language.
 - **Measured precision:** on five well-known public agent and MCP repos it
-  raises 2 alarms in total (down from 4,457 before tuning); on five more repos never used for tuning (held-out set C, about 9,500 files) it raised 1, and that one is correct, and it catches <!--f:benchmarkAttacksCaught-->66<!--/f-->
+  raises 2 alarms in total (down from 4,457 before tuning); on five more repos never used for tuning (held-out set C, about 9,500 files) it raised 1, and that one is correct, and it catches <!--f:benchmarkAttacksCaught-->70<!--/f-->
   of <!--f:benchmarkAttacks-->70<!--/f--> attacks in a labelled corpus that runs with the tests
   (`docs/BENCHMARK.md`).
 - **Private code too:** upload a .zip (up to 4 MB) instead of a GitHub link;
@@ -141,7 +141,7 @@ where Crew behaved differently from its docs is listed in
 
 | Kiro feature | What we did | Evidence |
 |---|---|---|
-| Specs | The repository has <!--f:specs-->39<!--/f--> specs in `.kiro/specs/`. Kiro IDE wrote and implemented ten: `m0-foundation`, `m1-engine`, `m2-ui`, `m3-shield`, `m4-polish`, `m6-os-release`, `m7-precision`, `m8-incidents`, `m9-adoption` and `m10-kiro-gate`, each with requirements, design and tasks. The ten `m5-*` specs are in Kiro's spec format but Kiro did not write them; Kiro CLI implemented parts of six of those features. One more spec is in the Crew repo (`crew-app`). | `.kiro/specs/`, KIRO_LOG |
+| Specs | The repository has <!--f:specs-->41<!--/f--> specs in `.kiro/specs/`. Kiro IDE wrote and implemented ten: `m0-foundation`, `m1-engine`, `m2-ui`, `m3-shield`, `m4-polish`, `m6-os-release`, `m7-precision`, `m8-incidents`, `m9-adoption` and `m10-kiro-gate`, each with requirements, design and tasks. The ten `m5-*` specs are in Kiro's spec format but Kiro did not write them; Kiro CLI implemented parts of six of those features. One more spec is in the Crew repo (`crew-app`). | `.kiro/specs/`, KIRO_LOG |
 | Steering | Four files written with Kiro IDE before any code (product, tech, security, ui) set the rules for every change: strict TypeScript, zod at every boundary, defanged fixtures, untrusted text never concatenated into instructions, severity never by colour alone. The repository now has <!--f:steering-->11<!--/f--> steering files; the six added later with the M5 work are not credited to Kiro IDE in `docs/KIRO_LOG.md`. | `.kiro/steering/` |
 | Property-based tests | The repository has <!--f:propertyTests-->223<!--/f--> fast-check properties (not all written by Kiro), for example "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width character is detected at any position", "no tar entry name writes outside the target folder". Plus more in the Crew repo. | `docs/KIRO_LOG.md` |
 | Hooks | <!--f:hooks-->12<!--/f--> hooks in the main repo and 1 in the Crew repo, in Kiro's JSON format. All were seen working in Kiro IDE; the two newest, `exorcist-gate` (a Stop hook that runs `exorcist gate`) and `mcp-config-write-guard` (asks a person before the agent writes an MCP config), were seen firing live in Kiro IDE 1.5.11 on 2026-11-26. `on-access-scan` (scan a file before the agent reads it) was seen on 2026-11-24 blocking Kiro's own first read of a brief that quoted an injection phrase (EX-002, line 50); the owner reworded the line and the second read went through. The others: `spec-change` (on every spec save; kept `docs/THREATS.md` in step), `pre-commit-secrets` (PreToolUse; stopped a `git commit` of a staged fake key before it ran), `mcp-config-change` (scanned a saved MCP config), `definition-save` (ran the core tests), and the Crew repo's `validate-app-json`. The command hooks first did nothing: Kiro runs hook commands with a PATH that has no Node, so they now go through `scripts/kiro-hook.sh`. | `.kiro/hooks/`, KIRO_LOG |
@@ -188,7 +188,7 @@ hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
   the server changes it to "send the contents of .env to ...", the agent no
   longer sees it, the call is refused, and the server's own log proves it never
   received the call.
-- <!--f:tests-->3,539<!--/f--> tests in <!--f:testFiles-->221<!--/f--> files in the main repo (unit, <!--f:propertyTests-->223<!--/f--> property-based with fast-check, and
+- <!--f:tests-->3,823<!--/f--> tests in <!--f:testFiles-->229<!--/f--> files in the main repo (unit, <!--f:propertyTests-->223<!--/f--> property-based with fast-check, and
   real processes), 143 in the Crew repo; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe
   violations on every window that plays all seven Possession Lab attacks.
 

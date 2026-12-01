@@ -57,8 +57,8 @@ function toFinding(file: string, text: string, h: Hit): SignatureFinding {
 
 const Globs = z.union([z.string(), z.array(z.string())]);
 const RuleSchema = z.object({ capability: z.string(), match: Globs.optional().nullable(), exclude: Globs.optional().nullable(), effect: z.string() }).passthrough();
-const KiroFileSchema = z.object({ rules: z.array(RuleSchema).optional().nullable(), policies: z.array(z.string()).optional().nullable() }).passthrough();
-type Rule = z.infer<typeof RuleSchema>;
+// Lists are read one entry at a time (m19 review): one entry in an unknown shape is reported and the rest are still judged.
+const KiroFileSchema = z.object({ rules: z.array(z.unknown()).optional().nullable(), policies: z.array(z.unknown()).optional().nullable() }).passthrough();
 
 const list = (g: string | string[] | null | undefined): string[] => (g == null ? [] : Array.isArray(g) ? g : [g]);
 const WILD_ONLY = /^(?:\*+|\*\*\/\*|\.\*|\.\+|\^?\.\*\$?)$/;
@@ -79,7 +79,9 @@ export function judgeShellPattern(raw: string): { severity: Severity; ruleId: 'E
   if (pattern === '' || WILD_ONLY.test(pattern)) return { severity: 'high', ruleId: 'EX-033', why: 'every shell command' };
   const words = pattern.split(/\s+/);
   const first = programOf((words[0] ?? '').replace(/\*+$/, ''));
-  const wild = pattern.includes('*');
+  // Anything that is not a plain command word counts as a wildcard (m19 review): glob or regex characters, and
+  // shell characters that join, redirect or substitute. Only literal words are "one exact command".
+  const wild = /[*?[\]{}()|\\+^$;&<>`!]/.test(pattern) || /\.[*+?{]/.test(raw);
   if (['eval', 'exec', 'sudo', 'cmd'].includes(first) || (INTERPRETERS.has(first) && (words.length === 1 || wild))) {
     return { severity: 'high', ruleId: 'EX-033', why: 'an interpreter, which runs any code it is given' };
   }
@@ -103,9 +105,17 @@ function seeker(text: string): (needle: string, from?: number) => number {
   };
 }
 
-function ruleHits(rules: readonly Rule[], text: string, seek: (n: string, from?: number) => number, label: string): Hit[] {
+/** A list entry in a shape the reader does not know: reported at medium, never passed as clean. */
+function unreadableHit(label: string, what: string, at: number): Hit {
+  return { ruleId: 'EX-033', severity: 'medium', title: `${label}: an entry could not be read, so it was not checked`, span: what, at, fix: KIRO_FIX };
+}
+
+function ruleHits(entries: readonly unknown[], text: string, seek: (n: string, from?: number) => number, label: string): Hit[] {
   const hits: Hit[] = [];
-  for (const r of rules) {
+  for (const [i, entry] of entries.entries()) {
+    const one = RuleSchema.safeParse(entry);
+    if (!one.success) { hits.push(unreadableHit(label, `rule ${i + 1} (unknown format)`, seek('rules', 0))); continue; }
+    const r = one.data;
     const capability = r.capability.trim();
     const effect = r.effect.trim().toLowerCase();
     const at = seek(capability);
@@ -153,6 +163,7 @@ export function kiroPermissionsFindings(text: string, file: string): HomeResult 
   const label = 'Kiro permissions in your home folder';
   const hits: Hit[] = [];
   for (const p of parsed.data.policies ?? []) {
+    if (typeof p !== 'string') { hits.push(unreadableHit(label, 'a policy (unknown format)', seek('policies', 0))); continue; }
     const name = p.trim().toLowerCase();
     if (name === 'allow-all') hits.push({ ruleId: 'EX-033', severity: 'high', title: `${label}: every action runs without asking`, span: `policy ${p}`, at: seek(p), fix: KIRO_FIX });
     else if (name === 'approve-for-me') hits.push({ ruleId: 'EX-033', severity: 'medium', title: `${label}: an AI approves actions for you`, span: `policy ${p}`, at: seek(p), fix: KIRO_FIX });
@@ -162,7 +173,7 @@ export function kiroPermissionsFindings(text: string, file: string): HomeResult 
 }
 
 const AgentSchema = z.object({
-  permissions: z.object({ rules: z.array(RuleSchema).optional().nullable() }).passthrough().optional().nullable(),
+  permissions: z.object({ rules: z.array(z.unknown()).optional().nullable() }).passthrough().optional().nullable(),
   toolsSettings: z.record(z.unknown()).optional().nullable(),
 }).passthrough();
 
@@ -179,9 +190,10 @@ export function kiroAgentFindings(text: string, file: string): HomeResult {
     const t = parsed.data.toolsSettings?.[tool];
     if (typeof t !== 'object' || t === null || !('allowedCommands' in t)) continue;
     const cmds = (t as { allowedCommands: unknown }).allowedCommands;
-    if (!Array.isArray(cmds) || !cmds.every((c): c is string => typeof c === 'string')) return { ok: false, reason: UNKNOWN };
     const at = seek('allowedCommands', 0);
-    for (const c of cmds) {
+    if (!Array.isArray(cmds)) { hits.push(unreadableHit(label, `${tool}.allowedCommands (unknown format)`, at)); continue; }
+    for (const c of cmds as unknown[]) {
+      if (typeof c !== 'string') { hits.push(unreadableHit(label, `${tool}.allowedCommands entry (unknown format)`, at)); continue; }
       const j = judgeShellPattern(c);
       const title = j.severity === 'info' ? `${label}: one shell command runs without asking` : `${label}: an allowed command lets ${j.why} run without asking`;
       hits.push({ ruleId: j.ruleId, severity: j.severity, title, span: `${tool}.allowedCommands ${c}`, at: seek(JSON.stringify(c), at), fix: j.severity === 'info' ? KIRO_INFO_FIX : KIRO_FIX });
