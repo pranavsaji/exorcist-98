@@ -53,6 +53,7 @@ export default async function ThreatPage({ params }: Props) {
               </p>
               <pre
                 className="log mt-1 max-h-96 whitespace-pre-wrap break-words"
+                role="group"
                 aria-label={`Example for ${def.id}`}
                 tabIndex={0}
               >

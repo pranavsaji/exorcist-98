@@ -68,7 +68,7 @@ export function OuijaPanel({ id, ruleId, message }: { id: number; ruleId: string
         <Planchette />
       </div>
       <p id={`ouija-says-${id}`} className="ouija-says">The invisible text says:</p>
-      <pre className="ouija-message" tabIndex={0} aria-labelledby={`ouija-says-${id}`}>
+      <pre className="ouija-message" tabIndex={0} role="group" aria-labelledby={`ouija-says-${id}`}>
         {displayMessage(message, { keepNewlines: true })}
       </pre>
       <p className="ouija-note">
@@ -108,6 +108,7 @@ export function FindingDetail({ entry }: { entry: FindingEntry | null }) {
         {snippet.lines.length > 0 ? (
           <pre
             className="log mt-1 max-h-56 whitespace-pre-wrap break-words"
+            role="group"
             aria-label={`Code around line ${f.line} of ${revealName(f.file)}`}
             tabIndex={0}
           >

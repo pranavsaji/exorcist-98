@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Seen in Kiro, on video (Claude Code, for the maintainer)
+
+- The `spec-change` hook firing in Kiro IDE is recorded: `docs/media/kiro-spec-change-hook.mp4` (L-042). In this Kiro version a `PostFileSave` hook runs when Kiro's agent saves with its file tool, not on a person's save or a shell write.
+- The rug pull was repeated inside Kiro on 0.3.9: with Kiro holding the old tool list, the call to the changed tool was refused (EX-006) and never reached the server. `docs/media/kiro-shield-rug-pull.mp4` (S-001).
+
+### Web: screen-reader pass (W-015)
+
+- New `scripts/sr-pass.mjs` (`pnpm sr-pass`, also a CI step): reads the accessibility tree a screen reader gets and checks names, headings, landmarks, Tab order, focus rings and what a scan announces.
+- A scan is announced once ("Scan complete. 22 files, 46 threats. Infection level: CRITICAL.") instead of every count change and every log line. The scan log stays readable but is no longer spoken line by line.
+- Focusable code and quote boxes now have a role and a name, so a screen reader says what they are before reading them.
+
 ## 0.3.9 (2026-11-30)
 
 - The check that refuses a user-level folder inside a git repository walks all the way up to the root, with no fixed depth limit (third m19 review, by Claude Code; test RV-5).

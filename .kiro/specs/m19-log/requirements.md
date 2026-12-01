@@ -31,3 +31,8 @@ Spec m19-log: close the two open items of known limitation S-028. The Shield's e
 - LG-2.4 When the user-level setting turns logging off, the Shield writes one final chained event saying so, with the time, and then writes nothing more. It also writes the signed anchor field `eventsOffSince`.
 - LG-2.5 `verify-log` and `console --verify` report "logging was turned off by your user-level config at <time>" from the anchor field.
 - LG-2.6 A wrapped server entry whose `env` sets `EXORCIST_EVENTS=0` still logs.
+### Requirement 3: (LG-3) A project cannot move the user folder (review fixes)
+**User Story:** As a user, I want my user-level settings to stay mine even when a project's MCP config sets the folder variables.
+#### Acceptance Criteria
+- LG-3.1 An `EXORCIST_USER_DIR` or `XDG_CONFIG_HOME` folder that is inside the project, inside any git repository, a symlink, owned by someone else or open to others is refused. The Shield then skips the user policy with a note and runs on safe defaults. Tests: RV-3 and RV-5 in `packages/shield/src/__tests__/m19-review.test.ts`.
+- LG-3.2 When the shared folder for a moved log already belongs to someone else, the Shield uses `XDG_RUNTIME_DIR` instead. Test: RV-4.

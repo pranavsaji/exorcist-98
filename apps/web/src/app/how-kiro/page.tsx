@@ -117,7 +117,7 @@ export default function HowKiroPage() {
 
         <Panel id="setup" title={USER_SETUP.title} icon={<ShieldIcon size={18} />}>
           <p className="mt-0"><Rich text={USER_SETUP.text} /></p>
-          <pre className="log m-0 overflow-x-auto whitespace-pre-wrap break-all p-2 text-xs" tabIndex={0} aria-label="Example command">
+          <pre className="log m-0 overflow-x-auto whitespace-pre-wrap break-all p-2 text-xs" tabIndex={0} role="group" aria-label="Example command">
             {'C:\\> exorcist init --kiro --shield .'}
           </pre>
           <ul className="mb-0 mt-2 list-disc pl-5">
@@ -173,7 +173,7 @@ export default function HowKiroPage() {
 
         <Panel id="check" title="Check it yourself" icon={<BookIcon size={18} />}>
           <p className="mt-0">Run these from a clone of the repository.</p>
-          <pre className="log m-0 overflow-x-auto whitespace-pre-wrap break-all p-2 text-xs" tabIndex={0} aria-label="Commands to check the claims on this page">
+          <pre className="log m-0 overflow-x-auto whitespace-pre-wrap break-all p-2 text-xs" tabIndex={0} role="group" aria-label="Commands to check the claims on this page">
             {CHECK_COMMANDS.map((c) => `$ ${c}`).join('\n')}
           </pre>
         </Panel>

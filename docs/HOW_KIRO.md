@@ -78,7 +78,7 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 **What we did**
 
-- `spec-change` (agent hook, PostFileSave on `.kiro/specs/**`): keeps `docs/THREATS.md` in step with the specs. Seen firing in Kiro three times on the m3-shield spec saves, and four more times on the Crew repository's spec files.
+- `spec-change` (agent hook, PostFileSave on `.kiro/specs/**`): keeps `docs/THREATS.md` in step with the specs. Seen firing in Kiro three times on the m3-shield spec saves, and four more times on the Crew repository's spec files. Recorded on 2026-11-30 (`docs/media/kiro-spec-change-hook.mp4`): Kiro's agent edits an m19-log spec file and the chat shows the `spec-change` hook run. It fires when Kiro's agent saves a spec with its file tool; a person's save in the editor, or a shell write, does not start it.
 - `pre-commit-secrets` (PreToolUse on shell tools): in Kiro IDE on 2026-11-21 it stopped a `git commit` of a staged fake key before the command ran ("intercepted by PreToolUse hooks before execution").
 - `mcp-config-change` (PostFileSave on MCP config files): scanned a saved `.cursor/mcp.json` in Kiro and reported EX-005.
 - `definition-save` (PostFileSave on `definitions/*.yaml`): ran the core tests in Kiro after a definition was saved.
@@ -116,7 +116,7 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 - The `exorcist` MCP server, on the official MCP SDK: `scan_repo`, `scan_mcp_config` and `explain_finding` (read-only) and `quarantine` (changes the config, so the agent must ask first). Its answers leave out quoted file text unless a call asks for it, so it cannot become an injection channel.
 - On 2026-11-20, with `.kiro/settings/mcp.json` added by the owner (it holds local paths, so it is not committed), Kiro started the server and the Shield. `scan_repo` on the Haunted Repo returned 51 threats in 23 files that day, the same as the CLI then (the Haunted Repo gives fewer now, after the precision fixes of 2026-11-24; see docs/facts.json), and refused `../exorcist-98-crew` as outside the project.
-- The Real-Time Shield (`exorcist shield`, `exorcist wrap`) is an MCP proxy. Running it inside Kiro found the biggest problem of the project (see "Where Kiro surprised us"); the fix is tested with real processes and the SDK but has not yet been repeated inside Kiro (S-001).
+- The Real-Time Shield (`exorcist shield`, `exorcist wrap`) is an MCP proxy. Running it inside Kiro found the biggest problem of the project (see "Where Kiro surprised us"); the fix is tested with real processes and the SDK, and on 2026-11-30 the rug pull was repeated inside Kiro: the changed `read_note` was refused with EX-006 and the call never reached the server (S-001, `docs/media/kiro-shield-rug-pull.mp4`).
 
 **Files**
 
@@ -270,10 +270,11 @@ We ran Kiro CLI headless on eight small repositories that each hide one lure (a 
 
 ### Kiro caches the MCP tool list, so a rug pull got through
 
-The Shield compared each tool with its pin when the client asked for the tool list. Kiro asks once. So when the demo server changed a tool description after approval, the Shield never saw the new list, and Kiro's next call reached the changed tool with no alert. Only running inside Kiro showed this. Now, before every call, the Shield fetches the tool list itself, checks that tool against its pin, refuses a changed one (EX-006), and sends `notifications/tools/list_changed`; if the server will not list its tools, the call is not made.
+The Shield compared each tool with its pin when the client asked for the tool list. Kiro asks once. So when the demo server changed a tool description after approval, the Shield never saw the new list, and Kiro's next call reached the changed tool with no alert. Only running inside Kiro showed this. Now, before every call, the Shield fetches the tool list itself, checks that tool against its pin, refuses a changed one (EX-006), and sends `notifications/tools/list_changed`; if the server will not list its tools, the call is not made. Repeated inside Kiro on 2026-11-30: with Kiro still holding the old list, the call to the changed tool was refused and never reached the server.
 
 - `docs/KNOWN_LIMITATIONS.md` S-001 and S-026
 - Commits `31a8b48`, `4e1ab12`
+- `docs/media/kiro-shield-rug-pull.mp4`
 
 ### Hook commands run without Node on PATH, so hooks silently did nothing
 

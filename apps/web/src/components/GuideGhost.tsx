@@ -74,7 +74,7 @@ export function GuideGhost({ step, onNext, onClose, layoutKey }: { step: number;
     <div className="guide" data-mode={place.mode} style={style} data-testid="guide">
       <LanternGhost />
       <div className="guide-bubble">
-        <p className="guide-count">Tip {step + 1} of {GUIDE_TIPS.length}</p>
+        <p className="guide-count">{`Tip ${step + 1} of ${GUIDE_TIPS.length}`}</p>
         <p className="guide-title">{tip.title}</p>
         <p className="guide-body">{tip.body}</p>
         <div className="guide-actions">

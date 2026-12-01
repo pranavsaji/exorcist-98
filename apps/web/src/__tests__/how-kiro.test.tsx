@@ -63,7 +63,7 @@ describe('docs/HOW_KIRO.md and the /how-kiro page', () => {
       'Kiro did not write them',
       'Kiro CLI stopped there',
       'not yet recorded firing inside Kiro',
-      'has not yet been repeated inside Kiro',
+      'the rug pull was repeated inside Kiro',
     ];
     for (const c of claims) {
       expect(MD, c).toContain(c);

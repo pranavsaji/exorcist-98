@@ -8,6 +8,7 @@ import { SkullIcon } from './Icons';
 import { parseGithubUrl } from '@/lib/github';
 import { overallLevel } from '@/lib/severity';
 import type { ScanState } from '@/lib/scan-state';
+import type { Severity } from '@/lib/protocol';
 import { MAX_LOG_LINES } from '@/lib/scan-state';
 
 type Props = {
@@ -35,6 +36,16 @@ const STATUS_TEXT: Record<ScanState['status'], string> = {
   failed:    'The scan stopped because of a problem.',
   cancelled: 'Scan cancelled.',
 };
+
+/** What a screen reader hears about the scan: a fixed line while it runs, the result when it ends. */
+export function scanAnnouncement(status: ScanState['status'], files: number, threats: number, level: Severity | 'clean'): string {
+  if (status === 'running') return 'Scanning...';
+  if (status === 'done') {
+    const lvl = level === 'clean' ? 'CLEAN' : level.toUpperCase();
+    return `Scan complete. ${files} ${files === 1 ? 'file' : 'files'}, ${threats} ${threats === 1 ? 'threat' : 'threats'}. Infection level: ${lvl}.`;
+  }
+  return status === 'idle' ? '' : STATUS_TEXT[status];
+}
 
 export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCancel, onShowResults, hero = false, onHome, extras, prefill }: Props) {
   const [url, setUrl] = useState('');
@@ -201,7 +212,8 @@ export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCance
             className="log h-48"
             role="log"
             aria-label="Scan log"
-            aria-live="polite"
+            // W-015: the log is read on demand (it takes focus), not spoken line by line.
+            aria-live="off"
             tabIndex={0}
           >
             {state.log.length === 0 && <div className="info">&gt; waiting for a scan...</div>}
@@ -214,7 +226,11 @@ export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCance
 
           <ProgressBar status={state.status} threatSeq={state.threatSeq} filesSeen={state.filesSeen} totalFiles={state.totalFiles} />
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
+          {/* W-015: one spoken line when a scan starts and one with the result, instead of every count change. */}
+          <p className="sr-only" role="status" data-testid="scan-announce">
+            {scanAnnouncement(state.status, state.filesSeen, state.findings.length, level)}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="font-semibold">{STATUS_TEXT[state.status]}</span>
             <span>Files: {state.filesSeen}{state.status === 'running' && state.totalFiles !== null ? ` of ${state.totalFiles}` : ''}</span>
             <span>Threats: {state.findings.length}</span>

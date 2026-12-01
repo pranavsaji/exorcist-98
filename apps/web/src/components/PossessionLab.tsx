@@ -16,7 +16,7 @@ const TONE_LABEL: Record<SimEvent['tone'], string> = { info: '', ok: 'SAFE', war
 function DiffView({ diff }: { diff: string }) {
   const lines = diff.split('\n').filter((l) => !l.startsWith('===') && !l.startsWith('Index'));
   return (
-    <pre tabIndex={0} className="lab-diff" aria-label="What changed in the tool">
+    <pre tabIndex={0} className="lab-diff" role="group" aria-label="What changed in the tool">
       {lines.map((l, i) => {
         const kind = l.startsWith('+') && !l.startsWith('+++') ? 'add' : l.startsWith('-') && !l.startsWith('---') ? 'del' : 'ctx';
         return (
@@ -43,7 +43,7 @@ function EventRow({ e, shielded }: { e: SimEvent; shielded: boolean }) {
         {e.severity && <span className="lab-rule lab-level" data-level={e.severity}>Infection level: {SEVERITY_INFO[e.severity].label}</span>}
       </div>
       <p className="m-0 mt-0.5 text-[0.85rem] leading-snug">{e.text}</p>
-      {e.quote !== undefined && e.quote !== '' && <pre tabIndex={0} className="lab-quote">{e.quote}</pre>}
+      {e.quote !== undefined && e.quote !== '' && <pre tabIndex={0} className="lab-quote" role="group" aria-label="Quoted text">{e.quote}</pre>}
       {e.diff && <DiffView diff={e.diff} />}
     </li>
   );

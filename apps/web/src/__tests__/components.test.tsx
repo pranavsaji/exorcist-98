@@ -4,7 +4,7 @@ import { SeverityBadge } from '@/components/SeverityBadge';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ResultsWindow } from '@/components/ResultsWindow';
 import { FindingDetail } from '@/components/FindingDetail';
-import { ScanWindow } from '@/components/ScanWindow';
+import { ScanWindow, scanAnnouncement } from '@/components/ScanWindow';
 import { initialScanState } from '@/lib/scan-state';
 import type { FindingEntry } from '@/lib/scan-state';
 import type { Severity } from '@/lib/protocol';
@@ -132,7 +132,8 @@ describe('FindingDetail', () => {
     expect(html).toMatch(/<section class="ouija" aria-labelledby="ouija-7"/);
     expect(html).toMatch(/<h4 id="ouija-7" class="ouija-title">Ouija board<\/h4>/);
     expect(html).toMatch(/<p id="ouija-says-7" class="ouija-says">The invisible text says:<\/p>/);
-    expect(html).toMatch(/<pre class="ouija-message" tabindex="0" aria-labelledby="ouija-says-7">hello<\/pre>/);
+    // W-015: a role, so the label is announced (a bare <pre> drops it).
+    expect(html).toMatch(/<pre class="ouija-message" tabindex="0" role="group" aria-labelledby="ouija-says-7">hello<\/pre>/);
     // Board decoration (letters, YES/NO, GOOD BYE, planchette) is hidden from screen readers.
     const decor = html.match(/aria-hidden="true"[^>]*>[^<]*(YES|NO|GOOD BYE)/g) ?? [];
     expect(decor).toHaveLength(3);
@@ -174,12 +175,14 @@ describe('ScanWindow', () => {
     expect(html.match(/btn-primary/g)).toHaveLength(1);
   });
 
-  it('after a scan starts: a polite log region, Cancel and View results, and no hero', () => {
+  it('after a scan starts: a quiet log, one status line, Cancel and View results, and no hero', () => {
     const html = renderToStaticMarkup(<ScanWindow state={{ ...initialScanState, status: 'done' }} {...base} extras={<p>EXTRAS</p>} />);
     expect(html).toContain('GitHub repository to scan');
     expect(html).toContain('Scan the Haunted Repo');
-    expect(html).toContain('role="log"');
-    expect(html).toContain('aria-live="polite"');
+    // W-015: the log is not spoken line by line; one status line carries the result.
+    expect(html).toMatch(/role="log" aria-label="Scan log" aria-live="off"/);
+    expect(html).toMatch(/role="status" data-testid="scan-announce">Scan complete\. 0 files, 0 threats\. Infection level: CLEAN\.</);
+    expect(html.match(/aria-live="polite"/g) ?? []).toHaveLength(0);
     expect(html).not.toContain('obeys what it reads');
     expect(html).not.toContain('EXTRAS');
   });
@@ -267,5 +270,22 @@ describe('Possession Lab: The Settings Tamper (m11-config-tamper)', () => {
     expect(src).toContain('Infection level: ');
     expect(src).toContain('Result: protected.');
     expect(src).toContain('Result: compromised.');
+  });
+});
+
+describe('W-015 what a screen reader hears about a scan', () => {
+  it('one fixed line while running, so count changes are not spoken', () => {
+    expect(scanAnnouncement('running', 3, 5, 'critical')).toBe('Scanning...');
+    expect(scanAnnouncement('running', 9, 12, 'critical')).toBe('Scanning...');
+  });
+  it('the result once at the end, with singular forms', () => {
+    expect(scanAnnouncement('done', 22, 46, 'critical')).toBe('Scan complete. 22 files, 46 threats. Infection level: CRITICAL.');
+    expect(scanAnnouncement('done', 1, 1, 'info')).toBe('Scan complete. 1 file, 1 threat. Infection level: INFO.');
+    expect(scanAnnouncement('done', 4, 0, 'clean')).toBe('Scan complete. 4 files, 0 threats. Infection level: CLEAN.');
+  });
+  it('idle says nothing; cancelled and failed say so', () => {
+    expect(scanAnnouncement('idle', 0, 0, 'clean')).toBe('');
+    expect(scanAnnouncement('cancelled', 2, 0, 'clean')).toBe('Scan cancelled.');
+    expect(scanAnnouncement('failed', 0, 0, 'clean')).toMatch(/problem/);
   });
 });

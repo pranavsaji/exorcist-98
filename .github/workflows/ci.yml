@@ -84,6 +84,12 @@ jobs:
           E2E_BASE: http://localhost:3000
           CHROME_PATH: /usr/bin/google-chrome
           E2E_OUT: e2e-output
+      - name: Screen-reader pass (W-015)
+        run: pnpm sr-pass
+        env:
+          E2E_BASE: http://localhost:3000
+          CHROME_PATH: /usr/bin/google-chrome
+          E2E_OUT: e2e-output
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -29,7 +29,7 @@ export function NextSteps({ step = 3 }: { step?: number }) {
       </p>
       <details className="next-details">
         <summary>Show the workflow</summary>
-        <pre className="log m-0 mt-1 max-h-40 overflow-auto whitespace-pre text-xs" tabIndex={0} aria-label="GitHub Actions workflow">
+        <pre className="log m-0 mt-1 max-h-40 overflow-auto whitespace-pre text-xs" tabIndex={0} role="group" aria-label="GitHub Actions workflow">
           {ACTION_YAML}
         </pre>
       </details>

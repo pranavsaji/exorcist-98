@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck",
     "e2e": "node scripts/e2e-chrome.mjs",
+    "sr-pass": "node scripts/sr-pass.mjs",
     "build:lambda": "node scripts/build-lambda.mjs"
   },
   "devDependencies": {
