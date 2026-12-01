@@ -43,10 +43,10 @@ const PendingLaunchSchema = z.object({
   seenAt: z.string(),
 });
 const ServerStateSchema = z.object({
-  tools:         z.record(PinSchema).default({}),
-  pending:       z.record(PendingSchema).default({}),
+  tools:         z.record(z.string(), PinSchema).default({}),
+  pending:       z.record(z.string(), PendingSchema).default({}),
   /** Tools seen for the first time under `firstUse: review`, not yet approved. */
-  unreviewed:    z.record(UnreviewedSchema).default({}),
+  unreviewed:    z.record(z.string(), UnreviewedSchema).default({}),
   approvedHosts: z.array(z.string()).default([]),
   launch:        LaunchSchema.optional(),
   /** A changed program, held until `exorcist approve server <server>`. */
@@ -55,7 +55,7 @@ const ServerStateSchema = z.object({
 
 export const StateSchema = z.object({
   version: z.literal(1),
-  servers: z.record(ServerStateSchema).default({}),
+  servers: z.record(z.string(), ServerStateSchema).default({}),
 });
 
 export type State = z.infer<typeof StateSchema>;

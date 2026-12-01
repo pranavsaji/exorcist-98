@@ -36,7 +36,7 @@ export type WebFetchContext = {
 
 const EventSchema = z.object({
   tool_name: z.string().optional(),
-  tool_input: z.record(z.unknown()),
+  tool_input: z.record(z.string(), z.unknown()),
 });
 
 const URL_KEYS = new Set(['url', 'uri', 'href', 'link', 'urls']);

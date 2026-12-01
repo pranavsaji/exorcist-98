@@ -190,7 +190,7 @@ describe('the Kiro Power follows the Agent Plugins layout', () => {
 
   it('mcp.json starts the MCP server, pinned to an exact version', () => {
     const cfg = z.object({
-      mcpServers: z.record(z.object({ type: z.literal('stdio'), command: z.string(), args: z.array(z.string()) })),
+      mcpServers: z.record(z.string(), z.object({ type: z.literal('stdio'), command: z.string(), args: z.array(z.string()) })),
     }).parse(readJson('power/mcp.json'));
     const args = cfg.mcpServers['exorcist']?.args ?? [];
     expect(args.some((a) => /^@exorcist-98\/mcp-server@\d+\.\d+\.\d+$/.test(a))).toBe(true);
@@ -221,8 +221,8 @@ describe('the Kiro Power follows the Agent Plugins layout', () => {
       author: z.object({ name: z.string(), email: z.string().optional(), url: z.string().optional() }).strict(),
       homepage: z.string(), repository: z.string(), license: z.string(), keywords: z.array(z.string()),
     }).strict().parse(readJson('power/plugin.json'));
-    const Stdio = z.object({ type: z.literal('stdio'), command: z.string().min(1), args: z.array(z.string()), env: z.record(z.string()).optional() }).strict();
-    z.object({ $schema: z.literal('https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'), mcpServers: z.record(Stdio) }).strict().parse(readJson('power/mcp.json'));
+    const Stdio = z.object({ type: z.literal('stdio'), command: z.string().min(1), args: z.array(z.string()), env: z.record(z.string(), z.string()).optional() }).strict();
+    z.object({ $schema: z.literal('https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'), mcpServers: z.record(z.string(), Stdio) }).strict().parse(readJson('power/mcp.json'));
   });
   it('KG-17 has only the files the documented format has (plugin.json, mcp.json, skills/), each skill with a SKILL.md', () => {
     expect(readdirSync(join(ROOT, 'power')).sort()).toEqual(['mcp.json', 'plugin.json', 'skills']);

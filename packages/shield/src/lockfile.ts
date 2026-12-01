@@ -28,7 +28,7 @@ export const LockToolSchema = z.object({
 export const LockServerSchema = z.object({
   /** launchFingerprint of the program behind a local server. Absent for remote and unpinned servers. */
   launch: Sha256.optional(),
-  tools:  z.record(LockToolSchema).default({}),
+  tools:  z.record(z.string(), LockToolSchema).default({}),
   /** A remote (http/sse) server: listed with its URL (no query or credentials), tools not pinned. */
   url:    z.string().optional(),
   /** Why a server's tools are not pinned. */
@@ -37,7 +37,7 @@ export const LockServerSchema = z.object({
 
 export const LockSchema = z.object({
   version: z.literal(1),
-  servers: z.record(LockServerSchema),
+  servers: z.record(z.string(), LockServerSchema),
 }).strict();
 
 export type Lock = z.infer<typeof LockSchema>;

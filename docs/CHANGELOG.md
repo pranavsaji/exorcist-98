@@ -13,6 +13,15 @@
 - A scan is announced once ("Scan complete. 22 files, 46 threats. Infection level: CRITICAL.") instead of every count change and every log line. The scan log stays readable but is no longer spoken line by line.
 - Focusable code and quote boxes now have a role and a name, so a screen reader says what they are before reading them.
 
+### Dependencies: known security holes closed (Claude Code, for the maintainer)
+
+`pnpm audit --prod` reported 9 (2 critical, 5 high, 2 moderate). It now reports none.
+
+- `simple-git` (2 critical, 2 high: git config and option tricks that run commands) is removed. Nothing imported it; it was listed in `packages/core` and the root, and marked external in the bundles.
+- `zod` 3.25 to 4.6.7 everywhere (high: memory exhaustion on oversized collections, fixed only in 4.6.6). The one-argument `z.record(value)` calls now name the key type, `z.record(z.string(), value)`. The CLI and MCP server bundles take zod's CommonJS build (`scripts/esbuild-zod-cjs.mjs`): with its ES-module build, the bundled MCP server died at start-up ("Class2 is not a constructor").
+- `postcss` is pinned to 8.5.34 or later through a pnpm override (2 high, 2 moderate), including the copy inside Next.js.
+- The two Dependabot group PRs were not merged: they also move TypeScript, Vitest, Tailwind, Next.js and others across major versions, and their CI failed. Those wait until after judging.
+
 ## 0.3.9 (2026-11-30)
 
 - The check that refuses a user-level folder inside a git repository walks all the way up to the root, with no fixed depth limit (third m19 review, by Claude Code; test RV-5).

@@ -26,15 +26,15 @@ const Rule = z.object({
   effect: z.enum(['allow', 'ask', 'deny']),
 }).strict();
 const McpEntry = z.object({
-  command: z.string().min(1).optional(), args: z.array(z.string()).optional(), env: z.record(z.string()).optional(),
-  url: z.string().optional(), headers: z.record(z.string()).optional(), timeout: z.number().optional(),
+  command: z.string().min(1).optional(), args: z.array(z.string()).optional(), env: z.record(z.string(), z.string()).optional(),
+  url: z.string().optional(), headers: z.record(z.string(), z.string()).optional(), timeout: z.number().optional(),
 }).strict();
 /** The documented top-level fields of a JSON agent (CLI 2.x-only legacy fields left out on purpose). */
 const Agent = z.object({
   name: z.string().regex(/^[a-z0-9-]+$/),
   description: z.string().min(1),
   prompt: z.string().min(1),
-  mcpServers: z.record(McpEntry).optional(),
+  mcpServers: z.record(z.string(), McpEntry).optional(),
   tools: z.array(z.string().min(1)).min(1),
   excludedTools: z.array(z.string()).optional(),
   permissions: z.object({ rules: z.array(Rule).min(1) }).strict(),

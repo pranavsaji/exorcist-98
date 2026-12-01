@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { zodAsCommonJs } from '../../scripts/esbuild-zod-cjs.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -29,7 +30,8 @@ await build({
     js: '#!/usr/bin/env node\nimport { createRequire as __exorcistCreateRequire } from "node:module";\nconst require = __exorcistCreateRequire(import.meta.url);',
   },
   // The AI heuristic layer is not part of the CLI.
-  external: ['@aws-sdk/*', 'simple-git'],
+  external: ['@aws-sdk/*'],
+  plugins: [zodAsCommonJs()],
 });
 renameSync(tmpOut, outfile);
 

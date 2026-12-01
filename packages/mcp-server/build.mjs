@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync, existsSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { zodAsCommonJs } from '../../scripts/esbuild-zod-cjs.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -21,7 +22,8 @@ await build({
   banner: {
     js: '#!/usr/bin/env node\nimport { createRequire as __exorcistCreateRequire } from "node:module";\nconst require = __exorcistCreateRequire(import.meta.url);',
   },
-  external: ['@aws-sdk/*', 'simple-git'],
+  external: ['@aws-sdk/*'],
+  plugins: [zodAsCommonJs()],
 });
 
 // Copy into a fresh folder, then swap it in with renames, so a process reading

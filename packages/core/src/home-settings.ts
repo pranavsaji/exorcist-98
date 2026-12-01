@@ -174,7 +174,7 @@ export function kiroPermissionsFindings(text: string, file: string): HomeResult 
 
 const AgentSchema = z.object({
   permissions: z.object({ rules: z.array(z.unknown()).optional().nullable() }).passthrough().optional().nullable(),
-  toolsSettings: z.record(z.unknown()).optional().nullable(),
+  toolsSettings: z.record(z.string(), z.unknown()).optional().nullable(),
 }).passthrough();
 
 /** A Kiro CLI agent profile (`~/.kiro/agents/*.json`): its permission rules and allowed shell commands. */

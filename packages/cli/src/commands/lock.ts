@@ -72,11 +72,11 @@ Exit codes: 0 written or up to date, 1 the lock does not match, 2 error.
 
 // ── the MCP config ───────────────────────────────────────────────────────────
 
-const ConfigSchema = z.object({ mcpServers: z.record(z.unknown()).default({}) }).passthrough();
+const ConfigSchema = z.object({ mcpServers: z.record(z.string(), z.unknown()).default({}) }).passthrough();
 const EntrySchema = z.object({
   command:  z.string().min(1).optional(),
   args:     z.array(z.string()).default([]),
-  env:      z.record(z.string()).optional(),
+  env:      z.record(z.string(), z.string()).optional(),
   cwd:      z.string().optional(),
   url:      z.string().optional(),
   disabled: z.boolean().optional(),

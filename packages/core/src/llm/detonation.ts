@@ -457,7 +457,7 @@ const ToolUseBlock = z.object({
   type:  z.literal('tool_use'),
   id:    z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   name:  z.string().min(1).max(200),
-  input: z.record(z.unknown()),
+  input: z.record(z.string(), z.unknown()),
 });
 const TextBlock = z.object({ type: z.literal('text'), text: z.string() });
 const OtherBlock = z.object({ type: z.string() }).passthrough().refine((b) => b.type !== 'tool_use' && b.type !== 'text');

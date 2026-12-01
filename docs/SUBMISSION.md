@@ -246,7 +246,7 @@ running it, and every gap written down (`docs/KNOWN_LIMITATIONS.md`).
 
 No code from earlier projects was reused. All code was written for this
 hackathon, starting 2026-11-14 (first commit). Open-source libraries used:
-Next.js, React, zod, js-yaml, jsonpath-plus, diff, simple-git,
+Next.js, React, zod, js-yaml, jsonpath-plus, diff,
 @modelcontextprotocol/sdk, @aws-sdk/client-bedrock-runtime, Tailwind CSS,
 esbuild, TypeScript, Vitest, fast-check, tsx, playwright-core, axe-core. No
 third-party images, fonts or sounds; icons are drawn in SVG and sounds are

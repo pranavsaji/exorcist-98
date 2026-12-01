@@ -70,7 +70,7 @@ function parseJsonLoose(text: string): unknown {
   try { return JSON.parse(stripJsonc(text)); } catch { return undefined; }
 }
 
-const Obj = z.record(z.unknown());
+const Obj = z.record(z.string(), z.unknown());
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
 
@@ -159,8 +159,8 @@ export function parseMcpConfig(rel: string, role: FileRole, text: string): Parse
 // ── Pins (the Shield's record of each server's tools) ─────────────────────────
 
 const PinsSchema = z.object({
-  servers: z.record(z.object({
-    tools: z.record(z.object({ description: z.string() }).passthrough()).default({}),
+  servers: z.record(z.string(), z.object({
+    tools: z.record(z.string(), z.object({ description: z.string() }).passthrough()).default({}),
   }).passthrough()).default({}),
 }).passthrough();
 

@@ -33,7 +33,7 @@ export type EnvWriteContext = {
 };
 const EventSchema = z.object({
   tool_name: z.string().optional(),
-  tool_input: z.record(z.unknown()),
+  tool_input: z.record(z.string(), z.unknown()),
 });
 /** Keys that carry the text to be written (the same keys `mcp-write-guard` reads). `old_str` is not written. */
 const NEW_TEXT_KEYS = ['file_text', 'fileText', 'content', 'contents', 'text', 'new_str', 'newStr', 'new_string', 'newText', 'insert_text', 'data', 'body'];

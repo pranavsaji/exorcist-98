@@ -25,10 +25,14 @@
     "js-yaml": "^4.1",
     "jsonpath-plus": "^11.3.0",
     "playwright-core": "^1.65.1",
-    "simple-git": "^3.25",
     "tsx": "^4.11",
     "typescript": "^5.4",
     "vitest": "^1.6",
-    "zod": "^3.23"
+    "zod": "^4.6.7"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.34"
+    }
   }
 }
