@@ -12,10 +12,10 @@
   "dependencies": {
     "@exorcist-98/core": "workspace:*",
     "@exorcist-98/shield": "workspace:*",
-    "next": "^15.5.29",
-    "react": "^19.2.9",
-    "react-dom": "^19.2.9",
-    "zod": "^3.23.0"
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
