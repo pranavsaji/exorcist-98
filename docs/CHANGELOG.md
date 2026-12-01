@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.10 (2026-12-01)
+
+A security release: the published CLI and MCP server now bundle zod 4.6.7 (0.3.9 bundled zod 3.25, which has a known memory-exhaustion hole). No behaviour change.
 
 ### Seen in Kiro, on video (Claude Code, for the maintainer)
 
