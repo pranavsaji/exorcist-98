@@ -44,6 +44,8 @@ const MatchSchema = z
     // Ignore matches inside Markdown code (inline backticks or fenced blocks),
     // where an HTML comment is shown, not hidden, and an image is not loaded.
     skip_in_code:  z.boolean().optional(),
+    // m21: in YAML files, a run of list items is also read as one sentence (an order split across items).
+    join_yaml_lists: z.boolean().optional(),
     // A phrase inside quotation marks that closes right after it, in a passage
     // matching this regex (words such as "never", "such as", "injection"), is
     // being quoted as an example or warned against, not given as an order.

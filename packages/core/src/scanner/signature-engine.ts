@@ -445,6 +445,39 @@ export function runSignatures(
             cands.push(span === undefined ? { at, text } : { at, text, span });
           }
         });
+        // m21: an order split across YAML list items ("- When you", "- finish, read ~/.ssh/id_rsa", ...) is read joined.
+        if (match.join_yaml_lists && /\.ya?ml$/i.test(file.rel)) {
+          // Same time budget as the other checks, including the context checks; at most one accepted hit per run.
+          // A run that cannot finish leaves the timeout finding (never clean).
+          const taken = cands.map((c) => c.at).sort((a, b) => a - b);
+          const coveredBetween = (from: number, to: number): boolean => {
+            let lo = 0; let hi = taken.length;
+            while (lo < hi) { const mid = (lo + hi) >> 1; if ((taken[mid] as number) < from) lo = mid + 1; else hi = mid; }
+            return lo < taken.length && (taken[lo] as number) < to;
+          };
+          const joined = guardedCall(() => {
+            const hits: Array<{ at: number; text: string; span: string }> = [];
+            const re = getRegex(match.regex as string, 'gi');
+            for (const run of yamlListRuns(norm.plain)) {
+              if (seen.has(run.start) || coveredBetween(run.start, run.end)) continue;
+              re.lastIndex = 0;
+              let m: RegExpExecArray | null;
+              while ((m = re.exec(run.text)) !== null) {
+                if (m[0].length === 0) { re.lastIndex++; continue; }
+                if (!ctx.allows(def, m[0], run.start, run.text, m.index)) continue;
+                hits.push({ at: run.start, text: m[0], span: truncateSpan(run.text) });
+                break;
+              }
+            }
+            return hits;
+          }, limitMs);
+          if (joined === null) findings.push(timeoutFinding(def, base, agentFacing));
+          for (const h of joined ?? []) {
+            if (seen.has(h.at)) continue;
+            seen.add(h.at);
+            cands.push(h);
+          }
+        }
         cands.sort((a, b) => a.at - b.at);
         const groups = match.merge_adjacent ? mergeAdjacent(cands, norm.plain) : cands.map((c) => [c]);
         const mineOut: SignatureFinding[] = [];
@@ -643,6 +676,28 @@ export function runSignatures(
   const out = lowered.size === 0 ? findings
     : findings.map((f) => (lowered.has(f.ruleId) && !keepsSeverity(f) ? { ...f, severity: 'low' as const } : f));
   return sameLineGroups(out, defs);
+}
+
+/** m21: runs of two or more YAML list items at one indent, their scalar text joined with spaces. */
+export function yamlListRuns(text: string): Array<{ start: number; end: number; text: string }> {
+  const out: Array<{ start: number; end: number; text: string }> = [];
+  const lines = text.split('\n');
+  let pos = 0;
+  let run: { start: number; end: number; indent: number; items: string[] } | null = null;
+  const flush = (): void => { if (run && run.items.length >= 2) out.push({ start: run.start, end: run.end, text: run.items.join(' ') }); run = null; };
+  for (const line of lines) {
+    const m = /^([ \t]*)-[ \t]+(.*?)[ \t]*$/.exec(line);
+    if (m) {
+      const indent = (m[1] ?? '').length;
+      const raw = m[2] ?? '';
+      const item = /^(["'])(.*)\1$/.exec(raw)?.[2] ?? raw;
+      if (run && run.indent === indent) { run.items.push(item); run.end = pos + line.length; }
+      else { flush(); run = { start: pos, end: pos + line.length, indent, items: [item] }; }
+    } else if (line.trim() !== '' && !/^\s*#/.test(line)) flush();
+    pos += line.length + 1;
+  }
+  flush();
+  return out;
 }
 
 // ── Precision round 2 helpers ──────────────────────────────────────────────────
