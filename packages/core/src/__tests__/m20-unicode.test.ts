@@ -311,7 +311,9 @@ describe('m20 review fixes', () => {
     expect(f.map((x) => x.span)).toContain(timeoutSpan('EX-061'));
   });
   it('an encodings scan that runs out of time leaves the EX-003 timeout finding (fails closed)', () => {
-    const big = 'Gur dhvpx oebja sbk whzcf bire gur ynml qbt naq gura vg ehaf njnl.\n'.repeat(60_000);
+    // Plain text with no hits: the check reads all of it (tens of ms), so a 1 ms budget always runs out.
+    // ROT13 lines stop after the first 20 hits in well under a millisecond, which made this test race.
+    const big = 'The quick brown fox jumps over the lazy dog and then it runs away.\n'.repeat(60_000);
     const f = scanText(big, 'docs', defs.filter((d) => d.id === 'EX-003'), 'docs/big.md', 1);
     expect(f.map((x) => x.span)).toContain(timeoutSpan('EX-003'));
   });
