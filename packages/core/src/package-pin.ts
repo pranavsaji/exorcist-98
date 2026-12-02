@@ -144,9 +144,10 @@ const MOVING_TAGS = /^(?:latest|main|master|edge|nightly|dev|develop|stable|beta
  */
 export function isUnpinnedRef(spec: string): boolean {
   const s = spec.trim();
+  // A docker/podman command whose image could not be picked out (an unknown option): never provably
+  // pinned, whatever digest appears in it (an env value or a label can hold one) and however long it is.
+  if (/^(?:docker|podman) run\b/.test(s)) return true;
   if (s === '' || s.length > 300) return false;
-  // A docker/podman command whose image could not be picked out (an unknown option): not provably pinned.
-  if (/^(?:docker|podman) run\b/.test(s)) return !/@sha256:[0-9a-f]{64}(?:\s|$)/i.test(s);
   if (/^(?:\.{0,2}\/|~\/|[a-z][a-z0-9+.-]*:\/\/|git\+|file:|[A-Za-z]:[\\/])/i.test(s)) return false;
   if (/@sha256:[0-9a-f]{64}$/i.test(s)) return false;
   const py = PY_SPEC.exec(s);

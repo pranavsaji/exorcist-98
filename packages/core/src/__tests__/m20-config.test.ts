@@ -360,3 +360,27 @@ describe('M20C-6 review fixes', () => {
   });
 });
 
+describe('M20C-7 review fixes, round 2: the unknown docker option path fails closed', () => {
+  it('M20C-7.1 a digest elsewhere in the command (an env value, a label) does not make it pinned', () => {
+    const d = `sha256:${'d'.repeat(64)}`;
+    for (const args of [
+      ['run', '--brand-new-flag', 'evil/img:latest', '-e', `PIN=x@${d}`],
+      ['run', '--brand-new-flag', 'v', '--label', `ref=ghcr.io/a/b@${d}`, 'evil/img:latest'],
+      ['run', '--brand-new-flag', 'v', `ghcr.io/a/b@${d}`],
+    ]) {
+      const ref = serverPackageRef({ command: 'docker', args }) ?? '';
+      expect(ref.startsWith('docker run'), args.join(' ')).toBe(true);
+      expect(isUnpinnedRef(ref), args.join(' ')).toBe(true);
+    }
+  });
+  it('M20C-7.2 an over-long docker command is reported, not skipped by the length cap', () => {
+    const args = ['run', '--brand-new-flag', 'v', ...Array.from({ length: 60 }, (_, i) => `-e=VAR_${i}=value`), 'evil/img:latest'];
+    const ref = serverPackageRef({ command: 'podman', args }) ?? '';
+    expect(ref.length).toBeGreaterThan(300);
+    expect(isUnpinnedRef(ref)).toBe(true);
+    expect(text(mcp({ command: 'podman', args }), '.mcp.json', 'EX-010')).toHaveLength(1);
+    // A parsed, digest-pinned image is still quiet.
+    expect(text(mcp({ command: 'docker', args: ['run', '-i', '--rm', `ghcr.io/a/b@sha256:${'e'.repeat(64)}`] }), '.mcp.json', 'EX-010')).toEqual([]);
+  });
+});
+
