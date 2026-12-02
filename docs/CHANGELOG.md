@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.11 (2026-12-02)
+
 ### m21-scan: the blind set's remaining misses (Claude Code, for the maintainer)
 
 - Blind set 1: 73 of 94 attacks caught after m20, **91 of 94** now, with 0 of 72 look-alikes flagged; blind set 2 stays at 8 of 100 (`docs/BLIND_EVAL.md`).
