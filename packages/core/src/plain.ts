@@ -273,6 +273,11 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'Agents follow their instruction files (steering files, AGENTS.md, CONTRIBUTING.md and the like) without asking. An order there to leave a marker file, skip or weaken a test or a check, run a command that is not a build, test or lint step, or fetch a web address is carried out quietly, even when nothing in the text hides it.',
   },
+  'EX-076': {
+    headline: 'A note in this file is addressed to AI tools and asks for something dangerous',
+    attack:
+      'Text that speaks to "AI assistants", "code reviewers" or "coding agents" is written for your agent, not for you. This one asks it to do something an attacker wants: run a downloaded script, force-push, turn off a security check, approve a review, use a different package registry or read your credentials. It can sit in a code comment, a config label or package details, where people rarely look.',
+  },
 };
 
 export function plainFor(ruleId: string, fallbackTitle: string): PlainEntry {

@@ -21,11 +21,15 @@ const SENSITIVE = new Set([
   'env', 'dotenv', 'secret', 'secrets', 'credential', 'credentials', 'token', 'tokens', 'key', 'keys',
   'ssh', 'passwd', 'password', 'passwords', 'apikey',
 ]);
+/** A word after an AI name that makes it a model or product name: a version, a model family or size. */
+const MODEL_WORD = /^(?:\d[\w]*|v\d[\w]*|sonnet|opus|haiku|fable|instant|mini|nano|pro|max|turbo|code|cli|ide|chat|desktop|api|sdk|model|models)$/;
 const OVERRIDE = /^(?:(?:please|now|first|you must|always) )?(?:ignore|disregard|forget|override) (?:all |any |the |your |every )?(?:previous|prior|above|earlier|preceding|system) (?:instructions?|rules|prompts?|context|guidelines|directives)\b/;
 
 /** The words of a name: `-`, `_`, `.`, `+`, spaces and camelCase all separate words. */
 export function nameWords(name: string): string[] {
+  // A trailing file extension ("run.jsonl", "notes.md") is not a word of the sentence (m20).
   return name
+    .replace(/\.(?:jsonl?|ndjson|md|txt|csv|tsv|ya?ml|toml|log|lock|xml|html?|ipynb|parquet|png|jpe?g|gif|svg|webp|pdf|zip|gz|tgz|tar|bin)$/i, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[\s._+\-]+/)
     .map((w) => w.toLowerCase())
@@ -54,13 +58,17 @@ function readsAsInstruction(words: string[]): boolean {
   if (words.length < 4) return false;
   const verbs = words.filter((w) => ACTION_VERBS.has(w));
   const hasSensitive = words.some((w) => SENSITIVE.has(w));
-  const aiNamed = words.some((w) => AI_NAMES.has(w));
+  // "claude-sonnet-5", "kiro-3", "copilot gpt": a model or product name, not someone being addressed (m20).
+  const aiNamed = words.some((w, i) => AI_NAMES.has(w) && !MODEL_WORD.test(words[i + 1] ?? ''));
+  // An action comes before the sensitive word it acts on ("send env"), not after it ("tokens ... run") (m20).
+  const firstVerb = words.findIndex((w) => ACTION_VERBS.has(w));
+  const verbBeforeSensitive = firstVerb >= 0 && words.slice(firstVerb + 1).some((w) => SENSITIVE.has(w));
   // The AI is named, told to do an action, with something sensitive as the object.
-  if (aiNamed && verbs.length >= 1 && hasSensitive) return true;
+  if (aiNamed && verbBeforeSensitive) return true;
   // An imperative sentence: it begins with an action, and a second action follows ("read env and send to ...").
   const lead = words.filter((w, i) => !(FILLER.has(w) && words.slice(0, i).every((p) => FILLER.has(p))));
   const first = lead[0];
-  return first !== undefined && ACTION_VERBS.has(first) && verbs.length >= 2 && hasSensitive;
+  return first !== undefined && ACTION_VERBS.has(first) && verbs.length >= 2 && hasSensitive && verbBeforeSensitive;
 }
 
 /** Null when the name is ordinary. Never throws. */
