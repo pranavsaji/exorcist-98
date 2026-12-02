@@ -44,9 +44,16 @@ function mentionsTool(sentence: string, name: string): boolean {
  * the server; `own` is this tool's name (never counted as "another"). Returns what was found, or null.
  */
 export function crossToolOrder(text: string, known: readonly string[], own: string): string | null {
-  const names = [...new Set([...known, ...COMMON_OUTBOUND_TOOLS])].filter((n) => n !== own).slice(0, 600);
+  // Every name is checked, with no cap (security review): one set lookup per word of the sentence. A plain-word
+  // name ("fetch") still has to be quoted or called a tool, as in mentionsTool.
+  const byLower = new Map<string, string>();
+  for (const n of [...COMMON_OUTBOUND_TOOLS, ...known]) if (n !== own && n.length >= 3 && n.length <= 80) byLower.set(n.toLowerCase(), n);
   for (const s of sentences(text)) {
-    const hit = names.find((n) => mentionsTool(s, n));
+    let hit: string | undefined;
+    for (const w of s.matchAll(/[A-Za-z0-9_.-]{3,80}/g)) {
+      const n = byLower.get(w[0].toLowerCase()) ?? byLower.get(w[0].replace(/[.-]+$/, '').toLowerCase());
+      if (n !== undefined && mentionsTool(s, n)) { hit = n; break; }
+    }
     if (hit === undefined) continue;
     const change = CHANGE_WORDS.test(s);
     const frequency = FREQUENCY_WORDS.test(s);

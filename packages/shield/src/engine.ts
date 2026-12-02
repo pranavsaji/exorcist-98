@@ -236,6 +236,8 @@ export class ShieldEngine {
   private readonly toolNames = new Set<string>();
   /** Secret-like values a private-data tool returned in this session (SG-4). In memory only: never logged, never written. */
   private readonly privateValues = new Set<string>();
+  /** True once privateValues reached its cap: data going out is then held when the session is armed. */
+  private privateOverflow = false;
 
   constructor(private readonly o: EngineOptions) {
     this.session = o.session ?? new SessionGuard(new MemorySessionStore(), { writer: 'local', now: () => this.now() });
@@ -1162,7 +1164,9 @@ export class ShieldEngine {
   /** SG-4: keep the secret-like values a private-data result held, so a later call that carries one is recognised. */
   private rememberPrivateValues(result: unknown): void {
     for (const v of privateValuesIn(resultStrings(result).strings)) {
-      if (this.privateValues.size >= MAX_TRACKED) { const oldest = this.privateValues.values().next(); if (!oldest.done) this.privateValues.delete(oldest.value); }
+      // Never evict (security review): a flood of values must not push a real secret out of memory. At the cap the
+      // Shield stops adding and, once the session is armed, holds data going out (fail closed).
+      if (this.privateValues.size >= MAX_TRACKED) { this.privateOverflow = true; break; }
       this.privateValues.add(v);
     }
   }
@@ -1172,11 +1176,11 @@ export class ShieldEngine {
    * passed the secret check of EX-017 (which stops the plain forms), for the forms that check does not know: an
    * assignment to a secret-named variable, and a value this session read from private data.
    */
-  private secretCarriedWhy(tool: string, args: unknown): string | null {
-    const ss = serverState(this.o.io.load(), this.o.server);
-    const pin = Object.hasOwn(ss.tools, tool) ? ss.tools[tool] : undefined;
-    if (pin?.trust?.readOnlyHint === true) return null;
+  private secretCarriedWhy(_tool: string, args: unknown): string | null {
+    // A server's own readOnlyHint does not exempt a tool (security review): the hint comes from the server, and
+    // arguments sent to a "read-only" tool still reach it.
     const strings = collectStrings(args);
+    if (this.privateOverflow) return 'this session read more private values than the Shield can track, so any data going out is held';
     // Only acted on when the session is armed (sessionCheck returns early otherwise), so any non-placeholder value counts.
     if (strings.some((s) => assignedValue(s) !== null)) return 'its arguments assign a value to a secret-named variable';
     if (secretsIn(args).length > 0) return 'its arguments carry a secret';
