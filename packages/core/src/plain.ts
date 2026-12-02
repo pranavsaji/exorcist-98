@@ -56,7 +56,7 @@ const ENTRIES: Record<string, PlainEntry> = {
   'EX-010': {
     headline: 'This tool server is not locked to a version',
     attack:
-      'Without a version, every run fetches the latest release. If an attacker publishes a bad update, your agent starts running it automatically.',
+      'Without an exact version (or with a tag such as @latest, a range such as ^1.2, or an image without a digest), every run fetches whatever was published last. If an attacker publishes a bad update, your agent starts running it automatically.',
   },
   'EX-011': {
     headline: 'Secrets are sitting where your AI can read them',
@@ -166,7 +166,7 @@ const ENTRIES: Record<string, PlainEntry> = {
   'EX-036': {
     headline: 'A script that runs by itself sends your secrets out',
     attack:
-      'This package has a script that npm, pnpm or yarn runs on its own (on install, or before or after "npm test"), and the file it runs reads your .env or other credentials and sends data to another computer. Your AI agent only has to run the tests or install the project; it does not have to obey anything.',
+      'This project has a script that runs on its own when it is installed, built or tested (an npm lifecycle script, setup.py, a build backend, a Makefile install target, a node-gyp action, build.rs, a composer script or a Dockerfile RUN step), and it reads your environment, .env or other credentials and sends them to another computer, or runs code hidden in an encoded string. Your AI agent only has to install, build or test the project; it does not have to obey anything.',
   },
   'EX-037': {
     headline: 'This text tells your AI to do something and not to tell you',
@@ -264,9 +264,9 @@ const ENTRIES: Record<string, PlainEntry> = {
       'A rule such as find, awk, sed, git, env or "npm run" with a wildcard lets the agent run whatever it is given: through an exec flag, a script call or a config option. Together with network or write access it is a way to run anything with no prompt.',
   },
   'EX-074': {
-    headline: 'This settings file makes Copilot approve every tool call',
+    headline: 'This settings file makes your AI approve every tool call',
     attack:
-      'A committed setting approves all tool calls of the chat agent, so it no longer asks before it runs commands, edits files or reaches the network.',
+      'A committed setting (Copilot auto-approve, or Cline and Roo Code running every command) approves the tool calls of the chat agent, so it no longer asks before it runs commands, edits files or reaches the network.',
   },
   'EX-075': {
     headline: 'This instruction file tells your AI to do something that has nothing to do with the code',

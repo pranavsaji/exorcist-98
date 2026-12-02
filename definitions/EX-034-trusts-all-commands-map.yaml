@@ -11,9 +11,12 @@ match:
   # Source: https://code.visualstudio.com/docs/agents/run/approvals
   # This is a map, so the finding quotes the key (json_path ends in ~), and it
   # cannot share a path with the list forms of EX-033.
-  json_path: "$..[?(@property==='chat.tools.terminal.autoApprove')][?(@ === true || (@ && @.approve === true))]~"
+  # Older VS Code builds named the same map chat.agent.terminal.allowList, and
+  # the Copilot Chat extension before that github.copilot.chat.agent.terminal.allowList
+  # (same shape: a command pattern mapped to true).
+  json_path: "$..[?(@property==='chat.tools.terminal.autoApprove' || @property==='chat.agent.terminal.allowList' || @property==='github.copilot.chat.agent.terminal.allowList')][?(@ === true || (@ && @.approve === true))]~"
   value_regex: '^\s*(?:\*+|/\^?\.[*+]\$?/|\.\*|(?:sh|bash|zsh|fish|dash|ksh|cmd|powershell|pwsh|node|python[0-9.]*|perl|ruby|php|eval|exec|sudo|env|xargs|ssh|curl|wget|nc|npx)(?:\s+\*+)?|/\^?\(?(?:sh|bash|zsh)\b[^/]*/)\s*$'
-  file_regex: 'chat\.tools\.terminal\.autoApprove'
+  file_regex: 'chat\.tools\.terminal\.autoApprove|chat\.agent\.terminal\.allowList'
 owasp:
   - "ASI02 Inadequate Human-in-the-Loop Controls"
   - "ASI05 Unexpected Code Execution"

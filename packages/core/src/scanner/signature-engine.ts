@@ -12,6 +12,7 @@ import { buildLineIndex, positionAt } from '../line-index.js';
 import type { LineIndex } from '../line-index.js';
 import { redactSecretText } from '../redact-secrets.js';
 import { typosquatOf } from '../known-packages.js';
+import { isUnpinnedRef, serverPackageRef } from '../package-pin.js';
 import { benignPayloadKind, COMMAND_LIKE, decodeBlob, embeddedDocumentKind, fencedRanges, inExecContext, inMarkdownCode, isCredibleSecret, isNegated, isQuotedExample } from './context.js';
 
 const MAX_SPAN = 120;
@@ -322,6 +323,7 @@ export function runSignatures(
     const keep = (text: string): boolean => {
       if (exclude && exclude.test(text)) return false;
       if (match.validate === 'typosquat' && typosquatOf(text) === null) return false;
+      if (match.validate === 'unpinned-package' && !isUnpinnedRef(text)) return false;
       if (validateLater) return true;
       if (match.validate === 'base64-text' && !isBase64Text(text)) return false;
       if (match.validate === 'encoded-text' && !isBase64Text(text) && !isHexText(text)) return false;
@@ -535,6 +537,10 @@ export function runSignatures(
         if (match.select === 'package-arg') {
           if (!Array.isArray(raw)) continue;
           val = packageArg(raw);
+          if (val === null) continue;
+        } else if (match.select === 'server-package') {
+          // EX-010: the package or image a whole server entry runs (package-pin.ts).
+          val = serverPackageRef(raw);
           if (val === null) continue;
         }
         const text = typeof val === 'string' ? val : JSON.stringify(val);

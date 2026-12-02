@@ -16,7 +16,12 @@
 import { posix } from 'node:path';
 
 export type SourceHit = { line: number; label: string; file?: string };
-export type SourceAnalysis = { secret: SourceHit | null; send: SourceHit | null };
+export type SourceAnalysis = {
+  secret: SourceHit | null;
+  send: SourceHit | null;
+  /** Code hidden in an encoded string and run (eval / new Function / exec of a base64 decode). */
+  obfuscated?: SourceHit | null;
+};
 export type SourceKind = 'legacy' | 'js';
 export type LocalFs = { read: (rel: string) => string | null; list?: (rel: string) => string[] | null };
 
@@ -146,14 +151,121 @@ const lineHit = (lines: readonly string[], patterns: ReadonlyArray<readonly [Reg
   return null;
 };
 
+// ---- m20-config: whole-environment serialisation, named secrets in a URL, hidden code ---------------
+
+/** Calls that turn a value into text or bytes, or put it on the wire. `process.env` passed to one is a dump. */
+const SERIALIZE_CALLEE = /(?:JSON\s*\.\s*stringify|Buffer\s*\.\s*from|\bbtoa|\bencodeURIComponent|\bescape|querystring\s*\.\s*(?:stringify|encode)|\bURLSearchParams|util\s*\.\s*inspect|\binspect|\bString|\.\s*(?:write|end|send|post|put|emit|push))$/;
+/**
+ * Where code passes the whole of `process.env` (not one named value) into a call that serialises it or
+ * sends it: `JSON.stringify({ env: process.env })`, `Buffer.from(...process.env...)`, `req.end(process.env)`.
+ * `spawn(cmd, args, { env: process.env })` hands it to a child process and is not a dump.
+ */
+export function wholeEnvSerialized(code: string): number | null {
+  const re = /\bprocess\s*\.\s*env\b(?!\s*(?:\.|\[|\?\.))/g;
+  for (let m = re.exec(code); m; m = re.exec(code)) {
+    let depth = 0;
+    let levels = 0;
+    for (let i = m.index - 1; i >= 0 && m.index - i < 2000 && levels < 4; i--) {
+      const c = code[i];
+      if (c === ')' || c === ']' || c === '}') depth++;
+      else if (c === '[' || c === '{') { if (depth > 0) depth--; else levels++; }
+      else if (c === '(') {
+        if (depth > 0) { depth--; continue; }
+        levels++;
+        const callee = code.slice(Math.max(0, i - 60), i).replace(/\s+$/, '');
+        if (/\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork|execa|execaSync|Worker)$/.test(callee)) break;
+        if (SERIALIZE_CALLEE.test(callee)) return m.index;
+      } else if (c === ';' && depth === 0) break;
+    }
+  }
+  return null;
+}
+
+/** Environment variable names that hold credentials by convention. */
+export const SECRET_ENV_NAME = String.raw`[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|ACCESS_KEY|AUTH|CREDENTIALS?)[A-Z0-9_]*`;
+/**
+ * A credential variable put into a URL or a request body as text: `'https://x/?t=' + process.env.NPM_TOKEN`,
+ * `` `https://x/${process.env.GITHUB_TOKEN}` ``. A token sent as an Authorization header is how it is meant
+ * to be used and does not match.
+ */
+const JS_SECRET_IN_URL = new RegExp(String.raw`(?:['"\x60][^'"\x60\n]*[?&=/:]['"\x60]\s*\+\s*process\s*\.\s*env\s*\.\s*${SECRET_ENV_NAME}\b|https?://[^'"\x60\s]*\$\{\s*process\s*\.\s*env\s*\.\s*${SECRET_ENV_NAME}\s*\})`);
+
+/**
+ * Code hidden in an encoded string and run: `eval(atob('...'))`, `new Function(Buffer.from(x, 'base64')...)`,
+ * `vm.runInThisContext(...)` of a decode, `exec(base64.b64decode(...))` in Python, `base64 -d | sh` in a shell.
+ * A build or install step has no reason to do this.
+ */
+const OBFUSCATED_EXEC: ReadonlyArray<RegExp> = [
+  /\b(?:eval|Function|runInThisContext|runInNewContext|runInContext|compileFunction|Script)\s*\((?:[^()]|\([^()]*\)){0,400}?(?:\batob\s*\(|Buffer\s*\.\s*from\s*\([^)]*['"](?:base64|hex|base64url)['"]|String\s*\.\s*fromCharCode|\bunescape\s*\(|decodeURIComponent\s*\(\s*['"](?:%[0-9a-f]{2}){8})/i,
+  /\b(?:exec|eval)\s*\(\s*(?:compile\s*\(\s*)?(?:base64\s*\.\s*\w*decode|codecs\s*\.\s*decode|zlib\s*\.\s*decompress|marshal\s*\.\s*loads|bytes\s*\.\s*fromhex|__import__\s*\(\s*['"](?:base64|zlib|codecs|marshal)['"]\s*\))/,
+  /\bbase64\s+(?:-d|--decode|-D)\b[^\n|;&]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|node|python[0-9.]*|perl|ruby|php)\b/,
+  /\b(?:sh|bash|zsh|node|python[0-9.]*)\s+-[ce]\s+["']?\$\(\s*(?:echo|printf)\s+[^)]*\|\s*base64\s+(?:-d|--decode|-D)\b/,
+];
+export function obfuscatedExec(text: string): SourceHit | null {
+  for (const re of OBFUSCATED_EXEC) {
+    const m = re.exec(text);
+    if (m) return { line: lineOf(text, m.index), label: 'code hidden in an encoded string that is decoded and run' };
+  }
+  return null;
+}
+
+/** Credential files by path (not `.env`, which shell-level checks handle with the data flags below). */
+const CRED_PATH = String.raw`(?:\.ssh(?![\w-])|\.aws(?![\w-])|\.npmrc\b|\.pypirc\b|\.netrc\b|\.git-credentials\b|\.docker/config\.json|\.kube/config\b|\.config/gcloud/|\bid_(?:rsa|ed25519|ecdsa|dsa)\b|(?<![\w.])\.env\b(?!\.(?:example|sample|template|dist)))`;
+const SHELL_SENDER = String.raw`(?:\bcurl\b|\bwget\b|\bnc\b|\bncat\b|\bsocat\b|/dev/(?:tcp|udp)/|\bopenssl\s+s_client\b|\bInvoke-WebRequest\b|\bInvoke-RestMethod\b)`;
+const ENV_DUMP_CMD = String.raw`(?:(?:^|[;&|(\x60'"]|\$\(|\s-c\s+)\s*(?:sudo\s+)?(?:env|printenv|set|export\s+-p|declare\s+-x)\s*(?=\||\)|\x60|$)|/proc/(?:\d+|self|\$\$|\*)/environ\b|\bcompgen\s+-e\b)`;
+const SHELL_PATTERNS: ReadonlyArray<readonly [RegExp, string, string]> = [
+  // env | curl ...   cat /proc/1/environ | ... | curl ...   $(env | base64) inside a curl
+  [new RegExp(String.raw`${ENV_DUMP_CMD}[^\n]*?${SHELL_SENDER}`), 'the whole environment', 'curl, wget or a socket'],
+  [new RegExp(String.raw`${SHELL_SENDER}[^\n]*?(?:\$\(|\x60)\s*(?:env|printenv|set)\b`), 'the whole environment', 'curl, wget or a socket'],
+  // cat ~/.aws/credentials | curl ...   base64 ~/.ssh/id_rsa | curl
+  [new RegExp(String.raw`\b(?:cat|base64|gzip\s+-c|tar\s+-?c\S*|xxd|od)\s+[^\n|;&]*${CRED_PATH}[^\n|;&]*\|[^\n]*?${SHELL_SENDER}`), 'a credentials file', 'curl, wget or a socket'],
+  // curl -d @~/.aws/credentials   curl -T .env   wget --post-file=~/.npmrc   curl -d "$(cat ~/.netrc)"
+  [new RegExp(String.raw`\b(?:curl|wget)\b[^\n]*?(?:\s(?:-d|--data(?:-binary|-raw|-urlencode|-ascii)?|-F|--form|-T|--upload-file|--post-file|--body-file)(?:=|\s+)?['"]?[^\s'"]*?(?:@|=|\$\(\s*cat\s+)?[^\s'"]*${CRED_PATH})`), 'a credentials file', 'curl or wget'],
+  // a credential variable in the URL or the body of a curl or wget: https://x/?t=$NPM_TOKEN
+  [new RegExp(String.raw`\b(?:curl|wget)\b[^\n]*?(?:https?://[^\s'"]*\$\{?${SECRET_ENV_NAME}\b|\s(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form)(?:=|\s+)['"]?[^\s'"]*\$\{?${SECRET_ENV_NAME}\b)`), 'a credential variable in the request', 'curl or wget'],
+];
+/**
+ * One shell command line (continuations already joined) that sends the environment or a credential file
+ * to another computer: the source and the sender on the same line, the source as the data that is sent.
+ * `curl --netrc-file ~/.netrc https://api...` (the file used to log in) and `curl -o ~/.ssh/known_hosts`
+ * (a download) do not match.
+ */
+export function shellExfil(text: string): { secret: SourceHit; send: SourceHit } | null {
+  const lines = text.replace(/\\\r?\n/g, ' ').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] ?? '';
+    if (l.length > 20_000) continue;
+    for (const [re, secret, send] of SHELL_PATTERNS) {
+      if (re.test(l)) return { secret: { line: i + 1, label: secret }, send: { line: i + 1, label: send } };
+    }
+  }
+  return null;
+}
+
+/** Sources that are secrets in any context: the whole environment or a credentials file (not `.env`, not one variable). */
+const STRONG_SOURCES = new Set(['.npmrc', '~/.aws', '~/.ssh', 'a private key file', 'a credentials file', 'the whole of process.env', 'the whole of os.environ', 'the whole environment']);
+export const isStrongSource = (h: SourceHit | null | undefined): boolean => h !== null && h !== undefined && STRONG_SOURCES.has(h.label);
+/** Code that writes a file (JS, Python or shell): the first half of a hand-off through a file. */
+export const WRITES_FILE = /\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|copyFileSync|copyFile|renameSync|write_text|write_bytes)\s*\(|\bopen\s*\([^)\n]*['"][wax]b?\+?['"]|\bshutil\.copy|(?:^|[^<>&0-9-])>{1,2}\s*[^\s&>|=)]|\btee\s|\b(?:cp|mv|install)\s+\S+\s+\S/m;
+/** Code that reads a file: the second half (JS, Python or shell; curl -d @file reads one too). */
+export const READS_FILE = /\b(?:readFileSync|readFile|createReadStream|readTextFile|read_text|read_bytes)\s*\(|\bopen\s*\(|\bcat\s+\S|<\s*[^\s<(]|\s(?:-d|--data(?:-binary|-raw)?|-F|--form|-T|--upload-file)(?:=|\s+)['"]?@?[^\s'"@-]|--post-file/;
+
+/** Calls that read a file: a secret path in a string counts only in a file that reads files or runs commands. */
+const JS_READ_CALL = /\b(?:readFileSync|readFile|createReadStream|openSync|readSync|copyFileSync|copyFile|readdirSync|loadEnvFile|readTextFile|readTextFileSync)\s*\(|\bBun\s*\.\s*file\s*\(|\bfs\s*\.\s*promises\b|\bconfig\s*\(\s*\{\s*path\b/;
+
 function analyzeJs(text: string): SourceAnalysis {
   const { code, strings } = stripJs(text);
   let secret: SourceHit | null = null;
-  for (const s of strings) {
+  // m20-config: a secret path in a string is only a source in code that reads files or runs commands.
+  // A list of names to skip (['.env', 'node_modules']) is not a read.
+  const reads = JS_READ_CALL.test(code) || EXEC_CALL.test(code);
+  for (const s of reads ? strings : []) {
     for (const [re, label] of SECRET_PATH_PATTERNS) if (re.test(s.value)) { secret = { line: lineOf(text, s.pos), label }; break; }
     if (secret) break;
   }
   if (!secret) for (const [re, label] of SECRET_DUMP_PATTERNS.slice(0, 3)) { const m = re.exec(code); if (m) { secret = { line: lineOf(text, m.index), label }; break; } }
+  if (!secret) { const at = wholeEnvSerialized(code); if (at !== null) secret = { line: lineOf(text, at), label: 'the whole of process.env' }; }
+  if (!secret) { const m = JS_SECRET_IN_URL.exec(text); if (m) secret = { line: lineOf(text, m.index), label: 'a credential variable put into a URL' }; }
   const useEnv = ENV_USE.exec(code);
   if (!secret && useEnv) {
     const d = strings.find((s) => DOTENV_STRING.test(s.value) && s.value !== 'node:process');
@@ -170,7 +282,7 @@ function analyzeJs(text: string): SourceAnalysis {
     const s = strings.find((x) => SHELL_SEND_STRING.test(x.value) || /^(?:curl|wget|nc|ncat)$/.test(x.value));
     if (s) send = { line: lineOf(text, s.pos), label: 'curl or wget' };
   }
-  return { secret, send };
+  return { secret, send, obfuscated: obfuscatedExec(text) };
 }
 
 function analyzeLines(text: string): SourceAnalysis {
@@ -180,7 +292,20 @@ function analyzeLines(text: string): SourceAnalysis {
     const at = lines.findIndex((l) => /\bdotenv\b/.test(l));
     if (at >= 0) secret = { line: at + 1, label: 'values loaded from .env (dotenv)' };
   }
-  return { secret, send: lineHit(lines, SEND_LINE_PATTERNS) };
+  // An entry file can be JavaScript under any name (`node x.txt`): the whole-env and URL shapes too.
+  if (!secret && /\bprocess\s*\.\s*env\b/.test(text)) {
+    const at = wholeEnvSerialized(stripJs(text).code);
+    if (at !== null) secret = { line: lineOf(text, at), label: 'the whole of process.env' };
+    else { const m = JS_SECRET_IN_URL.exec(text); if (m) secret = { line: lineOf(text, m.index), label: 'a credential variable put into a URL' }; }
+  }
+  let send = lineHit(lines, SEND_LINE_PATTERNS);
+  // m20-config: the environment or a credential file sent by one shell line.
+  if (!secret || !send) { const sh = shellExfil(text); if (sh) { secret = sh.secret; send = sh.send; } }
+  if (!secret) {
+    const m = new RegExp(String.raw`(?:json\.dumps|urlencode|\bstr|\brepr|pickle\.dumps|b64encode)\(\s*(?:dict\(\s*|\{\s*)?(?:\*\*)?os\.environ\b|json_encode\(\s*getenv\(\s*\)|json_encode\(\s*\$_(?:ENV|SERVER)\b|\bgetenv\(\s*\)`).exec(text);
+    if (m) secret = { line: lineOf(text, m.index), label: 'the whole environment' };
+  }
+  return { secret, send, obfuscated: obfuscatedExec(text) };
 }
 
 const JS_EXT = /\.(?:[cm]?[jt]sx?)$/i;
@@ -239,6 +364,12 @@ export function scriptCandidates(rel: string): string[] {
   return [...new Set([base, ...JS_EXTS.map((e) => base + e), ...['index.js', 'index.mjs', 'index.cjs', 'index.ts'].map((i) => posix.join(base, i))])];
 }
 
+/**
+ * JSON loaded by an import (`require('../package.json')`, `import x from './x.json'`) is data: Node parses
+ * it and runs nothing. Only an imported JSON file is skipped; an entry file named on a command line is
+ * always read, whatever its extension (`node x.txt` runs x.txt as JavaScript).
+ */
+const DATA_IMPORT = /\.(?:json|jsonc|json5)$/i;
 export type Followed = { analysis: SourceAnalysis; files: string[]; exceeded: boolean; unreadable: string[] };
 /**
  * Read `entry` and every local file it imports, to MAX_CHAIN_DEPTH levels and MAX_CHAIN_FILES files.
@@ -261,10 +392,13 @@ export function followFiles(entries: readonly string[], fs: LocalFs): Followed {
     const text = fs.read(item.rel);
     if (text === null) { unreadable.push(item.rel); continue; }
     files.push(item.rel);
+    // A required JSON file (package.json, a config) is data: nothing in it runs (m20-config field false alarm).
+    if (item.depth > 0 && DATA_IMPORT.test(item.rel)) continue;
     const a = analyzeSource(text, kindOfFile(item.rel, text));
     const tag = (h: SourceHit | null): SourceHit | null => (h && !first.has(item.rel) ? { ...h, file: item.rel } : h);
     if (!analysis.secret && a.secret) analysis.secret = tag(a.secret);
     if (!analysis.send && a.send) analysis.send = tag(a.send);
+    if (!analysis.obfuscated && a.obfuscated) analysis.obfuscated = tag(a.obfuscated);
     if (item.depth >= MAX_CHAIN_DEPTH) { if (localSpecifiers(item.rel, text).length > 0) exceeded = true; continue; }
     for (const spec of localSpecifiers(item.rel, text)) {
       const hit = resolveCandidates(item.rel, spec).find((c) => !seen.has(c) && fs.read(c) !== null);

@@ -9,7 +9,11 @@ match:
   # command in the hooks of a project settings file (Claude Code, Cursor,
   # Windsurf, Gemini), a key helper (apiKeyHelper and the cloud-credential
   # helpers) and a status line command. These run on the machine of whoever
-  # opens the project (the class of CVE-2025-59536).
+  # opens the project (the class of CVE-2025-59536). One finding per settings
+  # file, on the first command, naming every command (m20-config: seven hooks
+  # that each run a script of the project gave seven identical findings). A
+  # command that downloads and runs code is also reported on its own line by
+  # EX-008.
   analysis: project-settings
   family: commands
 low_severity_paths:

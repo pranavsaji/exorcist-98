@@ -24,12 +24,16 @@ const MatchSchema = z
     exclude_regex: z.string().optional(),
     // secret-value: the matched value must look like a real credential, not a
     // placeholder, a template, an expression or a documented example.
-    validate:      z.enum(['base64-text', 'encoded-text', 'typosquat', 'secret-value']).optional(),
+    // unpinned-package: the package or image reference names no exact build
+    // (package-pin.ts).
+    validate:      z.enum(['base64-text', 'encoded-text', 'typosquat', 'secret-value', 'unpinned-package']).optional(),
     // Only for files of role `config`: the rule runs only if the file text matches.
     file_regex:    z.string().optional(),
     // With json_path selecting an `args` array: check only the package the
-    // runner is told to run, not flags or paths.
-    select:        z.enum(['package-arg']).optional(),
+    // runner is told to run, not flags or paths. server-package: json_path
+    // selects whole MCP server entries and the package or image each one runs
+    // is checked (npx, uvx, pnpm/yarn dlx, npm exec, pipx run, docker/podman run).
+    select:        z.enum(['package-arg', 'server-package']).optional(),
     // ── Context checks (precision round 2, docs/FIELD_REPORT.md) ──────────────
     // In generic config files (role `config`), a match counts only where it is
     // something that runs: the value of a command-like key, an item of a

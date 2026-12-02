@@ -120,7 +120,8 @@ describe('REQ-01.2 EX-010 pinning', () => {
       fetch: { command: 'uvx', args: ['mcp-server-fetch'] },
       from: { command: 'uvx', args: ['--from', 'mcp-tools', 'tool-a'] },
       pinned: { command: 'npx', args: ['already@1.0.0'] },
-      other: { command: 'docker', args: ['run', 'img'] },
+      // A tagged image: EX-010 does not report it (m20-config reports an untagged or :latest one).
+      other: { command: 'docker', args: ['run', 'img:1.4.0'] },
     },
   }, null, 2);
 
