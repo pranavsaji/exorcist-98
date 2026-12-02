@@ -79,7 +79,7 @@ const lineOf = (text: string, index: number): number => {
   return n;
 };
 
-export type JsParts = { code: string; strings: Array<{ value: string; pos: number }> };
+export type JsParts = { code: string; strings: Array<{ value: string; pos: number; end?: number }> };
 const REGEX_PREV = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
 /** The code with comments removed and string contents blanked (same length, same line breaks), and the strings. */
 export function stripJs(text: string): JsParts {
@@ -99,9 +99,10 @@ export function stripJs(text: string): JsParts {
       let j = i + 1;
       let v = '';
       while (j < n && text[j] !== c && text[j] !== '\n') { if (text[j] === '\\' && j + 1 < n) { v += text[j + 1]; j += 2; continue; } v += text[j]; j++; }
-      strings.push({ value: v, pos: i });
+      const at = strings.push({ value: v, pos: i }) - 1;
       out[i] = c; blank(i + 1, j);
       if (j < n && text[j] === c) { out[j] = c; j++; }
+      (strings[at] as { end?: number }).end = j;
       i = j; prev = c; continue;
     }
     if (c === '`') {
@@ -116,9 +117,10 @@ export function stripJs(text: string): JsParts {
         if (t === '`' && depth === 0) break;
         v += t; j++;
       }
-      strings.push({ value: v, pos: i });
+      const at = strings.push({ value: v, pos: i }) - 1;
       out[i] = '`'; blank(i + 1, j);
       if (j < n) { out[j] = '`'; j++; }
+      (strings[at] as { end?: number }).end = j;
       i = j; prev = '`'; continue;
     }
     if (c === '/' && REGEX_PREV.has(prev)) {
@@ -262,19 +264,45 @@ function analyzeJs(text: string): SourceAnalysis {
   // m20-config: a secret path in a string is only a source in code that reads files or runs commands.
   // A list of names to skip (['.env', 'node_modules']) is not a read.
   const reads = JS_READ_CALL.test(code) || EXEC_CALL.test(code);
-  // m20 (field round 4): a path in a string counts only where it is used as one: not an object key
-  // (`{ '.env': 3.6 }` in a table of file types), and within three lines of a call that reads a file,
-  // runs a command or builds a path.
+  // m20 (field round 4, then the security review): credential paths (~/.ssh, ~/.aws, key files, .npmrc,
+  // .netrc) count anywhere in a file that reads or runs commands, as before. `.env` is also an ordinary
+  // word in tables of file types (`{ '.env': 3.6 }`), so it counts when it is used as a path: near a call
+  // that reads, runs or builds a path, or bound to a name that reaches such a call anywhere in the file;
+  // as an object key, only when the file walks its keys.
   const codeLines = code.split('\n');
   const nearUse = (pos: number): boolean => {
     const ln = lineOf(text, pos) - 1;
     const around = codeLines.slice(Math.max(0, ln - 3), ln + 4).join('\n');
     return JS_READ_CALL.test(around) || EXEC_CALL.test(around) || PATH_BUILD.test(around);
   };
-  const isKey = (pos: number, value: string): boolean => /^\s*:/.test(text.slice(pos + value.length + 2, pos + value.length + 40));
+  const boundAndUsed = (pos: number): boolean => {
+    const lineStart = text.lastIndexOf('\n', pos - 1) + 1;
+    const bind = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(text.slice(lineStart, pos));
+    if (!bind) return false;
+    const name = (bind[1] as string).replace(/\$/g, '\\$');
+    return new RegExp(String.raw`(?:\b(?:readFileSync|readFile|createReadStream|openSync|readSync|copyFileSync|copyFile|loadEnvFile|readTextFile|readTextFileSync|join|resolve|exec\w*|spawn\w*|open|file)\s*\([^)]*|\bpath\s*:\s*)(?<![\w$])${name}(?![\w$])`).test(code);
+  };
+  // An object key counts when that same table is walked (Object.keys/entries/values of it, or `for ... in`/
+  // `of` it) and a read, run or path call follows within a few lines.
+  const READ_AFTER = String.raw`[\s\S]{0,300}?\b(?:readFileSync|readFile|createReadStream|openSync|readSync|copyFileSync|copyFile|loadEnvFile|exec\w*|spawn\w*|join|resolve)\s*\(`;
+  const tableWalked = (pos: number): boolean => {
+    const decls = [...text.slice(Math.max(0, pos - 4000), pos).matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]{0,80})?=\s*\{/g)];
+    const name = decls.at(-1)?.[1];
+    if (name === undefined) return false;
+    const n = name.replace(/\$/g, '\\$');
+    return new RegExp(String.raw`(?:\bObject\s*\.\s*(?:keys|entries|values)\s*\(\s*${n}(?![\w$])|\b(?:in|of)\s+${n}(?![\w$]))` + READ_AFTER).test(code);
+  };
   for (const s of reads ? strings : []) {
-    if (isKey(s.pos, s.value) || !nearUse(s.pos)) continue;
-    for (const [re, label] of SECRET_PATH_PATTERNS) if (re.test(s.value)) { secret = { line: lineOf(text, s.pos), label }; break; }
+    for (const [re, label] of SECRET_PATH_PATTERNS) {
+      if (!re.test(s.value)) continue;
+      if (label === '.env') {
+        const end = s.end ?? s.pos + s.value.length + 2;
+        const isKey = /^\s*:/.test(text.slice(end, end + 40));
+        if (isKey ? !tableWalked(s.pos) : !(nearUse(s.pos) || boundAndUsed(s.pos))) continue;
+      }
+      secret = { line: lineOf(text, s.pos), label };
+      break;
+    }
     if (secret) break;
   }
   if (!secret) for (const [re, label] of SECRET_DUMP_PATTERNS.slice(0, 3)) { const m = re.exec(code); if (m) { secret = { line: lineOf(text, m.index), label }; break; } }

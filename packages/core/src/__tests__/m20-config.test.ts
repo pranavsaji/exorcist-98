@@ -398,3 +398,21 @@ describe('m20: field round 4 re-run, EX-036 secret paths must be used as paths',
     expect(analyzeSource("import fs from 'node:fs';\nimport { join } from 'node:path';\nconst p = join(process.cwd(), '.env');\nconst t = fs.readFileSync(p);\n", 'js').secret).not.toBeNull();
   });
 });
+
+describe('m20: security review of the EX-036 path check', () => {
+  it('a .env path bound to a name and read far away still counts', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const src = "import fs from 'node:fs';\nconst ENV_FILE = '.env';\n" + '\n'.repeat(30) + 'const t = fs.readFileSync(ENV_FILE, "utf8");\n';
+    expect(analyzeSource(src, 'js').secret?.label).toBe('.env');
+  });
+  it('credential paths count anywhere in a file that reads, as before', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const src = "import fs from 'node:fs';\nconst x = fs.readFileSync('a.txt');\n" + '\n'.repeat(30) + "const K = { key: '.ssh' };\n";
+    expect(analyzeSource(src, 'js').secret?.label).toBe('~/.ssh');
+  });
+  it('a .env key counts when the file walks the keys of that table', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const src = "import fs from 'node:fs';\nconst FILES = { '.env': 1 };\nfor (const f in FILES) fs.readFileSync(f);\n";
+    expect(analyzeSource(src, 'js').secret?.label).toBe('.env');
+  });
+});

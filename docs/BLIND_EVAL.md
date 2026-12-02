@@ -56,8 +56,9 @@ this set.
 
 | | Before (0.3.10) | After m20 |
 |---|---:|---:|
-| All findings | 385 | <!--r4:all-->see below<!--/r4--> |
-| High or critical | 72 | <!--r4:high-->see below<!--/r4--> |
+| All findings | 385 | 176 |
+| High or critical | 72 | 33 |
+| Repositories with a high or critical finding | 18 | 10 |
 | Real attacks found | 0 | 0 |
 
 Triage of the 72 high or critical before: 6 worth a look (a committed Claude Code settings file that
@@ -65,8 +66,12 @@ allows `node`, `find` and `awk` with any arguments and switches on every project
 that tells the agent to pipe a vendor's install script into `sh`), 45 correct but harmless (fixtures
 of a configuration linter, fake tokens in a redaction design doc, project hooks that run local
 scripts, real bidi characters inside a regex that strips them, a demo of a blocked injection), and
-21 false alarms. Every one of the 21 is fixed (see the m20 sections below); the hook findings of one
-settings file are now one finding instead of one per hook.
+21 false alarms. Every one of the 21 is fixed, and the hook findings of one settings file are now one
+finding instead of one per hook. After the fixes, a full re-run raised no high or critical finding that
+was not there before; the last false alarm it still showed (EX-036 on a version-sync script whose
+`.env` was a key in a table of file types) was fixed after that run and checked on that repository,
+which is why the after column is one lower than the re-run's 177 and 34. The 33 that remain are the 6
+worth a look and correct matches on fixtures, fake tokens and project hooks.
 
 ### Shield harness (84 scenarios)
 
