@@ -8,18 +8,25 @@ applies_to:
   - memory
   - hook
   - tool-result
+  # package.json: its description and keywords reach an agent that reads the package (m20).
+  - manifest
 match:
   unicode_class:
     - zero-width # U+200B, U+200C, U+200D, U+FEFF
     - bidi-override # U+202A-U+202E, U+2066-U+2069
     - tag-block # U+E0000-U+E007F
-    - invisible-format # U+00AD, U+034F, U+061C, the fillers and the rest of the format characters (L-006, m18-scanner)
+    - invisible-format # U+00AD, U+034F, U+061C and the rest of the format characters (L-006, m18-scanner)
+    - invisible-letter # the Hangul fillers U+115F, U+1160, U+3164, U+FFA0 (m20)
+  # Hidden characters written as escapes (\uDB40\uDC41 in a JSON string are tag characters once parsed),
+  # when the run can carry a message: four or more tags, eight or more zero-width characters (m20).
+  escapes: true
   # Soft hyphens and the other format characters are ordinary in hyphenated and
   # right-to-left text. A run made only of them is reported at low severity and
   # never counts toward the escalation of many short runs (m18-scanner).
   weak_run:
     classes:
       - invisible-format
+      - invisible-letter
     severity: low
   # One to three zero-width characters on their own cannot carry a hidden
   # message; in the field they were stray characters left by translation or

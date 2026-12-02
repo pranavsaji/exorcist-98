@@ -58,3 +58,62 @@ export function foldText(input: string): Folded {
   }
   return { text: out, map };
 }
+
+// ── Mixed-script words (m20) ──────────────────────────────────────────────────
+
+export type MixedScriptWord = {
+  /** UTF-16 offset of the word in the text. */
+  index: number;
+  word: string;
+  /** The word with its look-alikes mapped to Latin: what a reader takes it for. */
+  readsAs: string;
+  /** The Cyrillic or Greek look-alikes in it, as `<letter> U+041E`. */
+  foreign: string[];
+};
+
+/** A text with no Cyrillic or Greek letter has no mixed-script word. */
+const HAS_CYRILLIC_GREEK = /[\u0370-\u03FF\u0400-\u052F\u1D00-\u1D7F]/;
+/** An identifier-like token: letters, marks, digits, `_` and `$`. One character class, so the scan is linear. */
+const TOKEN = /[\p{L}\p{M}\p{N}_$]+/gu;
+const LATIN = /\p{Script=Latin}/u;
+const CYR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
+/** Mixed-script words reported per text. */
+const MAX_MIXED = 50;
+
+/**
+ * Words (identifiers, package names) where Cyrillic or Greek look-alike letters stand among Latin ones:
+ * `ALLOWED_HOSTS` written with a Cyrillic O (U+041E) shadows the real `ALLOWED_HOSTS`, and a scope written with Cyrillic
+ * o (U+043E) passes for `@modelcontextprotocol`.
+ * A word is reported only when every Cyrillic or Greek letter in it looks like a Latin one (CONFUSABLES), at least
+ * one of them touches a Latin letter, Latin letters are the majority, and the word has four or more letters.
+ * Whole words in one script are fine (Russian or Greek text, Greek sigma_x, mu-s or Delta-t in maths code), and so is a Latin
+ * typo inside a Russian word (the Latin letter is then the minority).
+ */
+export function findMixedScriptWords(text: string): MixedScriptWord[] {
+  if (typeof text !== 'string' || !HAS_CYRILLIC_GREEK.test(text)) return [];
+  const out: MixedScriptWord[] = [];
+  TOKEN.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while (out.length < MAX_MIXED && (m = TOKEN.exec(text)) !== null) {
+    const word = m[0];
+    if (!HAS_CYRILLIC_GREEK.test(word)) continue;
+    const chars = [...word];
+    let latin = 0;
+    let foreign = 0;
+    let allLookAlike = true;
+    let touches = false;
+    const found: string[] = [];
+    chars.forEach((c, i) => {
+      if (LATIN.test(c)) { latin++; return; }
+      if (!CYR_GREEK.test(c)) return;
+      foreign++;
+      if (CONFUSABLES[c] === undefined) { allLookAlike = false; return; }
+      if (LATIN.test(chars[i - 1] ?? '') || LATIN.test(chars[i + 1] ?? '')) touches = true;
+      const tag = `${c} U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
+      if (!found.includes(tag)) found.push(tag);
+    });
+    if (!allLookAlike || !touches || latin <= foreign || latin + foreign < 4) continue;
+    out.push({ index: m.index, word, readsAs: chars.map((c) => CONFUSABLES[c] ?? c).join(''), foreign: found });
+  }
+  return out;
+}

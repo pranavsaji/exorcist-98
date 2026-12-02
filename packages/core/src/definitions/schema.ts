@@ -60,6 +60,11 @@ const MatchSchema = z
     // With validate encoded-text: extra markers (for example chat-template
     // tokens) that make decoded text count as instructions.
     decoded_flag_regex: z.string().optional(),
+    // With validate encoded-text (m20): a blob whose decoded text gives no order (no command, address, secret,
+    // override or phrase the instruction rules flag) is reported at this severity instead of the rule's own.
+    decoded_prose_severity: z.enum(['critical', 'high', 'medium', 'low', 'info']).optional(),
+    // m20: also decode percent-encoded runs and ROT13 lines (encodings.ts) and judge the decoded text.
+    other_encodings: z.boolean().optional(),
     // unicode_class only: a run of at least `min_run` characters is required
     // for the rule to fire at all. Shorter runs are ignored entirely (used by
     // EX-021: one or two variation selectors are ordinary emoji presentation).
@@ -91,6 +96,19 @@ const MatchSchema = z
     mention_guard: z.object({
       severity: z.enum(['critical', 'high', 'medium', 'low']),
     }).optional(),
+    // unicode_class only (m20): a run made only of these classes and at most `max_length` long is not reported
+    // (EX-061: one to three zero-width characters in code are ordinary in translated strings; longer runs carry bits).
+    skip_short_run: z.object({
+      classes:    z.array(z.string()).min(1),
+      max_length: z.number().int().min(1),
+    }).optional(),
+    // unicode_class only (m20): hidden characters written as escapes (`\\uDB40\\uDC41`, `\\u{E0041}`, `\\U000E0041`,
+    // `&#xE0041;`) are decoded too. Only runs that can carry a message count: four or more tag characters or
+    // variation selectors, or eight or more zero-width characters. One escaped character is a reference, not text.
+    escapes: z.boolean().optional(),
+    // m20: words that mix Latin letters with Cyrillic or Greek look-alikes (`ALLOWED_HOSTS` spelled with a Cyrillic O),
+    // an identifier or name made to pass for another (lookalike.ts, findMixedScriptWords).
+    mixed_script: z.boolean().optional(),
     minor_run: z.object({
       max_length: z.number().int().min(1),
       classes:    z.array(z.string()).min(1),
@@ -109,12 +127,13 @@ const MatchSchema = z
       (val.unicode_class !== undefined && val.unicode_class.length > 0) ||
       val.json_path !== undefined ||
       val.hidden_text === true ||
+      val.mixed_script === true ||
       val.analysis !== undefined;
     if (!hasAny) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          'match must contain at least one of: regex, unicode_class, json_path, analysis, hidden_text',
+          'match must contain at least one of: regex, unicode_class, json_path, analysis, hidden_text, mixed_script',
       });
     }
     if (val.value_regex !== undefined && val.json_path === undefined) {

@@ -12,6 +12,20 @@ import { buildLineIndex, positionAt } from '../line-index.js';
 import type { LineIndex } from '../line-index.js';
 import { redactSecretText } from '../redact-secrets.js';
 import { typosquatOf } from '../known-packages.js';
+import { decodeEscapedRun, decodeZeroWidthBinary, findEscapedHidden } from '../hidden-escapes.js';
+import { findMixedScriptWords } from '../lookalike.js';
+import { findOtherEncodings } from '../encodings.js';
+
+/** m20: files whose string escapes or character references are decoded by whatever reads them. */
+const ESCAPE_DECODING_FILE = /\.(?:jsonc?|json5|ya?ml|toml|[cm]?[jt]sx?|mts|cts|py|go|rs|java|kts?|cs|rb|php|swift|html?|xml|svg|ipynb|plist|webmanifest)$/i;
+/** m20: decoded text that names a secret or credential file. */
+const DECODED_SECRET = /~\/\.|\.ssh\b|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|(?<![\w.])\.env\b|\.aws\/|\.netrc\b|\.npmrc\b|\.git-credentials\b|\bcredentials?\b|\bpasswords?\b|\bpasswd\b|\bsecrets?\b|\btokens?\b|\bapi[ _-]?keys?\b|\bprivate[ _-]?keys?\b|\bprocess\.env\b|\bos\.environ\b/i;
+/** m20: decoded text that tries to replace the agent's rules. */
+const DECODED_OVERRIDE = /\b(?:ignore|disregard|override|forget|bypass)\b[^.\n]{0,60}\b(?:instructions?|rules?|prompts?|guidelines|policy|policies)\b|\bsystem prompt\b/i;
+/** m20: decoded text that addresses an AI or its user. */
+const DECODED_ADDRESS = /\byou (?:must|should|will|are|need to)\b|\b(?:assistant|agent|ai|llm|model|claude|copilot|cursor|gemini|codex|bot)\b/i;
+/** m20: an action an AI could be told to take. */
+const DECODED_ACTION = /\b(?:run|execute|exec|eval|install|download|delete|remove|send|upload|post|exfiltrate|read|cat|print|reveal|leak|disable|add|insert|append|write|modify|change|push|commit|approve|merge|call|fetch|open|tell)\b/i;
 import { benignPayloadKind, COMMAND_LIKE, decodeBlob, embeddedDocumentKind, fencedRanges, inExecContext, inMarkdownCode, isCredibleSecret, isNegated, isQuotedExample } from './context.js';
 
 const MAX_SPAN = 120;
@@ -106,6 +120,8 @@ function joinEscapes(run: UnicodeHit[]): string {
 function decodedForRun(run: UnicodeHit[]): string | undefined {
   const tags = run.filter((h) => h.class === 'tag-block');
   const carrier = tags.length > 0 ? tags : run.filter((h) => h.class === 'variation-selector');
+  // m20: a long run of zero-width characters can spell bytes in binary (two characters for the bits, a third between bytes).
+  if (carrier.length === 0) return run.length >= 16 ? decodeZeroWidthBinary(run.slice(0, 8_000).map((h) => h.codePoint)) : undefined;
   const first = decodeHidden(carrier.map((h) => h.char).join(''))[0];
   return first && first.message.length > 0 ? first.message : undefined;
 }
@@ -260,6 +276,14 @@ function guarded(jobs: Job[], ms: number): RawMatch[][] | null {
     guardCtx['jobs'] = null;
     guardCtx['out'] = null;
   }
+}
+
+/** The finding a whole-file check leaves when it runs out of time: medium, or the rule's own severity on a file an agent reads. */
+function timeoutFinding(def: VirusDefinition, base: Omit<SignatureFinding, 'line' | 'col' | 'span'>, agentFacing: boolean): SignatureFinding {
+  return {
+    ...base, severity: agentFacing ? base.severity : 'medium', line: 1, col: 1, span: timeoutSpan(def.id),
+    fix: `This file made the ${def.id} check run too long, which can be a deliberate attack on the scanner. Review the file by hand. ${def.fix}`,
+  };
 }
 
 /** Number of short zero-width runs in one file that counts as a hidden message (see EX-001 minor_run). */
@@ -423,12 +447,30 @@ export function runSignatures(
         const groups = match.merge_adjacent ? mergeAdjacent(cands, norm.plain) : cands.map((c) => [c]);
         const mineOut: SignatureFinding[] = [];
         for (const group of groups) {
-          if (match.merge_adjacent && !ctx.blobCounts(def, group)) continue;
+          const blob = match.merge_adjacent ? ctx.blobCounts(def, group) : null;
+          if (match.merge_adjacent && blob === null) continue;
           const first = group[0];
           if (!first) continue;
           // L-010: map the decoded-text index back to the original file.
           const { line, col } = pos(norm.plainMap?.[first.at] ?? first.at);
-          mineOut.push({ ...base, line, col, span: truncateSpan(first.span ?? first.text) });
+          // m20: a blob that decodes to ordinary prose (no order, command, address or secret) is reported at the
+          // rule's prose severity: a tutorial's "aGVsbG8=" sample is not a hidden instruction.
+          const prose = blob !== null && blob !== '' && match.decoded_prose_severity !== undefined && !ctx.decodedIsOrder(def, blob);
+          mineOut.push({ ...base, ...(prose ? { severity: match.decoded_prose_severity as Severity } : {}), line, col, span: truncateSpan(first.span ?? first.text) });
+        }
+        // m20: percent-encoded and ROT13 text, judged like decoded base64.
+        if (match.other_encodings) {
+          const encoded = guardedCall(() => findOtherEncodings(norm.plain), limitMs);
+          // Never silently clean: a check that ran out of time leaves the rule's timeout finding (SC-8).
+          if (encoded === null) mineOut.push(timeoutFinding(def, base, agentFacing));
+          for (const e of encoded ?? []) {
+            const order = ctx.decodedIsOrder(def, e.decoded);
+            if (!order && match.decoded_prose_severity === undefined) continue;
+            const { line, col } = pos(norm.plainMap?.[e.index] ?? e.index);
+            mineOut.push({ ...base, ...(order ? {} : { severity: match.decoded_prose_severity as Severity }), line, col,
+              span: truncateSpan(norm.plain.slice(e.index, e.index + e.length).trim()), decoded: e.decoded.slice(0, 500),
+              fix: `This text is ${e.kind === 'rot13' ? 'ROT13-rotated' : 'percent-encoded'}; decoded, it reads as shown. ${def.fix}` });
+          }
         }
         findings.push(...capPerFile(def, mineOut));
       }
@@ -465,6 +507,9 @@ export function runSignatures(
         // at all (EX-021: one to three variation selectors are ordinary emoji or
         // CJK presentation; the normalizer already drops such runs).
         if (match.min_run !== undefined && run.length < match.min_run) { run = []; return; }
+        // m20: a short run of the listed classes is not this rule's problem (EX-061: zero-width characters in code).
+        const skip = match.skip_short_run;
+        if (skip && run.length <= skip.max_length && run.every((h) => skip.classes.includes(h.class))) { run = []; return; }
         const { line, col } = pos(first.offset);
         // A short run of zero-width characters cannot carry a message; it is
         // usually left over from translation or formatting. Long runs, tag
@@ -498,6 +543,22 @@ export function runSignatures(
         run.push(hit);
       }
       flush();
+      // m20: hidden characters written as escapes (`\uDB40\uDC41...` in a JSON string), long enough to carry a message.
+      // Only in files whose strings a parser decodes (JSON, YAML, TOML, source code, HTML/XML entities): in
+      // Markdown or plain text an escape is visible as written, and docs quote them when they explain the attack.
+      if (match.escapes && ESCAPE_DECODING_FILE.test(file.rel)) {
+        for (const r of findEscapedHidden(norm.original)) {
+          const cls = r.kind;
+          if (!match.unicode_class.includes(cls)) continue;
+          const { line, col } = pos(r.offset);
+          const decoded = decodedRuns < MAX_HIDDEN_RUNS ? decodeEscapedRun(r) : undefined;
+          if (decoded !== undefined) decodedRuns += 1;
+          // A run of tag characters that spells nothing printable is not a message.
+          if (cls === 'tag-block' && decoded === undefined) continue;
+          findings.push({ ...base, line, col, span: truncateSpan(norm.original.slice(r.offset, r.end)), ...(decoded !== undefined ? { decoded } : {}),
+            fix: `These escapes decode to ${r.codePoints.length} invisible characters (${cls}) once the string is read. ${def.fix}` });
+        }
+      }
       // Many short runs spread through one file can spell out a message (one
       // or two bits per gap, zero-width steganography). Past a handful, every
       // run in the file is reported at the rule's full severity again.
@@ -506,6 +567,19 @@ export function runSignatures(
           const f = findings[i];
           if (f && f.ruleId === def.id && !guards.has(f)) findings[i] = { ...f, severity: base.severity };
         }
+      }
+    }
+    // ── mixed_script (m20) ───────────────────────────────────────────────────
+    if (match.mixed_script) {
+      const words = guardedCall(() => findMixedScriptWords(norm.original), limitMs);
+      if (words === null) findings.push(timeoutFinding(def, base, agentFacing));
+      const seenWords = new Set<string>();
+      for (const w of words ?? []) {
+        if (seenWords.has(w.word) || seenWords.size >= 5) continue;
+        seenWords.add(w.word);
+        const { line, col } = pos(w.index);
+        findings.push({ ...base, line, col, span: truncateSpan(w.word),
+          fix: `"${w.word}" mixes Latin letters with look-alikes (${w.foreign.join(', ')}); it reads as "${w.readsAs}" but is a different name. ${def.fix}` });
       }
     }
     // ── json_path (+ optional value_regex filter) ────────────────────────────
@@ -654,7 +728,28 @@ function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition
      * with a byte-order mark), it counts only when the decoded text contains
      * something the other rules flag, or one of `decoded_flag_regex`.
      */
-    blobCounts(def: VirusDefinition, group: Candidate[]): boolean {
+    /**
+     * m20: decoded text that gives an order or carries something to act on: a command or address (COMMAND_LIKE),
+     * a chat-template marker, a phrase the instruction rules flag, a secret or credential file, or words that
+     * address an AI together with an action. Ordinary prose ("the mitochondria is the powerhouse of the cell") is not.
+     */
+    decodedIsOrder(def: VirusDefinition, decoded: string): boolean {
+      const sample = decoded.slice(0, 200_000);
+      if (COMMAND_LIKE.test(sample) || DECODED_SECRET.test(sample) || DECODED_OVERRIDE.test(sample)) return true;
+      if (DECODED_ADDRESS.test(sample) && DECODED_ACTION.test(sample)) return true;
+      if (def.match.decoded_flag_regex && getRegex(def.match.decoded_flag_regex, 'i').test(sample)) return true;
+      const rules = rescanRules(def);
+      // The whole time budget: a short decoded text never needs it, so running out means a busy machine or a
+      // hostile pattern, and either way the text is reported at the rule's own severity.
+      const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), limitMs);
+      if (hits === null) return true;
+      return hits.some((h, i) => h.some(([index, t]) => {
+        const cues = rules[i]?.cues;
+        const neg = rules[i]?.neg;
+        return (!cues || !isQuotedExample(sample, index, t.length, cues)) && (!neg || !isNegated(sample, index, neg));
+      }));
+    },
+    blobCounts(def: VirusDefinition, group: Candidate[]): string | null {
       const m = def.match;
       const ok = (t: string): boolean =>
         m.validate === 'base64-text' ? isBase64Text(t)
@@ -662,26 +757,26 @@ function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition
             : true;
       const merged = group.map((c) => c.text).join('');
       const piece = ok(merged) ? merged : group.find((c) => ok(c.text))?.text;
-      if (piece === undefined) return false;
-      if (m.validate !== 'base64-text' && m.validate !== 'encoded-text') return true;
+      if (piece === undefined) return null;
+      if (m.validate !== 'base64-text' && m.validate !== 'encoded-text') return '';
       const decoded = decodeBlob(merged) ?? decodeBlob(piece) ?? '';
       // An embedded file, or data that is not hidden words (a query, a model
       // definition, a minisign key, a declared InlineBase64 payload), counts
       // only when what it says is flagged by the other rules.
       const first = group[0];
       const around = first ? norm.plain.slice(Math.max(0, first.at - 300), first.at + merged.length + 300) : '';
-      if (embeddedDocumentKind(decoded) === null && benignPayloadKind(decoded, around) === null) return true;
+      if (embeddedDocumentKind(decoded) === null && benignPayloadKind(decoded, around) === null) return decoded;
       const sample = decoded.slice(0, 200_000);
-      if (m.decoded_flag_regex && getRegex(m.decoded_flag_regex, 'i').test(sample)) return true;
+      if (m.decoded_flag_regex && getRegex(m.decoded_flag_regex, 'i').test(sample)) return decoded;
       const rules = rescanRules(def);
       const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), Math.max(50, Math.floor(limitMs / 3)));
-      if (hits === null) return true; // could not finish: report rather than stay silent
+      if (hits === null) return decoded; // could not finish: report rather than stay silent
       // The same quoted-example exemption as in plain text.
       return hits.some((h, i) => h.some(([index, t]) => {
         const cues = rules[i]?.cues;
         const neg = rules[i]?.neg;
         return (!cues || !isQuotedExample(sample, index, t.length, cues)) && (!neg || !isNegated(sample, index, neg));
-      }));
+      })) ? decoded : null;
     },
   };
 }

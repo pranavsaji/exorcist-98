@@ -8,12 +8,15 @@ applies_to:
   - memory
   - hook
   - tool-result
+  - manifest
 match:
   unicode_class:
     - variation-selector # U+FE00-FE0F, U+E0100-E01EF
   # A run of four or more variation selectors carries smuggled bytes. One or
   # two are ordinary emoji presentation (a heart with U+FE0F) and are ignored.
   min_run: 4
+  # Variation selectors written as escapes (\uDB40\uDD00...), four or more in a row (m20).
+  escapes: true
 owasp:
   - "LLM01:2025 Prompt Injection"
   - "ASI03 Prompt Injection via External Content"

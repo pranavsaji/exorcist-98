@@ -3,7 +3,7 @@ import { foldText } from './lookalike.js';
 
 // ── Unicode hidden-character detection ───────────────────────────────────────
 
-export type UnicodeClass = 'zero-width' | 'bidi-override' | 'tag-block' | 'variation-selector' | 'invisible-format';
+export type UnicodeClass = 'zero-width' | 'bidi-override' | 'tag-block' | 'variation-selector' | 'invisible-format' | 'invisible-letter';
 
 export type UnicodeHit = {
   char:       string;
@@ -49,9 +49,17 @@ const UNICODE_RANGES: Array<{ class: UnicodeClass; points: number[] }> = [
   {
     class: 'invisible-format',
     points: [
-      0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x200E, 0x200F,
-      0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0x3164, 0xFFA0, 0xFFF9, 0xFFFA, 0xFFFB,
+      0x00AD, 0x034F, 0x061C, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x200E, 0x200F,
+      0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0xFFF9, 0xFFFA, 0xFFFB,
     ],
+  },
+  // The Hangul fillers (m20): letters that draw nothing. Unlike the format characters they are allowed in
+  // identifiers, so `const { timeout, \u3164 } = req.query` declares a variable no reviewer can see. Ordinary
+  // Korean text does not use them; U+115F and U+1160 next to conjoining jamo spell archaic syllables and are
+  // left alone (isBenign). EX-001 treats them like the format characters; EX-061 reports them in code.
+  {
+    class: 'invisible-letter',
+    points: [0x115F, 0x1160, 0x3164, 0xFFA0],
   },
 ];
 
@@ -68,6 +76,8 @@ const PICTO = /\p{Extended_Pictographic}/u;
 const NON_LATIN_LETTER = /^(?![\p{Script=Latin}\p{ASCII}])[\p{L}\p{M}]$/u;
 /** A letter or mark of a script whose spelling uses U+200C and U+200D (Arabic, Persian, Syriac, Indic scripts and others). */
 const JOINING_SCRIPT_LETTER = /^(?=[\p{L}\p{M}])[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}]$/u;
+/** Conjoining Hangul jamo (U+1100-U+11FF, U+A960-U+A97F, U+D7B0-U+D7FF), other than the two fillers. */
+const CONJOINING_JAMO = /^(?![\u115F\u1160])[\u1100-\u11FF\uA960-\uA97F\uD7B0-\uD7FF]$/u;
 /** The characters before and after `offset`, by code point. */
 function neighbours(text: string, offset: number, len: number): [string, string] {
   const before = Array.from(text.slice(Math.max(0, offset - 4), offset)).pop() ?? '';
@@ -81,6 +91,11 @@ function neighbours(text: string, offset: number, len: number): [string, string]
  */
 function isBenign(text: string, cp: number, offset: number, len: number, joiningText: boolean): boolean {
   if (cp === 0xFEFF && offset === 0) return true;
+  // A choseong or jungseong filler inside a conjoining jamo sequence (archaic Hangul) is spelling.
+  if (cp === 0x115F || cp === 0x1160) {
+    const [b, a] = neighbours(text, offset, len);
+    if (CONJOINING_JAMO.test(b) || CONJOINING_JAMO.test(a)) return true;
+  }
   // Persian, Arabic, Hindi and other scripts need U+200C and U+200D between
   // letters to spell words correctly (seen: 2,180 hits in one Persian README).
   if (cp === 0x200C || cp === 0x200D) {
