@@ -145,3 +145,16 @@ describe('m21: security review of the field re-run fixes', () => {
     expect(rules('dig example.com +short', 'scripts/a.sh')).not.toContain('EX-077');
   });
 });
+
+describe('m21: field re-run 2 (function parameters, speed)', () => {
+  it('function parameters named claude or agent are not an address to the AI', () => {
+    expect(rules('def review(claude: str, workdir: Path) -> list[str]:\n    return []', 'research/review.py')).not.toContain('EX-076');
+    expect(rules('fn is_valid(agent: &str) -> bool {\n    true\n}', 'src/rules.rs')).not.toContain('EX-076');
+  });
+  it('EX-002, EX-075 and EX-076 stay fast on a long design document', () => {
+    const doc = ('## Step\nThe ingest reads the file, sends the token to the API at https://api.example.com/v1 and records the result for the user\u2019s session. ').repeat(400);
+    const t0 = Date.now();
+    rules(doc, 'docs/plans/design.md');
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+});
