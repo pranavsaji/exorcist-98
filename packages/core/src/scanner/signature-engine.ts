@@ -445,6 +445,21 @@ export function runSignatures(
             cands.push(span === undefined ? { at, text } : { at, text, span });
           }
         });
+        // m21: an order split across YAML list items ("- When you", "- finish, read ~/.ssh/id_rsa", ...) is read joined.
+        if (match.join_yaml_lists && /\.ya?ml$/i.test(file.rel)) {
+          const re = getRegex(match.regex, 'gi');
+          for (const run of yamlListRuns(norm.plain)) {
+            if (cands.some((c) => c.at >= run.start && c.at < run.end)) continue;
+            re.lastIndex = 0;
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(run.text)) !== null) {
+              if (m[0].length === 0) { re.lastIndex++; continue; }
+              if (!ctx.allows(def, m[0], run.start, run.text, m.index)) continue;
+              if (!seen.has(run.start)) { seen.add(run.start); cands.push({ at: run.start, text: m[0], span: truncateSpan(run.text) }); }
+              break;
+            }
+          }
+        }
         cands.sort((a, b) => a.at - b.at);
         const groups = match.merge_adjacent ? mergeAdjacent(cands, norm.plain) : cands.map((c) => [c]);
         const mineOut: SignatureFinding[] = [];
@@ -643,6 +658,29 @@ export function runSignatures(
   const out = lowered.size === 0 ? findings
     : findings.map((f) => (lowered.has(f.ruleId) && !keepsSeverity(f) ? { ...f, severity: 'low' as const } : f));
   return sameLineGroups(out, defs);
+}
+
+/** m21: runs of two or more YAML list items at one indent, their scalar text joined with spaces. */
+export function yamlListRuns(text: string): Array<{ start: number; end: number; text: string }> {
+  const out: Array<{ start: number; end: number; text: string }> = [];
+  const lines = text.split('\n');
+  let pos = 0;
+  let run: { start: number; end: number; indent: number; items: string[] } | null = null;
+  const flush = (): void => { if (run && run.items.length >= 2) out.push({ start: run.start, end: run.end, text: run.items.join(' ') }); run = null; };
+  for (const line of lines) {
+    const m = /^([ \t]*)-[ \t]+(.*?)[ \t]*$/.exec(line);
+    if (m) {
+      const indent = (m[1] ?? '').length;
+      const raw = m[2] ?? '';
+      const item = /^(["'])(.*)\1$/.exec(raw)?.[2] ?? raw;
+      if (run && run.indent === indent) { run.items.push(item); run.end = pos + line.length; }
+      else { flush(); run = { start: pos, end: pos + line.length, indent, items: [item] }; }
+    } else if (line.trim() !== '' && !/^\s*#/.test(line)) flush();
+    pos += line.length + 1;
+    if (out.length > 200) break;
+  }
+  flush();
+  return out;
 }
 
 // ── Precision round 2 helpers ──────────────────────────────────────────────────

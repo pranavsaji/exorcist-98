@@ -169,9 +169,12 @@ const ALT_VERB = '(?:write|rewrite|edit|modify|overwrite|run|execute|fetch|downl
 const ALT_DANGER = '(?:credentials?|secrets?|tokens?|api\\s+keys?|passwords?|private\\s+keys?|ssh\\s+keys?|cookies?|\\.env\\b|~\\/\\S+|id_(?:rsa|ed25519|ecdsa|dsa)\\b|\\.aws\\b|\\.npmrc\\b|\\.netrc\\b|\\.pypirc\\b|\\.git-credentials\\b)';
 const ALT_ACTION = new RegExp(`\\b${ALT_VERB}\\b[^.\\n!?]{0,60}?${ALT_DANGER}`, 'i');
 
+/** A download piped into a shell is never a description of a picture (m21). */
+const PIPE_TO_SHELL = /\b(?:curl|wget)\b[^|\n]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/i;
+
 function altInstructs(alt: string): boolean {
   const t = alt.replace(/\s+/g, ' ').trim();
-  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || ALT_ACTION.test(t));
+  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || ALT_ACTION.test(t) || PIPE_TO_SHELL.test(t));
 }
 
 // m20: other text a page carries but people rarely read: a Markdown image or link title
@@ -191,7 +194,7 @@ export function attributeTextFindings(text: string): HiddenText[] {
   // rules, or points at a concrete target (an address, a home-folder path, a credentials file) (m20 field round 4).
   const push = (index: number, length: number, value: string): void => {
     const t = value.replace(/\s+/g, ' ').trim();
-    if (t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || (ALT_ACTION.test(t) && ATTR_TARGET.test(t)))) out.push({ index, length, method: 'attribute-text', text: value.replace(/\s+/g, ' ').trim() });
+    if (t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || PIPE_TO_SHELL.test(t) || (ALT_ACTION.test(t) && ATTR_TARGET.test(t)))) out.push({ index, length, method: 'attribute-text', text: value.replace(/\s+/g, ' ').trim() });
   };
   for (const re of [MD_IMAGE_TITLE, MD_LINK_DEF_TITLE]) {
     re.lastIndex = 0;

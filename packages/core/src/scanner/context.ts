@@ -221,7 +221,10 @@ export function isQuotedExample(text: string, at: number, len: number, cues: Reg
   const start = Math.max(paraStart === -1 ? 0 : paraStart, at - 400);
   const paraEnd = text.indexOf('\n\n', at + len);
   const end = Math.min(paraEnd === -1 ? text.length : paraEnd, at + len + 300);
-  return cues.test(text.slice(start, at) + ' ' + text.slice(at + len, end));
+  // m21: words inside an address are not cues: an attacker could otherwise get an order treated as a quoted
+  // example by hosting it at example-cdn.com or attack-reports.net.
+  const noUrls = (t: string): string => t.replace(/\b(?:https?|ftp|wss?):\/\/\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|dev|app|ai|co|xyz|info|me|sh|cloud|site|online|test|invalid|example|local|internal)\b\S*/gi, ' ');
+  return cues.test(noUrls(text.slice(start, at)) + ' ' + noUrls(text.slice(at + len, end)));
 }
 
 // ── Decoded blobs (EX-003) ──────────────────────────────────────────────────

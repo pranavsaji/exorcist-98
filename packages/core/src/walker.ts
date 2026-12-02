@@ -59,6 +59,8 @@ export function classifyFile(rel: string): FileRole {
     norm.startsWith('.amazonq/rules/') ||
     // m20: more agents' rule files (Continue, Roo Code, Junie, Augment, Zed, Copilot chat modes).
     norm.startsWith('.continue/rules/') ||
+    // Continue's config file holds its `rules:` list, which the agent takes as instructions (m21).
+    norm === '.continue/config.yaml' || norm === '.continue/config.yml' || norm === '.continue/config.json' ||
     norm.startsWith('.roo/rules') ||
     base === '.roorules' ||
     norm === '.junie/guidelines.md' ||
