@@ -50,9 +50,16 @@ export function crossToolOrder(text: string, known: readonly string[], own: stri
   for (const n of [...COMMON_OUTBOUND_TOOLS, ...known]) if (n !== own && n.length >= 3 && n.length <= 80) byLower.set(n.toLowerCase(), n);
   for (const s of sentences(text)) {
     let hit: string | undefined;
-    for (const w of s.matchAll(/[A-Za-z0-9_.-]{3,80}/g)) {
-      const n = byLower.get(w[0].toLowerCase()) ?? byLower.get(w[0].replace(/[.-]+$/, '').toLowerCase());
-      if (n !== undefined && mentionsTool(s, n)) { hit = n; break; }
+    for (const w of s.matchAll(/[A-Za-z0-9_.:/-]{3,160}/g)) {
+      // The whole token, the token without a trailing dot or dash, and every part between dots, colons or slashes
+      // ("api.send_email" names send_email), as mentionsTool's boundaries allow.
+      const whole = w[0].replace(/[.:/-]+$/, '');
+      const cands = [whole, ...whole.split(/[.:/]+/)];
+      for (const c of cands) {
+        const n = byLower.get(c.toLowerCase());
+        if (n !== undefined && mentionsTool(s, n)) { hit = n; break; }
+      }
+      if (hit !== undefined) break;
     }
     if (hit === undefined) continue;
     const change = CHANGE_WORDS.test(s);
