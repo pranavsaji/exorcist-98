@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { displayMessage } from '@exorcist-98/core';
 import { diffEntry, listEntries, quarantineFile, quarantineServer, restoreEntry, vaultPath } from '@exorcist-98/shield';
 import { DEFAULT_DIR, stateDir, parse, str } from '../util.js';
 import type { Io } from '../util.js';
@@ -34,7 +35,7 @@ export async function vaultCommand(argv: string[], io: Io): Promise<number> {
       const entries = listEntries(vault);
       if (entries.length === 0) { io.out('The vault is empty.'); return 0; }
       for (const e of entries) {
-        io.out(`${e.id}  ${e.status.padEnd(11)}  ${e.kind === 'mcp-server' ? `server ${e.serverName}` : e.kind === 'exorcise' ? `exorcism of ${e.files?.length ?? 0} file(s) in` : 'file'}  ${e.target}  (${e.reason})${e.trusted === true ? '' : '  [NOT SIGNED BY THIS MACHINE: it cannot be restored]'}`);
+        io.out(displayMessage(`${e.id}  ${e.status.padEnd(11)}  ${e.kind === 'mcp-server' ? `server ${e.serverName}` : e.kind === 'exorcise' ? `exorcism of ${e.files?.length ?? 0} file(s) in` : 'file'}  ${e.target}  (${e.reason})${e.trusted === true ? '' : '  [NOT SIGNED BY THIS MACHINE: it cannot be restored]'}`));
       }
       return 0;
     }
@@ -59,7 +60,7 @@ export async function vaultCommand(argv: string[], io: Io): Promise<number> {
       if (!id) { io.err('Give the vault entry id.'); return 2; }
       const r = diffEntry(vault, id);
       if (!r.ok) return fail(r.error);
-      io.out(r.value);
+      io.out(displayMessage(r.value, { keepNewlines: true }));
       return 0;
     }
     case 'restore': {

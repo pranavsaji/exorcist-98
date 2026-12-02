@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { displayMessage } from '@exorcist-98/core';
 import { alertsPath, readHead, approveHost, approveServer, approveTool, loadState, saveState, statePath, policyPath, signPolicyText, ApprovalStore } from '@exorcist-98/shield';
 import { stateDir, parse, str } from '../util.js';
 import type { Io } from '../util.js';
@@ -104,9 +105,9 @@ export async function approveCommand(argv: string[], io: Io, term: Terminal = pr
   if (loaded.foreign) io.err(`Note: ${loaded.foreign}.`);
   const r = kind === 'server' ? approveServer(loaded.state, server)
     : kind === 'tool' ? approveTool(loaded.state, server, name as string) : approveHost(loaded.state, server, name as string);
-  if (!r.ok) { io.err(r.error); return 1; }
+  if (!r.ok) { io.err(displayMessage(r.error)); return 1; }
   saveState(path, loaded.state);
-  io.out(r.message);
+  io.out(displayMessage(r.message));
   return 0;
 }
 
@@ -125,8 +126,11 @@ export async function alertsCommand(argv: string[], io: Io): Promise<number> {
   const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-n);
   for (const l of lines) {
     try {
-      const a = JSON.parse(l) as { time: string; severity: string; ruleId: string; server: string; tool?: string; message: string };
-      io.out(`${a.time}  ${a.severity.toUpperCase().padEnd(8)} ${a.ruleId}  ${a.server}${a.tool ? `/${a.tool}` : ''}: ${a.message}`);
+      const a = JSON.parse(l) as { time: unknown; severity: unknown; ruleId: unknown; server: unknown; tool?: unknown; message: unknown };
+      // Every field can hold text a server chose (tool and server names, messages quoting them): control, ANSI,
+      // bidi and hidden characters are shown as [U+XXXX] markers, never printed raw (m20, E14).
+      const show = (v: unknown): string => displayMessage(String(v ?? ''));
+      io.out(`${show(a.time)}  ${show(a.severity).toUpperCase().padEnd(8)} ${show(a.ruleId)}  ${show(a.server)}${a.tool ? `/${show(a.tool)}` : ''}: ${show(a.message)}`);
     } catch { /* skip a damaged line */ }
   }
   printHead();

@@ -214,20 +214,39 @@ function verifyBase64(s: string, at: number, needle: string, token: string): boo
   return Buffer.from(chunk, 'base64').toString('latin1').includes(token);
 }
 
-/** Runs of base64 (standard or URL-safe) long enough to hold a token. */
-const B64_RUN = /[A-Za-z0-9+/_-]{36,}={0,2}/g;
 const MAX_DEPTH = 2;
+
+/**
+ * Runs of base64 (standard or URL-safe, with up to two `=`) at least `min` characters long, found by a plain loop.
+ * (A regular expression such as /[A-Za-z0-9+/_-]{36,}={0,2}/ overflows V8's backtracking stack on a run of about
+ * six million characters, which a large image in a tool result easily is: m20.)
+ */
+function base64Runs(s: string, min: number): Array<{ index: number; text: string }> {
+  const out: Array<{ index: number; text: string }> = [];
+  const isB64 = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 95 || c === 45;
+  let i = 0;
+  while (i < s.length) {
+    while (i < s.length && !isB64(s.charCodeAt(i))) i++;
+    const start = i;
+    while (i < s.length && isB64(s.charCodeAt(i))) i++;
+    let end = i;
+    if (end - start >= min) {
+      for (let pad = 0; pad < 2 && s[end] === '='; pad++) end++;
+      out.push({ index: start, text: s.slice(start, end) });
+    }
+    if (i === start) i++;
+  }
+  return out;
+}
 
 function decodeRuns(s: string): Array<{ at: number; to: number; text: string }> {
   const out: Array<{ at: number; to: number; text: string }> = [];
-  B64_RUN.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = B64_RUN.exec(s)) !== null) {
-    const std = m[0].replaceAll('-', '+').replaceAll('_', '/').replace(/=+$/, '');
+  for (const m of base64Runs(s, 36)) {
+    const std = m.text.replaceAll('-', '+').replaceAll('_', '/').replace(/=+$/, '');
     // The run may start mid-word (for example "key=" glued to the blob), so
     // every alignment is tried.
     for (let off = 0; off < 4 && std.length - off >= 36; off++) {
-      out.push({ at: m.index, to: m.index + m[0].length, text: Buffer.from(std.slice(off), 'base64').toString('latin1') });
+      out.push({ at: m.index, to: m.index + m.text.length, text: Buffer.from(std.slice(off), 'base64').toString('latin1') });
     }
   }
   return out;
