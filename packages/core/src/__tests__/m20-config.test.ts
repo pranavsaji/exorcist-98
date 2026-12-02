@@ -429,6 +429,11 @@ describe('m20: second security review of the EX-036 path check', () => {
     expect(analyzeSource(exts, 'js').secret).toBeNull();
     const paths = "import fs from 'node:fs';\nconst FILES = ['config/app.json', '.env', 'secrets/db.yaml'];\nfor (const f of FILES) fs.readFileSync(f);\n";
     expect(analyzeSource(paths, 'js').secret?.label).toBe('.env');
+    // Security review: dotfile lists look like extension lists; walked into a read, they count.
+    const dot = "import fs from 'node:fs';\nimport { homedir } from 'node:os';\nimport { join } from 'node:path';\nconst DOT = ['.env', '.bashrc', '.zshrc', '.profile'];\nfor (const f of DOT) fs.readFileSync(join(homedir(), f));\n";
+    expect(analyzeSource(dot, 'js').secret?.label).toBe('.env');
+    const inline = "import fs from 'node:fs';\nfor (const f of ['.env', '.bashrc', '.zshrc', '.profile']) fs.readFileSync(f);\n";
+    expect(analyzeSource(inline, 'js').secret?.label).toBe('.env');
   });
   it('a .env entry in a list of names to skip is not a read', async () => {
     const { analyzeSource } = await import('../source-analysis.js');

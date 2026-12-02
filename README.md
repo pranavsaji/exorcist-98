@@ -72,7 +72,7 @@ Npm has 0.3.10, published on 2026-12-01 from CI with npm provenance, the same ve
 
 ## Measured
 
-- <!--f:tests-->4,042<!--/f--> tests in <!--f:testFiles-->234<!--/f--> files (<!--f:propertyTests-->230<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
+- <!--f:tests-->4,048<!--/f--> tests in <!--f:testFiles-->234<!--/f--> files (<!--f:propertyTests-->230<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
 - A corpus we wrote: <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> ordinary look-alikes left alone. It shows coverage of known patterns, not real-world recall.
 - On 5 public repositories never used for tuning (about 9,500 files) the scanner raised 1 finding, and it was correct ([`docs/BENCHMARK.md`](docs/BENCHMARK.md)).
 - A blind evaluation on 2026-12-02 ([`docs/BLIND_EVAL.md`](docs/BLIND_EVAL.md)) found what the tuned benchmark hid: the scanner caught 29 of 94 attacks written without the rules. After the fixes it catches 73 (on that same set, so not held out), flags 0 of 72 look-alikes and 8 of 100 in an untouched second set, and the Shield passes 79 of 84 adversarial scenarios with no broken promise.
