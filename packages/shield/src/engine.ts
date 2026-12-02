@@ -4,7 +4,8 @@ import type { CapabilityRule, Classification, ServerSpec, VirusDefinition } from
 import { classifyCapabilities, isOutsideProject } from '@exorcist-98/core';
 import { toolFingerprint, toolShapeProblem, trustGain, trustHints } from './hash.js';
 import type { ToolDef } from './hash.js';
-import { collectStrings, hostsIn, inspectCall, inspectItem, inspectResult, inspectServerText, inspectTool, secretsIn } from './inspect.js';
+import { collectStrings, hostsIn, inspectCall, inspectItem, inspectResult, inspectServerText, inspectTool, resultStrings, secretsIn } from './inspect.js';
+import { privateValuesIn, assignedValue } from './orders.js';
 import type { CallVerdict, Reason, ResultVerdict } from './inspect.js';
 import { HOLD_TTL_MS, callDigest } from './approval.js';
 import type { ApprovalStore } from './approval.js';
@@ -231,6 +232,10 @@ export class ShieldEngine {
   private readonly sessionProblems = new Set<string>();
   private serverCaps: Classification | null = null;
   private readonly toolCaps = new Map<string, Classification>();
+  /** Tool names this Shield has seen listed on its server (SG-1): another tool's name in a description is what makes an order about it suspicious. */
+  private readonly toolNames = new Set<string>();
+  /** Secret-like values a private-data tool returned in this session (SG-4). In memory only: never logged, never written. */
+  private readonly privateValues = new Set<string>();
 
   constructor(private readonly o: EngineOptions) {
     this.session = o.session ?? new SessionGuard(new MemorySessionStore(), { writer: 'local', now: () => this.now() });
@@ -843,7 +848,7 @@ export class ShieldEngine {
   private sessionCheck(call: JsonRpcMessage, id: JsonRpcId, tool: string, args: unknown, verdict: CallVerdict): { stop: boolean; actions: Action[]; flag?: SendMeta } {
     const mode = this.guardMode();
     if (mode === 'off') return { stop: false, actions: [] };
-    const out = this.outboundWhy(tool, args);
+    const out = this.outboundWhy(tool, args) ?? this.secretCarriedWhy(tool, args);
     if (out === null) return { stop: false, actions: [] };
     const osRelease = mode === 'hold' && this.release().mode === 'os';
     // Under OS release no record is trusted: a grant file written by another program releases nothing.
@@ -1150,7 +1155,35 @@ export class ShieldEngine {
     }
     if (canary) facts.push(['private', 'EX-022']);
     if (secretsIn(result).length > 0) facts.push(['private', 'EX-017']);
+    if (facts.some(([kind]) => kind === 'private')) this.rememberPrivateValues(result);
     return this.noteFacts(ctx.tool ?? 'a tool', facts);
+  }
+
+  /** SG-4: keep the secret-like values a private-data result held, so a later call that carries one is recognised. */
+  private rememberPrivateValues(result: unknown): void {
+    for (const v of privateValuesIn(resultStrings(result).strings)) {
+      if (this.privateValues.size >= MAX_TRACKED) { const oldest = this.privateValues.values().next(); if (!oldest.done) this.privateValues.delete(oldest.value); }
+      this.privateValues.add(v);
+    }
+  }
+
+  /**
+   * SG-4: why a call through a tool that is not labelled read-only carries a secret, or null. Used after the call
+   * passed the secret check of EX-017 (which stops the plain forms), for the forms that check does not know: an
+   * assignment to a secret-named variable, and a value this session read from private data.
+   */
+  private secretCarriedWhy(tool: string, args: unknown): string | null {
+    const ss = serverState(this.o.io.load(), this.o.server);
+    const pin = Object.hasOwn(ss.tools, tool) ? ss.tools[tool] : undefined;
+    if (pin?.trust?.readOnlyHint === true) return null;
+    const strings = collectStrings(args);
+    // Only acted on when the session is armed (sessionCheck returns early otherwise), so any non-placeholder value counts.
+    if (strings.some((s) => assignedValue(s) !== null)) return 'its arguments assign a value to a secret-named variable';
+    if (secretsIn(args).length > 0) return 'its arguments carry a secret';
+    if (this.privateValues.size > 0 && strings.some((s) => [...this.privateValues].some((v) => s.includes(v)))) {
+      return 'its arguments carry a value this session read from private data';
+    }
+    return null;
   }
 
   private noteFacts(tool: string, facts: Array<[FactKind, string]>): Action[] {
@@ -1466,6 +1499,12 @@ export class ShieldEngine {
     let dropped = 0;
 
     for (const raw of tools) {
+      const nm = raw !== null && typeof raw === 'object' ? (raw as { name?: unknown }).name : undefined;
+      if (typeof nm === 'string' && nm !== '' && this.toolNames.size < MAX_TRACKED) this.toolNames.add(nm);
+    }
+    const known = [...this.toolNames];
+
+    for (const raw of tools) {
       const problem = toolShapeProblem(raw);
       if (problem !== null || (raw as ToolDef).name === '__proto__') {
         // MS-6: a tool with a wrong type is never passed on unchecked.
@@ -1518,7 +1557,7 @@ export class ShieldEngine {
           }
         }
         const ai = this.o.aiFindings?.(fp);
-        const reasons = [...inspectTool(tool, this.o.defs), ...(ai?.block ?? [])];
+        const reasons = [...inspectTool(tool, this.o.defs, known), ...(ai?.block ?? [])];
         if (ai && ai.warn.length > 0 && reasons.length === 0 && this.firstTime(`ai:${tool.name}`, fp)) {
           actions.push(this.alert({
             ruleId: 'AI-JUDGE',
@@ -1566,7 +1605,7 @@ export class ShieldEngine {
         kept.push(raw);
       } else if (reference.hash === fp) {
         // MS-2.4: a pin only skips approval, never the scan. A pinned tool is checked on every list.
-        const again = inspectTool(tool, this.o.defs);
+        const again = inspectTool(tool, this.o.defs, known);
         if (again.length > 0 && pin?.approved === true) {
           // The person approved exactly this version after seeing it (`exorcist approve tool`). It is still
           // scanned, and still reported once, but the person's decision is not overruled.
