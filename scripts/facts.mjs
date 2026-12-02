@@ -21,6 +21,10 @@
 //   hauntedRepoFindings                         `exorcist scan fixtures/haunted-repo` with the built CLI
 //   benchmark*                                  the case folders in fixtures/benchmark, and how many passed in the report
 //   fieldReport                                 the tables in docs/FIELD_REPORT.md
+//   linesOfCode.code, .tests, .total            lines in the tracked source files (`git ls-files`: .ts .tsx .mjs .js .cjs .css .sh .py),
+//                                               blank lines and comments included, without dist/ and fixtures/; a test is a file under
+//                                               __tests__/ or tests/, or named *.test.*; rounded to the nearest thousand so that
+//                                               small edits do not change the number
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,6 +49,25 @@ function walk(dir, keep, out = []) {
   return out;
 }
 const countDir = (rel, keep = () => true) => readdirSync(join(ROOT, rel)).filter(keep).length;
+
+/** Lines of source code in the tracked files, rounded to the nearest thousand (see the header). */
+export function linesOfCode() {
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 })
+    .split('\0')
+    .filter((f) => /\.(ts|tsx|mjs|js|cjs|css|sh|py)$/.test(f) && !/(^|\/)dist\//.test(f) && !f.startsWith('fixtures/'));
+  let code = 0;
+  let tests = 0;
+  for (const f of files) {
+    const p = join(ROOT, f);
+    if (!existsSync(p)) continue;
+    const text = readFileSync(p, 'utf8');
+    const n = text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+    if (/(^|\/)(__tests__|tests?)\/|\.test\./.test(f)) tests += n;
+    else code += n;
+  }
+  const k = (n) => Math.round(n / 1000) * 1000;
+  return { code: k(code), tests: k(tests), total: k(code + tests) };
+}
 
 function propertyTests() {
   const files = walk(ROOT, (p) => /\.test\.tsx?$/.test(p));
@@ -247,6 +270,7 @@ export function compute(args = []) {
     benchmarkAttacks: Object.keys(labels.attacks).length,
     benchmarkBenign: labels.benign.length,
     fieldReport: fieldReport(),
+    linesOfCode: linesOfCode(),
   };
 }
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Lines of code in the submission (Claude Code, for the maintainer)
+
+- `scripts/facts.mjs` counts the lines in the tracked source files (`linesOfCode`: program code, tests and the total, rounded to the nearest thousand, without built files and test fixtures), and `docs/SUBMISSION.md` quotes them under Accomplishments, with the Crew repo's count beside them. The Crew repo's test count there is now 144. One new test in `facts.test.ts`.
+
 ### Touch ID demo: fixed, and recorded (Claude Code, for the maintainer)
 
 - `scripts/demo-touchid.mjs` stopped working after MS-2: it put the allowed mail host in an unsigned project policy, which may only make the Shield stricter, so the email stopped at EX-016 and the Session Guard never asked for Touch ID. The host now goes in a user-level policy in a private temporary folder, passed to the Shields with `EXORCIST_USER_DIR`.

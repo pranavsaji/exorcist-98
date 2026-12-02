@@ -24,6 +24,16 @@ describe('FACTS: one source for every number', () => {
     expect(facts()).toEqual(m.compute([]));
   });
 
+  it('lines of code are counted from the tracked source files and rounded to the nearest thousand', async () => {
+    const m = (await load()) as FactsModule & { linesOfCode: () => { code: number; tests: number; total: number } };
+    const l = m.linesOfCode();
+    for (const n of [l.code, l.tests, l.total]) {
+      expect(n % 1000).toBe(0);
+      expect(n).toBeGreaterThan(10_000);
+    }
+    expect(Math.abs(l.total - (l.code + l.tests))).toBeLessThanOrEqual(1000);
+  });
+
   it('the web app imports an identical copy', () => {
     expect(read('apps/web/src/lib/facts.json')).toBe(read('docs/facts.json'));
   });
