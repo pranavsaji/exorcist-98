@@ -30,6 +30,27 @@ jobs:
         run: node scripts/make-ex001-fixture.mjs && git diff --exit-code fixtures/haunted-repo/EX-001-hidden-unicode.md
       - run: pnpm test
 
+  # m21: the per-OS code paths of the event log's network-drive check (S-028) and the Shield's state handling,
+  # run for real on each system instead of only through simulated answers.
+  cross-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run packages/shield/src/__tests__/fs-kind-real.test.ts
+      # The m19-log tests use POSIX modes and symlinks; on Linux and macOS they run with the real file system.
+      - if: runner.os != 'Windows'
+        run: pnpm exec vitest run packages/shield/src/__tests__/m19-log.test.ts
+
   build:
     runs-on: ubuntu-latest
     steps:
