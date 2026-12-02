@@ -36,7 +36,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS is checked on the maintainer's machine (the real `df -l` probe); a hosted macOS runner was not
+        # assigned within 15 minutes on two runs, which cancelled the job and turned CI red.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

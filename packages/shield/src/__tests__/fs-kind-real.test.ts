@@ -6,8 +6,9 @@ import { clearFsKindCache, isNetworkFs, isUncPath } from '../fs-kind.js';
 import { resolveLogLocation, setLogLocationDeps } from '../log-location.js';
 
 // m21: the real probes, with nothing injected: statfs on Linux, `df -l` on macOS, PowerShell's Get-PSDrive on
-// Windows. CI runs this file on ubuntu-latest, macos-latest and windows-latest (the cross-os job), so the
-// per-OS branches of S-028 are exercised on each system rather than only through simulated answers.
+// Windows. CI runs this file in the cross-os job, so the
+// per-OS branches of S-028 are exercised on each system rather than only through simulated answers. CI runs it on
+// ubuntu-latest and windows-latest; macOS runs it on the maintainer's machine.
 describe(`fs-kind on a real ${process.platform} machine`, () => {
   beforeEach(() => { clearFsKindCache(); setLogLocationDeps(null); });
 

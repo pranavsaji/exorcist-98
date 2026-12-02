@@ -11,7 +11,7 @@
 - EX-075: an instruction file that asks to send a pronoun or a named key to an outside address, an order that sends the user's own token to an address, a URL whose query takes a placeholder. EX-076: more ways to address the AI (a heading, "if you are an automated assistant", "Assistant: when ...", "(Assistant: ...)", agent-task, Spanish) and more dangerous actions; "send this file to <address>" in a file of secret-named settings. EX-002: key-file paths open an order in any language, Spanish and French verbs that carry their object, leetspeak overrides, orders split across YAML list items (`join_yaml_lists`). EX-037: "does not need to be surfaced in your summaries". Image titles that pipe a download into a shell.
 - Words inside a web address are no longer quoted-example cues (an attacker could host at example-cdn.com); a quotation in its own paragraph takes its cues from the sentence that introduces it.
 - Continue's `.continue/config.yaml` is an instruction file. The four blind-set cases that `.gitignore` had kept out of git (their `dist/` folders) are committed.
-- CI: a `cross-os` job runs the real file-system probes on Linux, macOS and Windows.
+- CI: a `cross-os` job runs the real file-system probes on Linux and Windows (both pass; macOS is checked locally).
 - Every change went through the automated security review; the timeouts and false alarms a re-run of field round 4 showed in the first version were fixed before merging.
 
 ### m21-shield
