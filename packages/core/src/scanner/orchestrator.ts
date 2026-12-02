@@ -272,6 +272,9 @@ export async function* scanRepo(
   const ex036 = defs.find((d) => d.id === 'EX-036' && d.enabled !== false && d.match.analysis === 'lifecycle-scripts');
   const settingsDefs = defs.filter((d) => d.enabled !== false && d.match.analysis === 'project-settings');
   const textDefs = defs.filter((d) => d.enabled !== false && d.applies_to.includes('instruction') && !d.applies_to.includes('hook') && !d.match.analysis);
+  // m21: text read out of images and PDFs is checked with every instruction rule, hook-marked ones included (textDefs
+  // leaves those out only because a hook file already runs them directly).
+  const imageTextDefs = defs.filter((d) => d.enabled !== false && d.applies_to.includes('instruction') && !d.match.analysis);
   const own = (id: string): VirusDefinition | undefined => defs.find((d) => d.id === id);
   const notes: WalkNote[] = [];
 
@@ -337,7 +340,7 @@ export async function* scanRepo(
         const sigs: SignatureFinding[] = [];
         if (carried !== '') {
           const sub: RepoFile = { path: file.path, rel: file.rel, role: 'instruction', sizeBytes: carried.length };
-          for (const f of runSignatures(sub, normalize(carried, 'instruction'), textDefs)) sigs.push({ ...f, line: 1, col: 1 });
+          for (const f of runSignatures(sub, normalize(carried, 'instruction'), imageTextDefs)) sigs.push({ ...f, line: 1, col: 1 });
         }
         if (AGENT_IMAGE_PATH.test(file.rel) && (kind !== 'svg' && (kind !== 'pdf' || carried === ''))) {
           const f = raise('EX-072', file.rel, `${kind === 'pdf' ? 'PDF' : 'image'} under a path the agent reads: its pixels or pages are not read`);
