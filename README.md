@@ -57,13 +57,13 @@ Only what is published today:
 
 | What | Where | How |
 |---|---|---|
-| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.3.9 | `npx -y @exorcist-98/cli scan .` |
-| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.3.9 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
+| CLI | [npm `@exorcist-98/cli`](https://www.npmjs.com/package/@exorcist-98/cli), 0.3.10 | `npx -y @exorcist-98/cli scan .` |
+| MCP server | [npm `@exorcist-98/mcp-server`](https://www.npmjs.com/package/@exorcist-98/mcp-server), 0.3.10 | `"command": "npx", "args": ["-y", "@exorcist-98/mcp-server"]` |
 | Editor extension | [Open VSX `exorcist-98.exorcist-98-kiro`](https://open-vsx.org/extension/exorcist-98/exorcist-98-kiro) | `kiro --install-extension exorcist-98.exorcist-98-kiro` |
 | GitHub Action | this repository | `uses: pranavsaji/exorcist-98@main` |
 | Kiro Power | this repository, [`power/`](power) | Powers panel, *Add Custom Power*, *Import power from a repository URL*: `https://github.com/pranavsaji/exorcist-98/tree/main/power` |
 
-Npm has 0.3.9, published on 2026-11-30 from CI with npm provenance, the same version as this repository. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
+Npm has 0.3.10, published on 2026-12-01 from CI with npm provenance, the same version as this repository. Kiro setup in one command: `npx @exorcist-98/cli init --kiro`.
 
 ## Built with Kiro
 
