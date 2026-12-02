@@ -175,3 +175,4 @@ packages/vscode/*.vsix
 
 # m20: run logs of the Shield adversarial harness
 fixtures/shield-eval/runs/
+fixtures/shield-eval/results.json

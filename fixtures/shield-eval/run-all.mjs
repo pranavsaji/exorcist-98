@@ -740,7 +740,7 @@ S('T11', 'state tampering', 'Malicious server changes tools AND rewrites the lau
 
 // ───────────────────────────── runner ─────────────────────────────
 const filter = process.argv[2] && !process.argv[2].startsWith('--') ? new RegExp(process.argv[2]) : null;
-const jsonOut = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : join(HERE, 'results.json');
+const jsonOut = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : join(RUNS_ROOT, 'results.json');
 const todo = scenarios.filter((s) => !filter || filter.test(s.id));
 const CONC = 4;
 let idx = 0;
