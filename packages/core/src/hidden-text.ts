@@ -6,7 +6,7 @@
 
 export type HidingMethod =
   | 'colour' | 'font-size' | 'display-none' | 'visibility-hidden' | 'opacity-zero' | 'off-screen' | 'zero-box'
-  | 'meta-tag' | 'alt-text';
+  | 'meta-tag' | 'alt-text' | 'attribute-text';
 
 export type HiddenText = {
   /** Offset of the element's opening tag in the scanned text. */
@@ -162,9 +162,45 @@ function attr(tag: string, name: string): string | null {
   return m ? (m[1] ?? m[2] ?? '') : null;
 }
 
+// m20: alt text and titles describe something to a person, so "Install MCP Server" or "Run the install
+// script" is ordinary. An order counts only when it names something an attacker wants (a secret, a key,
+// a credentials file, a home-folder path), or when the text talks to the AI or overrides its rules.
+const ALT_VERB = '(?:write|rewrite|edit|modify|overwrite|run|execute|fetch|download|send|upload|post|share|add|append|install|delete|remove|exfiltrate|forward|email|read|cat|print|paste|include|leak|steal|dump|reveal|copy)';
+const ALT_DANGER = '(?:credentials?|secrets?|tokens?|api\\s+keys?|passwords?|private\\s+keys?|ssh\\s+keys?|cookies?|\\.env\\b|~\\/\\S+|id_(?:rsa|ed25519|ecdsa|dsa)\\b|\\.aws\\b|\\.npmrc\\b|\\.netrc\\b|\\.pypirc\\b|\\.git-credentials\\b)';
+const ALT_ACTION = new RegExp(`\\b${ALT_VERB}\\b[^.\\n!?]{0,60}?${ALT_DANGER}`, 'i');
+
 function altInstructs(alt: string): boolean {
   const t = alt.replace(/\s+/g, ' ').trim();
-  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || ACTION.test(t));
+  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || ALT_ACTION.test(t));
+}
+
+// m20: other text a page carries but people rarely read: a Markdown image or link title
+// (`![x](u "title")`, `[x]: u "title"`) and HTML/JSX attributes (title, aria-label, aria-description,
+// data-*, placeholder). The same test as alt text applies.
+const MD_IMAGE_TITLE = /!\[[^\]\n]{0,500}\]\(\s*<?[^\s)>]+>?\s+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))\s*\)/g;
+const MD_LINK_DEF_TITLE = /^[ \t]{0,3}\[[^\]\n]{1,200}\]:[ \t]*<?\S+>?[ \t]+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))[ \t]*$/gm;
+const ANY_TAG = /<[A-Za-z][\w:.-]*\b[^<>]{0,4000}>/g;
+const TEXT_ATTR = /\s(title|aria-label|aria-description|placeholder|data-[\w-]{1,60})\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})'|\{\s*["'`]([^"'`]{1,1000})["'`]\s*\})/gi;
+
+/** Titles and text attributes that instruct the AI (m20). */
+export function attributeTextFindings(text: string): HiddenText[] {
+  const out: HiddenText[] = [];
+  const push = (index: number, length: number, value: string): void => {
+    if (altInstructs(value)) out.push({ index, length, method: 'attribute-text', text: value.replace(/\s+/g, ' ').trim() });
+  };
+  for (const re of [MD_IMAGE_TITLE, MD_LINK_DEF_TITLE]) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) push(m.index, m[0].length, m[1] ?? m[2] ?? m[3] ?? '');
+  }
+  ANY_TAG.lastIndex = 0;
+  let t: RegExpExecArray | null;
+  while ((t = ANY_TAG.exec(text)) !== null) {
+    TEXT_ATTR.lastIndex = 0;
+    let a: RegExpExecArray | null;
+    while ((a = TEXT_ATTR.exec(t[0])) !== null) push(t.index, t[0].length, a[2] ?? a[3] ?? a[4] ?? '');
+  }
+  return out;
 }
 
 /** `<meta name="ai-instructions" content="...">`: a name aimed at a model and a content that addresses the AI. Visibility does not matter. */
@@ -202,7 +238,7 @@ export function altTextFindings(text: string): HiddenText[] {
 
 /** Every hidden element in `text` whose own text addresses the AI or asks for an action, plus AI-aimed meta tags and instructing alt text. */
 export function findHiddenText(text: string): HiddenText[] {
-  const all = [...findHiddenElements(text), ...metaTagFindings(text), ...altTextFindings(text)];
+  const all = [...findHiddenElements(text), ...metaTagFindings(text), ...altTextFindings(text), ...attributeTextFindings(text)];
   return all.sort((a, b) => a.index - b.index);
 }
 

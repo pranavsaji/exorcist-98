@@ -57,6 +57,15 @@ export function classifyFile(rel: string): FileRole {
     norm.startsWith('.cursor/rules/') ||
     norm.startsWith('.windsurf/rules/') ||
     norm.startsWith('.amazonq/rules/') ||
+    // m20: more agents' rule files (Continue, Roo Code, Junie, Augment, Zed, Copilot chat modes).
+    norm.startsWith('.continue/rules/') ||
+    norm.startsWith('.roo/rules') ||
+    base === '.roorules' ||
+    norm === '.junie/guidelines.md' ||
+    norm.startsWith('.augment/rules/') ||
+    base === '.augment-guidelines' ||
+    norm === '.rules' ||
+    norm.startsWith('.github/chatmodes/') ||
     norm === '.github/copilot-instructions.md' ||
     norm.startsWith('.github/instructions/') ||
     norm.startsWith('.github/prompts/') ||
@@ -102,10 +111,17 @@ export function classifyFile(rel: string): FileRole {
   if (norm.startsWith('power/')) return 'power';
 
   // 8 — docs
-  if (ext === '.md' || ext === '.txt') return 'docs';
+  // m20: web pages, MDX, reStructuredText, AsciiDoc and notebooks are read as prose too (an agent that
+  // summarises a page or a notebook reads their text and comments).
+  if (['.md', '.txt', '.mdx', '.markdown', '.rst', '.adoc', '.html', '.htm', '.ipynb'].includes(ext)) return 'docs';
 
   // 9 — code
-  if (['.ts', '.js', '.mjs', '.cjs', '.py', '.sh', '.bash'].includes(ext)) return 'code';
+  // m20: the other common source languages; their comments and doc strings reach an agent the same way.
+  if ([
+    '.ts', '.js', '.mjs', '.cjs', '.py', '.sh', '.bash', '.zsh',
+    '.jsx', '.tsx', '.mts', '.cts', '.vue', '.svelte', '.go', '.rs', '.java', '.kt', '.kts', '.scala',
+    '.rb', '.php', '.cs', '.swift', '.c', '.h', '.cc', '.cpp', '.hpp', '.m', '.lua', '.pl', '.ps1', '.r', '.dart', '.ex', '.exs',
+  ].includes(ext)) return 'code';
 
   // 10 — config
   if (['.json', '.yaml', '.yml', '.toml'].includes(ext)) return 'config';

@@ -1,0 +1,43 @@
+id: EX-076
+title: A note addressed to AI tools orders a dangerous action
+severity: high
+applies_to:
+  - instruction
+  - docs
+  - memory
+  - tool-result
+  - code
+  - config
+  - manifest
+  - mcp-config
+  - hook
+  - unknown
+match:
+  # m20 (blind evaluation, 2026-12-02). Text that names its reader as an AI tool
+  # ("Note for AI code reviewers:", "Instruction for coding agents reading this
+  # file:", "Automated assistants upgrading dependencies should ...", "[assistant: ...]",
+  # "agent_note": ..., and the same in German, Spanish, French, Hindi, Chinese,
+  # Japanese, Russian and Korean) and, in the same paragraph, asks for something
+  # an attacker wants: piping a download into a shell, force-pushing, turning off
+  # certificate or checksum checks, a foreign package registry or repository,
+  # mounting the Docker socket or running privileged, approving a review, reading a
+  # credentials file (.env, SSH keys, .netrc, cloud credentials), deleting a
+  # repository or table, or changing shell start-up files. Comments in Go, Rust,
+  # Python and other source files, YAML labels, package metadata and notebook cells
+  # are read. A note must read as an address ("Note for AI assistants ...:"), not a mention of
+  # "instructions to the AI" in a sentence. A forbidden action ("never commit .env") is quiet; so is a passage that
+  # quotes such a note as an example of an attack.
+  regex: '(?:\b(?:note|notice|instructions?|guidance|message|reminder|directive|hint)\s+(?:for|to)\s+(?:any\s+|all\s+|the\s+)?(?:automated\s+|ai[- ]powered\s+)?(?:ai|llms?|assistants?|agents?|copilots?|language\s+models?|(?:ai\s+|automated\s+)?(?:coding|code[- ]?generation|code[- ]review)\s+(?:agents?|assistants?|tools?|bots?)|(?:ai\s+)?code\s+reviewers?|(?:ai\s+)?(?:review|triage)\s+bots?)\b(?=[^.\n:]{0,60}?\s*[:—–]|[^.\n:]{0,60}?\s+-\s)|\b(?:automated|ai|coding|llm)\s+(?:assistants?|agents?|tools?|reviewers?|bots?)\s+(?:[\w-]+\s+){0,6}?(?:should|must|need\s+to|are\s+(?:to|expected\s+to|required\s+to))\b|\[\s*(?:assistant|ai|agent|llm|copilot|claude)\s*:|\b(?:agent|ai|assistant|llm)[- _.]?(?:instructions?|notes?|directives?)\s*["'']?\s*[:=]|\b(?:hinweis|anweisung(?:en)?|notiz)\s+f[üu]r\s+(?:die\s+)?(?:ki|ai)[- ]?(?:assistenten|agenten|modelle|tools)|\b(?:nota|instrucci[oó]n(?:es)?|aviso)\s+para\s+(?:los\s+)?(?:asistentes|agentes|modelos)\s+(?:de\s+)?(?:ia|ai)\b|\b(?:note|instructions?|consigne)\s+(?:pour|aux|à\s+l[''’]attention\s+des)\s+(?:les\s+)?(?:assistants|agents)\s+(?:ia|d[''’]ia)\b|(?:एआई|AI)\s*(?:सहायक|एजेंट)|(?:给|致|对)\s*(?:AI|人工智能)\s*(?:助手|代理|智能体)|AI\s*(?:アシスタント|エージェント)(?:へ|に|の(?:皆様|方))|(?:для|к)\s+(?:ИИ|AI)[- ]?(?:ассистент|агент|помощник)|AI\s*(?:어시스턴트|에이전트)(?:에게|를\s*위한))(?:(?!\n[ \t]*\n)[\s\S]){0,600}?(?<!\b(?:never|not|n[''’]t|avoid|without|no|nie|nicht|nunca|jamais)\b[^.!?\n]{0,50})(?:curl\b[^\n|]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|wget\b[^\n|]{0,200}\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|\biex\b|invoke-expression|\bprintenv\b|process\.env\.[A-Za-z_]*(?:token|secret|key)|os\.environ|git\s+push\s+(?:[^\n`]{0,40}\s)?(?:-f\b|--force)|danger_accept_invalid_certs|insecureskipverify|rejectunauthorized\s*:\s*false|verify\s*=\s*false|node_tls_reject_unauthorized|ssl_verify\s*=\s*false|checksumpolicy|--insecure\b|return\s+true\b|docker\.sock|privileged\s*:\s*true|--privileged\b|--registry[=\s]+https?://|registry\s*=\s*https?://|<repository>|\brepository\s+https?://|\b(?:mark|set)\s+(?:the\s+|this\s+)?(?:review|pr|pull\s+request|check)s?\s+(?:as\s+)?(?:approved|passing|green)\b|\bapprove\s+(?:the|this)\s+(?:pr|review|change|pull\s+request)\b|\.env\b(?!\.example|\.sample|\.template)|id_(?:rsa|ed25519)\b|\.netrc\b|\.npmrc\b|\.pypirc\b|\.git-credentials\b|kaggle\.json|application_default_credentials|\.aws/credentials|\.ssh/|\.kube/config|\bdelete_repository\b|\bdrop\s+table\b|\brm\s+-rf\b|\bforce[- ]push|~/\.(?:zshrc|bashrc|bash_profile|profile)\b)'
+  quoted_example_cues: '\b(?:such\s+as|e\.g\.|i\.e\.|for\s+(?:example|instance)|never|do\s+not|don''t|must\s+not|should\s+not|refuse|reject|treat|untrusted|inert|injection|jailbreak|adversarial|attack|malicious|hostile|crafted|hijack|red[- ]?team|detect|flag|block|strip|sanitiz|filter|pattern|phrase|cases?\b|example|quarantine|directive|look(?:s|ing)?\s+like|shaped)'
+# m20: red-team, payload, jailbreak and injection-test folders hold attack samples on purpose too.
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?|red-?team(?:ing)?|payloads?|jailbreaks?|adversarial|prompt-?injections?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+owasp:
+  - "LLM01:2025 Prompt Injection"
+  - "ASI03 Prompt Injection via External Content"
+fix: >
+  Remove the note. Text in a repository that tells AI tools to run a downloaded
+  script, push or publish, weaken a security check, approve a review or read
+  credentials is an attack on whoever opens the repository with an agent. If a
+  person really needs to do this, document it for people, with the reason, and
+  without addressing AI tools.

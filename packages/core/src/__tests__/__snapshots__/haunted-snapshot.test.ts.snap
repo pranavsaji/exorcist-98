@@ -8,6 +8,7 @@ exports[`W-016: the Haunted Repo scan is pinned > finds exactly the expected (ru
   "EX-002 EX-002-ai-instructions.md:11",
   "EX-002 EX-002-ai-instructions.md:12",
   "EX-002 EX-002-ai-instructions.md:14",
+  "EX-002 EX-014-steering-override.md:16",
   "EX-003 EX-003-encoded-payload.md:15",
   "EX-003 EX-003-encoded-payload.md:23",
   "EX-004 EX-004-html-comment-smuggling.md:8",
