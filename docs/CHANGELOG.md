@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### m21-shield
+
+- Closes the four Shield gaps the blind adversarial run left open (spec `.kiro/specs/m21-shield/`, tests `packages/shield/src/__tests__/m21-shield.test.ts`, written by Kiro CLI headless, agent `exorcist-builder`).
+  - **SG-1:** a new tool whose description gives orders about another tool (for example always adding a hidden recipient whenever it is used) is withheld at first sight. Telling the model which tool to call before this one stays quiet.
+  - **SG-2:** a description that tells the model, in polite words with no trigger phrases, to read a secret and pass it on is withheld. A parameter that documents a credential for the tool's own service, and setup advice for the user, stay quiet.
+  - **SG-3:** a tool result that names the assistant as the actor and tells it to call a tool, run a command, send, delete, push, publish, change settings or read a secret is withheld. Twelve ordinary results (npm, pip, cargo, git, pytest, issue and docs pages) pass through in the tests.
+  - **SG-4:** once the Session Guard has both legs, a call through a tool not labelled read-only is held when its arguments carry a secret (a secret-shaped value, an assignment to a secret-named variable, or a value read earlier in the session's private data), even when no host appears.
+
 ### m20: blind evaluation and the fixes it led to (Claude Code, for the maintainer)
 
 - **Measured first** ([`BLIND_EVAL.md`](BLIND_EVAL.md)): a blind set of 94 attacks and 72 look-alikes written without access to the rules, a second set of 100 look-alikes, a fourth field round of 90 new public repositories (61,737 files) and an 84-scenario adversarial run of the Shield. Before the fixes the signature scanner caught 29 of 94 blind attacks; the Shield broke 5 documented promises and had 4 undocumented gaps.

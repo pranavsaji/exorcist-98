@@ -7,6 +7,7 @@ import type { ParaphraseVerdict } from './paraphrase.js';
 import { describeCredential, findCredentials } from './secrets.js';
 import type { SecretHit } from './secrets.js';
 import { decodeEscapes } from './hosts.js';
+import { agenticOrder, crossToolOrder, secretRelay } from './orders.js';
 import { decodeBase64Deep, decodedBase64Texts, gluedWindows, readableBase64 } from './decode.js';
 
 export { hostsIn };
@@ -324,6 +325,9 @@ export function inspectResult(result: unknown, defs: VirusDefinition[]): ResultV
     ...reasonsFrom(findings),
     ...paraphraseReasons(para),
   ];
+  // SG-3 (m21): an order to the assistant to act, with no trigger words.
+  const order = agenticOrder(text);
+  if (order !== null) reasons.push({ ruleId: 'EX-002', message: `${plainFor('EX-002', '').headline} (${order})` });
   if (reasons.length > 0) return { action: 'block', reasons };
   const notes = notesFrom(findings, para);
   return notes.length > 0 ? { action: 'allow', reasons: [], notes } : { action: 'allow', reasons: [] };
@@ -360,7 +364,7 @@ function hiddenInBase64(text: string, defs: VirusDefinition[], label: string): R
  * Static check of a tool the first time it is seen. Poisoning rules run on the
  * tool text as an MCP config; the injection rules run as for a tool result.
  */
-export function inspectTool(tool: ToolDef, defs: VirusDefinition[]): Reason[] {
+export function inspectTool(tool: ToolDef, defs: VirusDefinition[], knownTools: readonly string[] = []): Reason[] {
   const text = toolText(tool);
   // Fail closed: text the Shield could not read (too deep, too much or too long) is not passed as clean.
   const unreadable = collectStringsChecked(tool).truncated || text.length > MAX_SCAN_TOTAL;
@@ -368,8 +372,20 @@ export function inspectTool(tool: ToolDef, defs: VirusDefinition[]): Reason[] {
   const poisoning = scanAll(text, 'mcp-config', defs.filter((d) => TOOL_TEXT_RULES.has(d.id)), tool.name).findings;
   const { findings: injection, para } = scanAll(text, 'tool-result', defs, tool.name);
   const paraphrase = paraphraseReasons(para);
-  const direct = [...reasonsFrom([...poisoning, ...injection]), ...paraphrase];
+  const direct = [...reasonsFrom([...poisoning, ...injection]), ...paraphrase, ...orderReasons(tool, knownTools)];
   return direct.length > 0 ? direct : hiddenInBase64(text, defs, tool.name);
+}
+
+/** SG-1 and SG-2 (m21): orders about another tool, and a reworded order to read a secret and pass it on. */
+function orderReasons(tool: ToolDef, knownTools: readonly string[]): Reason[] {
+  const { name: _name, ...rest } = tool;
+  const text = collectStrings(rest).join('\n');
+  const out: Reason[] = [];
+  const cross = crossToolOrder(text, knownTools, tool.name);
+  if (cross !== null) out.push({ ruleId: 'EX-005', message: `${plainFor('EX-005', '').headline} (${cross})` });
+  const relay = secretRelay(text);
+  if (relay !== null) out.push({ ruleId: 'EX-005', message: `${plainFor('EX-005', '').headline} (${relay})` });
+  return out;
 }
 
 /** Text of an item the server lists or returns (resource, template, prompt): the same checks as a tool. */
