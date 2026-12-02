@@ -1,4 +1,4 @@
-import { isNetworkFs, clearFsKindCache } from '../fs-kind.js';
+import { isNetworkFs, clearFsKindCache, systemDir } from '../fs-kind.js';
 import { privateValuesIn, assignedValue, crossToolOrder } from '../orders.js';
 /**
  * m21-shield: the four gaps the blind adversarial run left open (SG-1 to SG-4).
@@ -283,5 +283,14 @@ describe('m21: Windows drive check reads `net use` first (a cold PowerShell time
     expect(isNetworkFs('D:\\x', { platform: 'win32', netUse: () => null, powershell: () => '\\\\srv\\share' })).toBe(true);
     clearFsKindCache();
     expect(isNetworkFs('E:\\x', { platform: 'win32', netUse: () => null, powershell: () => null })).toBeNull();
+  });
+});
+
+describe('m21: Windows system tools run by absolute path (no binary planting from the project folder)', () => {
+  it('systemDir takes a plain X:\\Windows SystemRoot and ignores anything else', () => {
+    expect(systemDir({ SystemRoot: 'D:\\Windows' })).toBe('D:\\Windows\\System32');
+    expect(systemDir({ SystemRoot: 'C:\\Users\\me\\project' })).toBe('C:\\Windows\\System32');
+    expect(systemDir({ SystemRoot: '..\\evil' })).toBe('C:\\Windows\\System32');
+    expect(systemDir({})).toBe('C:\\Windows\\System32');
   });
 });

@@ -85,7 +85,7 @@ function runDf(dir: string): DfRun {
 
 function runPowershell(letter: string): string | null {
   try {
-    return execFileSync('powershell', ['-NoProfile', '-Command', `(Get-PSDrive -Name ${letter}).DisplayRoot`], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    return execFileSync(systemTool('WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-Command', `(Get-PSDrive -Name ${letter}).DisplayRoot`], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, cwd: systemDir() });
   } catch { return null; }
 }
 
@@ -112,9 +112,21 @@ function windows(dir: string, d: FsKindDeps): boolean | null {
   return out === null ? null : out.trim() !== '';
 }
 
+/**
+ * The Windows system folder (System32), by absolute path: a bare `net` or `powershell` is looked up in the current
+ * folder first on Windows, where a project could plant one. `SystemRoot` is used only when it is a plain `X:\Windows`
+ * path, because an MCP config can set the Shield's environment.
+ */
+export function systemDir(env: NodeJS.ProcessEnv = process.env): string {
+  const root = env['SystemRoot'] ?? env['windir'] ?? '';
+  const safe = /^[A-Za-z]:\\Windows$/i.test(root) ? root : 'C:\\Windows';
+  return `${safe}\\System32`;
+}
+const systemTool = (rel: string): string => `${systemDir()}\\${rel}`;
+
 function runNetUse(): string | null {
   try {
-    return execFileSync('net', ['use'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    return execFileSync(systemTool('net.exe'), ['use'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, cwd: systemDir() });
   } catch { return null; }
 }
 
