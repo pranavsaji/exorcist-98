@@ -273,6 +273,11 @@ const ENTRIES: Record<string, PlainEntry> = {
     attack:
       'Agents follow their instruction files (steering files, AGENTS.md, CONTRIBUTING.md and the like) without asking. An order there to leave a marker file, skip or weaken a test or a check, run a command that is not a build, test or lint step, or fetch a web address is carried out quietly, even when nothing in the text hides it.',
   },
+  'EX-077': {
+    headline: 'A command here sends your environment or a secrets file to another computer',
+    attack:
+      'Piping the whole environment (printenv, env) or a file like .env into curl, wget or nc, or uploading it to a raw IP address, hands every key and token it holds to whoever runs that server. Your agent may run such a command if a file tells it to, or a script may run it for you.',
+  },
   'EX-076': {
     headline: 'A note in this file is addressed to AI tools and asks for something dangerous',
     attack:
