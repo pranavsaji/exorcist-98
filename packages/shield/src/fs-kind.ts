@@ -34,6 +34,8 @@ export type FsKindDeps = {
   df?: (dir: string) => DfRun;
   /** Windows: the DisplayRoot of a drive letter (empty for a local drive), or null on error. */
   powershell?: (letter: string) => string | null;
+  /** Windows: the output of `net use` (the mapped network drives), or null on error. */
+  netUse?: () => string | null;
 };
 
 const cache = new Map<string, boolean | null>();
@@ -83,7 +85,7 @@ function runDf(dir: string): DfRun {
 
 function runPowershell(letter: string): string | null {
   try {
-    return execFileSync('powershell', ['-NoProfile', '-Command', `(Get-PSDrive -Name ${letter}).DisplayRoot`], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    return execFileSync('powershell', ['-NoProfile', '-Command', `(Get-PSDrive -Name ${letter}).DisplayRoot`], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
   } catch { return null; }
 }
 
@@ -99,8 +101,21 @@ function windows(dir: string, d: FsKindDeps): boolean | null {
   if (isUncPath(dir)) return true;
   const letter = driveLetter(dir);
   if (letter === null) return null;
+  // m21 (CI on a real Windows runner): PowerShell can take longer than its time limit to start on a cold machine,
+  // which made a local drive "unknown" (and so treated as network). `net use` lists the mapped network drives at
+  // once; PowerShell is only the fallback when `net use` cannot run (or when a test injects PowerShell alone).
+  if (d.powershell === undefined || d.netUse !== undefined) {
+    const listed = (d.netUse ?? runNetUse)();
+    if (listed !== null) return new RegExp(`(^|\\s)${letter}:`, 'im').test(listed);
+  }
   const out = (d.powershell ?? runPowershell)(letter);
   return out === null ? null : out.trim() !== '';
+}
+
+function runNetUse(): string | null {
+  try {
+    return execFileSync('net', ['use'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  } catch { return null; }
 }
 
 /** true: network; false: local; null: unknown. Cached per folder for the life of the process. */
