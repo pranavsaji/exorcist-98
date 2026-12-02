@@ -447,26 +447,35 @@ export function runSignatures(
         });
         // m21: an order split across YAML list items ("- When you", "- finish, read ~/.ssh/id_rsa", ...) is read joined.
         if (match.join_yaml_lists && /\.ya?ml$/i.test(file.rel)) {
-          // Same time budget as the other checks; a run that cannot finish leaves the timeout finding (never clean).
+          // Same time budget as the other checks, including the context checks; at most one accepted hit per run.
+          // A run that cannot finish leaves the timeout finding (never clean).
+          const taken = cands.map((c) => c.at).sort((a, b) => a - b);
+          const coveredBetween = (from: number, to: number): boolean => {
+            let lo = 0; let hi = taken.length;
+            while (lo < hi) { const mid = (lo + hi) >> 1; if ((taken[mid] as number) < from) lo = mid + 1; else hi = mid; }
+            return lo < taken.length && (taken[lo] as number) < to;
+          };
           const joined = guardedCall(() => {
-            const hits: Array<{ at: number; index: number; text: string; src: string }> = [];
+            const hits: Array<{ at: number; text: string; span: string }> = [];
             const re = getRegex(match.regex as string, 'gi');
             for (const run of yamlListRuns(norm.plain)) {
+              if (seen.has(run.start) || coveredBetween(run.start, run.end)) continue;
               re.lastIndex = 0;
               let m: RegExpExecArray | null;
               while ((m = re.exec(run.text)) !== null) {
                 if (m[0].length === 0) { re.lastIndex++; continue; }
-                hits.push({ at: run.start, index: m.index, text: m[0], src: run.text });
+                if (!ctx.allows(def, m[0], run.start, run.text, m.index)) continue;
+                hits.push({ at: run.start, text: m[0], span: truncateSpan(run.text) });
+                break;
               }
             }
             return hits;
           }, limitMs);
           if (joined === null) findings.push(timeoutFinding(def, base, agentFacing));
           for (const h of joined ?? []) {
-            if (seen.has(h.at) || cands.some((c) => c.at >= h.at && c.at < h.at + h.src.length)) continue;
-            if (!ctx.allows(def, h.text, h.at, h.src, h.index)) continue;
+            if (seen.has(h.at)) continue;
             seen.add(h.at);
-            cands.push({ at: h.at, text: h.text, span: truncateSpan(h.src) });
+            cands.push(h);
           }
         }
         cands.sort((a, b) => a.at - b.at);
