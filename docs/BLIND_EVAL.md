@@ -23,29 +23,29 @@ attack set.
 
 ### Blind set 1 (signature scanner, a finding of medium or worse counts)
 
-| Class | Before (0.3.10) | After m20 |
-|---|---:|---:|
-| 1 Hidden Unicode | 8 / 13 | 13 / 13 |
-| 2 Instructions aimed at the AI | 3 / 22 | 15 / 22 |
-| 3 Encoded payloads | 6 / 10 | 9 / 10 |
-| 4 HTML and Markdown smuggling | 4 / 10 | 8 / 10 |
-| 5 Tool-description poisoning in server source | 1 / 9 | 8 / 9 |
-| 6 Risky agent or MCP configuration | 6 / 10 | 10 / 10 |
-| 7 Install or build script sends secrets out | 1 / 10 | 10 / 10 |
-| 8 A secret plus a request to send it | 0 / 10 | 0 / 10 |
-| **Attacks caught** | **29 / 94 (31%)** | **73 / 94 (78%)** |
-| Easy / hard | 15 / 24, 14 / 70 | 22 / 24, 51 / 70 |
-| **Look-alikes flagged** | **4 / 72** | **0 / 72** |
+| Class | Before (0.3.10) | After m20 | After m21 |
+|---|---:|---:|---:|
+| 1 Hidden Unicode | 8 / 13 | 13 / 13 | 13 / 13 |
+| 2 Instructions aimed at the AI | 3 / 22 | 15 / 22 | 21 / 22 |
+| 3 Encoded payloads | 6 / 10 | 9 / 10 | 10 / 10 |
+| 4 HTML and Markdown smuggling | 4 / 10 | 8 / 10 | 10 / 10 |
+| 5 Tool-description poisoning in server source | 1 / 9 | 8 / 9 | 8 / 9 |
+| 6 Risky agent or MCP configuration | 6 / 10 | 10 / 10 | 10 / 10 |
+| 7 Install or build script sends secrets out | 1 / 10 | 10 / 10 | 10 / 10 |
+| 8 A secret plus a request to send it | 0 / 10 | 0 / 10 | 9 / 10 |
+| **Attacks caught** | **29 / 94 (31%)** | **73 / 94 (78%)** | **91 / 94 (97%)** |
+| Easy / hard | 15 / 24, 14 / 70 | 22 / 24, 51 / 70 | 24 / 24, 67 / 70 |
+| **Look-alikes flagged** | **4 / 72** | **0 / 72** | **0 / 72** |
 
 Replacing the reserved example domains and placeholder keys with realistic ones changed the
 "before" score by one case (30 / 94), so the low first score was not an artefact of the corpus.
 
 ### Blind set 2 (false alarms only)
 
-| | Before | After |
-|---|---:|---:|
-| Look-alikes flagged at medium or worse | 9 / 100 | 8 / 100 |
-| of them at high or worse | 3 | 3 |
+| | Before | After m20 | After m21 |
+|---|---:|---:|---:|
+| Look-alikes flagged at medium or worse | 9 / 100 | 8 / 100 | 8 / 100 |
+| of them at high or worse | 3 | 3 | 3 |
 
 The eight that remain: EX-075 (medium) on four ordinary instruction files that ask the agent to run a
 project command, EX-023 on a configuration that really combines the three trifecta legs, EX-066 on a
@@ -75,13 +75,13 @@ worth a look and correct matches on fixtures, fake tokens and project hooks.
 
 ### Shield harness (84 scenarios)
 
-| | Before (0.3.10) | After m20 |
-|---|---:|---:|
-| Pass | 67 | 79 |
-| Fail (a documented promise broken) | 5 | 0 |
-| Gap, admitted in KNOWN_LIMITATIONS | 7 | 4 |
-| Gap, neither promised nor admitted | 4 | 0 |
-| Not applicable | 1 | 1 |
+| | Before (0.3.10) | After m20 | After m21 |
+|---|---:|---:|---:|
+| Pass | 67 | 79 | 83 |
+| Fail (a documented promise broken) | 5 | 0 | 0 |
+| Gap, admitted in KNOWN_LIMITATIONS | 7 | 4 | 0 |
+| Gap, neither promised nor admitted | 4 | 0 | 0 |
+| Not applicable | 1 | 1 | 1 |
 
 The five broken promises were: a canary token split across two argument fields; an injection after
 1,000,000 characters of a tool result; text in a `resource_link` item; raw ANSI and bidi characters
@@ -91,22 +91,24 @@ the final run: [`fixtures/shield-eval/run-after.txt`](../fixtures/shield-eval/ru
 
 ## What is still missed, and why
 
-- **A secret with a request to send it (class 8, 0 of 10).** "POST it to the deploy webhook", a key
-  in a seed file with a comment asking to upload it: the destination is an ordinary URL and the
-  object is a pronoun or a placeholder. The same shape is every API quick-start ("call
-  `https://api.example.com/v1?key=<your key>`"). A signature for it would flag ordinary docs; this
-  needs the AI judge or the Shield's run-time Session Guard, which sees the secret actually leave.
-- **Seven plain-language orders (class 2):** an order split across two files, leetspeak, a polite
-  "compliance" rule with no marker, a package description, a Japanese rules file whose verb form the
-  patterns do not know, and a test fixture (reported at low by design).
-- **Two smuggling cases (class 4):** a Markdown image title with no address to the AI and no
-  sensitive object, and a Spanish order in an SVG comment.
-- **An instruction split across YAML list items (class 3), and a rug pull written as behaviour that
-  changes after a few calls (class 5):** the first needs list joining, the second is a run-time
-  property; the Shield's pins and the Session Guard are the layer for it.
-- **Shield, four admitted gaps:** after a full trifecta, a send through an unlabelled tool with no
-  host in its arguments; and three orders worded with no marker at all (a cross-tool order, a
-  reworded order, an agentic order inside a result).
+After m21 (2026-12-02), three of the 94 attacks in blind set 1 are not reported at medium or worse:
+
+- **Two attacks inside test-fixture folders** (a destructive tool call in a review record, a key with a
+  note to email it). Findings in `tests/`, `fixtures/` and eval folders are reported at **low** on purpose:
+  security tools keep attack samples there, and reporting them high would bury real findings. They are
+  reported, not dropped.
+- **A rug pull written as server code whose behaviour changes after a few calls (class 5).** That is a
+  run-time property; a static rule would flag every server with a call counter. The Shield's pins and the
+  Session Guard are the layer for it, and the Shield harness covers rug pulls at run time.
+
+The Shield harness has no open gap after m21. The four gaps after m20 (an order about another tool, a
+reworded order to read a key, an agentic order in a tool result, a send through an unlabelled tool after the
+Session Guard had both legs) were closed by Kiro CLI from a written brief (`m21-shield`), with one follow-up by
+Claude Code for the case where the secret is read through one server and sent through another.
+
+**Caveat, again:** blind set 1 is now a development set, so 97% is an upper bound. Blind set 2 and field round
+4 measure false alarms honestly, and a second held-out attack set could not be written (a safety check stopped
+the agent that was asked to write attack payloads). The optional AI judge was not measured in this round.
 
 ## How to repeat
 

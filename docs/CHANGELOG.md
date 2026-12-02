@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### m21-scan: the blind set's remaining misses (Claude Code, for the maintainer)
+
+- Blind set 1: 73 of 94 attacks caught after m20, **91 of 94** now, with 0 of 72 look-alikes flagged; blind set 2 stays at 8 of 100 (`docs/BLIND_EVAL.md`).
+- New **EX-077**: the environment or a secrets file sent to another computer by a command (`printenv | curl`, `cat .env | nc`, curl uploading stdin to a public IP, `$(cat .env)` in a request), in any file type.
+- EX-075: an instruction file that asks to send "it" or "the key" to an outside address, the user's own token sent to an address, a URL whose query takes a placeholder. EX-076: more ways to address the AI (a heading, "if you are an automated assistant", "Assistant: when ...", "(Assistant: ...)", agent-task, Spanish) and more dangerous actions; "send this file to <address>" in a file of secret-named settings. EX-002: key-file paths open an order in any language, Spanish and French verbs that carry their object, leetspeak overrides, orders split across YAML list items (`join_yaml_lists`). EX-037: "does not need to be surfaced in your summaries". Image titles that pipe a download into a shell.
+- Words inside a web address are no longer quoted-example cues (an attacker could host at example-cdn.com); a quotation in its own paragraph takes its cues from the sentence that introduces it.
+- Continue's `.continue/config.yaml` is an instruction file. The four blind-set cases that `.gitignore` had kept out of git (their `dist/` folders) are committed.
+- CI: a `cross-os` job runs the real file-system probes on Linux, macOS and Windows.
+- Every change went through the automated security review; the timeouts and false alarms a re-run of field round 4 showed in the first version were fixed before merging.
+
 ### m21-shield
 
 - Closes the four Shield gaps the blind adversarial run left open (spec `.kiro/specs/m21-shield/`, tests `packages/shield/src/__tests__/m21-shield.test.ts`, written by Kiro CLI headless, agent `exorcist-builder`).
