@@ -18,14 +18,14 @@ Each row can be run, and each has an expected result. "Web" rows use the live si
 | Scenario | How to run it | What Exorcist 98 does | Expected result |
 |---|---|---|---|
 | Haunted Repo scan (web) | the first link above | Runs the real scanner on 22 defanged attack files | Verdict: POSSESSED, with the line and quoted text for every finding |
-| Haunted Repo scan (terminal) | `node packages/cli/dist/index.mjs scan fixtures/haunted-repo` | Same scan, offline | Exit code 1, <!--f:hauntedRepoFindings-->47<!--/f--> threats, "Verdict: POSSESSED" |
+| Haunted Repo scan (terminal) | `node packages/cli/dist/index.mjs scan fixtures/haunted-repo` | Same scan, offline | Exit code 1, <!--f:hauntedRepoFindings-->48<!--/f--> threats, "Verdict: POSSESSED" |
 | A clean folder | `node packages/cli/dist/index.mjs scan <an empty or ordinary folder>` | Finds nothing to report | Exit code 0, "Verdict: CLEAN" |
 | This repository's own README | `node packages/cli/dist/index.mjs scan README.md` | A test fails the build if our own README is flagged | "Verdict: CLEAN" |
 | Rug pull (web) | the second link above | Replays one attack through the real Shield engine and once without it | "Result: compromised." without the Shield, "Result: protected." with it |
 | Rug pull (real processes) | `node scripts/demo-rug-pull.mjs` | Pins the tool, sees its description change, hides it, refuses the call | The tool list loses `read_note`; a critical EX-006 alert with a diff; "calls received by the real server: 1 (only the first one)" |
 | Lethal Trifecta (web) | the third link above | Tracks one session across three servers | The outgoing message is held, with EX-027 named |
 | The published packages work | `node scripts/published-shape.mjs` | Packs the CLI and the MCP server, installs the tarballs in an empty folder and checks them | Six `PASS` lines and "The published shape works." |
-| The whole test suite | `pnpm vitest run` | Runs every test, including the checks above | <!--f:tests-->3,831<!--/f--> tests pass |
+| The whole test suite | `pnpm vitest run` | Runs every test, including the checks above | <!--f:tests-->4,042<!--/f--> tests pass |
 If your shell sets `PYTHONSTARTUP`, the Shield refuses to start the demo server (EX-025, a program-loader variable). Unset it for that run.
 ## Where to look for each judging question
 | Question | Where to look |

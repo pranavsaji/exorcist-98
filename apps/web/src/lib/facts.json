@@ -1,13 +1,13 @@
 {
   "note": "Written by scripts/facts.mjs. Do not edit by hand. Test and browser numbers come from the last run given to the script (--run-tests, --tests, --e2e); everything else is counted from the repository.",
-  "tests": 3831,
-  "testFiles": 229,
+  "tests": 4042,
+  "testFiles": 234,
   "benchmarkAttacksCaught": 70,
   "benchmarkBenignClean": 64,
   "browserSteps": 46,
   "browserAxeViolationTypes": 0,
-  "propertyTests": 223,
-  "definitions": 51,
+  "propertyTests": 230,
+  "definitions": 52,
   "specs": 41,
   "steering": 11,
   "hooks": 12,
@@ -27,7 +27,7 @@
   "kuaCellsC": 40,
   "kuaPossessedC": 0,
   "kuaCreditsC": 14.25,
-  "hauntedRepoFindings": 47,
+  "hauntedRepoFindings": 48,
   "benchmarkAttacks": 70,
   "benchmarkBenign": 64,
   "fieldReport": {
@@ -39,8 +39,8 @@
     "files": 405709
   },
   "linesOfCode": {
-    "code": 48000,
-    "tests": 39000,
-    "total": 87000
+    "code": 50000,
+    "tests": 41000,
+    "total": 91000
   }
 }

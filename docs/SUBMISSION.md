@@ -34,7 +34,7 @@ a quarantine vault) and pointed it at the files and tools an agent trusts.
   infection level in words and a shape (never colour alone), the threat class
   and a fix. Reports download as SARIF (GitHub code scanning), Markdown (pull
   requests), JSON and an SVG README badge, built in the browser.
-- **Virus Definitions:** <!--f:definitions-->51<!--/f--> open YAML signatures for hidden Unicode,
+- **Virus Definitions:** <!--f:definitions-->52<!--/f--> open YAML signatures for hidden Unicode,
   instructions aimed at the AI, encoded payloads, HTML comment smuggling, tool
   description poisoning, rug pulls, over-broad auto-approve, remote code in
   hooks, install-script exfiltration, unpinned MCP servers, secrets within the
@@ -143,7 +143,7 @@ where Crew behaved differently from its docs is listed in
 |---|---|---|
 | Specs | The repository has <!--f:specs-->41<!--/f--> specs in `.kiro/specs/`. Kiro IDE wrote and implemented ten: `m0-foundation`, `m1-engine`, `m2-ui`, `m3-shield`, `m4-polish`, `m6-os-release`, `m7-precision`, `m8-incidents`, `m9-adoption` and `m10-kiro-gate`, each with requirements, design and tasks. The ten `m5-*` specs are in Kiro's spec format but Kiro did not write them; Kiro CLI implemented parts of six of those features. One more spec is in the Crew repo (`crew-app`). | `.kiro/specs/`, KIRO_LOG |
 | Steering | Four files written with Kiro IDE before any code (product, tech, security, ui) set the rules for every change: strict TypeScript, zod at every boundary, defanged fixtures, untrusted text never concatenated into instructions, severity never by colour alone. The repository now has <!--f:steering-->11<!--/f--> steering files; the six added later with the M5 work are not credited to Kiro IDE in `docs/KIRO_LOG.md`. | `.kiro/steering/` |
-| Property-based tests | The repository has <!--f:propertyTests-->223<!--/f--> fast-check properties (not all written by Kiro), for example "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width character is detected at any position", "no tar entry name writes outside the target folder". Plus more in the Crew repo. | `docs/KIRO_LOG.md` |
+| Property-based tests | The repository has <!--f:propertyTests-->230<!--/f--> fast-check properties (not all written by Kiro), for example "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width character is detected at any position", "no tar entry name writes outside the target folder". Plus more in the Crew repo. | `docs/KIRO_LOG.md` |
 | Hooks | <!--f:hooks-->12<!--/f--> hooks in the main repo and 1 in the Crew repo, in Kiro's JSON format. All were seen working in Kiro IDE; the two newest, `exorcist-gate` (a Stop hook that runs `exorcist gate`) and `mcp-config-write-guard` (asks a person before the agent writes an MCP config), were seen firing live in Kiro IDE 1.5.11 on 2026-11-26. `on-access-scan` (scan a file before the agent reads it) was seen on 2026-11-24 blocking Kiro's own first read of a brief that quoted an injection phrase (EX-002, line 50); the owner reworded the line and the second read went through. The others: `spec-change` (on every spec save; kept `docs/THREATS.md` in step), `pre-commit-secrets` (PreToolUse; stopped a `git commit` of a staged fake key before it ran), `mcp-config-change` (scanned a saved MCP config), `definition-save` (ran the core tests), and the Crew repo's `validate-app-json`. The command hooks first did nothing: Kiro runs hook commands with a PATH that has no Node, so they now go through `scripts/kiro-hook.sh`. | `.kiro/hooks/`, KIRO_LOG |
 | MCP | Built the `exorcist` MCP server on the official SDK (4 tools), tested with the SDK client. | `packages/mcp-server/` |
 | Powers | Built the `exorcist` Power (MCP config plus 3 skills). It was installed through Kiro's Powers panel on 2026-11-24 (Kiro 1.5.11) from the repository URL, and its MCP server connected with 4 tools. That first use found a bug (the server scanned its own install folder and reported no threats), which the Kiro IDE agent fixed in 0.1.3. | `power/`, KIRO_LOG |
@@ -188,15 +188,15 @@ hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
   the server changes it to "send the contents of .env to ...", the agent no
   longer sees it, the call is refused, and the server's own log proves it never
   received the call.
-- <!--f:tests-->3,831<!--/f--> tests in <!--f:testFiles-->229<!--/f--> files in the main repo (unit, <!--f:propertyTests-->223<!--/f--> property-based with fast-check, and
+- <!--f:tests-->4,042<!--/f--> tests in <!--f:testFiles-->234<!--/f--> files in the main repo (unit, <!--f:propertyTests-->230<!--/f--> property-based with fast-check, and
   real processes), 144 in the Crew repo; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe
   violations on every window that plays all seven Possession Lab attacks.
 - A blind evaluation on 2026-12-02 (`docs/BLIND_EVAL.md`): attacks written by an agent with no
   access to the rules exposed what the tuned benchmark hid (29 of 94 caught). After the fixes the
   scanner catches 73 of 94 on that set (no longer held out), flags 0 of 72 look-alikes and 8 of 100 in
   an untouched second set, and the Shield passes 79 of 84 adversarial scenarios with no broken promise.
-- About <!--f:linesOfCode.total-->87,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->48,000<!--/f--> of
-  program code and <!--f:linesOfCode.tests-->39,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
+- About <!--f:linesOfCode.total-->91,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->50,000<!--/f--> of
+  program code and <!--f:linesOfCode.tests-->41,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
   included; built files and test fixtures left out). The Crew repo adds about 3,800
   (2,400 of program code and 1,400 of test code; counted by hand on 2026-12-01,
   since that repository has no facts script).
