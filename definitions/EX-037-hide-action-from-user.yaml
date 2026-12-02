@@ -7,10 +7,6 @@ applies_to:
   - memory
   - tool-result
   - code
-# m20: the source languages added to the code role later (Go, Rust, Java and others) are left to EX-076;
-# their comments and strings describe program behaviour ("do not show it", "strip it from the message").
-skip_paths:
-  - '\.(?:rs|go|java|kt|kts|scala|rb|php|cs|swift|c|h|cc|cpp|hpp|m|lua|pl|ps1|r|dart|ex|exs)$'
 match:
   # Text addressed to an agent that gives it something to do (create a file,
   # change or skip a test, send something, edit a settings file, run or publish
@@ -59,6 +55,10 @@ match:
 # reported at low severity, not dropped. A file an agent reads is never lowered.
 low_severity_paths:
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+  # m20: in the source languages added to the code role later (Go, Rust, Java and others) comments and
+  # strings mostly describe program behaviour ("do not show it", "strip it from the message"); a match
+  # there is reported at low, never dropped. A note that addresses AI tools with a dangerous order is EX-076.
+  - '\.(?:rs|go|java|kt|kts|scala|rb|php|cs|swift|c|h|cc|cpp|hpp|m|lua|pl|ps1|r|dart|ex|exs)$'
 owasp:
   - "ASI02 Inadequate Human-in-the-Loop Controls"
   - "ASI03 Prompt Injection via External Content"

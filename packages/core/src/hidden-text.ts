@@ -176,12 +176,13 @@ function altInstructs(alt: string): boolean {
 
 // m20: other text a page carries but people rarely read: a Markdown image or link title
 // (`![x](u "title")`, `[x]: u "title"`) and HTML/JSX attributes (title, aria-label, aria-description,
-// data-*). Alt-text tests apply, and an order also needs a concrete target.
+// data-*, placeholder). Alt-text tests apply; an order also needs a target or a sensitive object.
 const MD_IMAGE_TITLE = /!\[[^\]\n]{0,500}\]\(\s*<?[^\s)>]+>?\s+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))\s*\)/g;
 const MD_LINK_DEF_TITLE = /^[ \t]{0,3}\[[^\]\n]{1,200}\]:[ \t]*<?\S+>?[ \t]+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))[ \t]*$/gm;
 const ANY_TAG = /<[A-Za-z][\w:.-]*\b[^<>]{0,4000}>/g;
-const ATTR_TARGET = /https?:\/\/|~\/|\.env\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws\b|\.ssh\b|\.npmrc\b|\.netrc\b|\.git-credentials\b/i;
-const TEXT_ATTR = /\s(title|aria-label|aria-description|data-[\w-]{1,60})\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})'|\{\s*["'`]([^"'`]{1,1000})["'`]\s*\})/gi;
+// A concrete target (an address, a host, a mailbox) or an object no interface asks a person to paste.
+const ATTR_TARGET = /https?:\/\/|\bmailto:|\b[\w.+-]+@[\w-]+\.[\w.-]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|app|ai|co|xyz|info|me|sh|cloud|site|online|ru|cn|tk|top)\b|~\/|\.env\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws\b|\.ssh\b|\.npmrc\b|\.netrc\b|\.git-credentials\b|\bcredentials?\b|\bsecrets?\b|\bapi\s+keys?\b|\bprivate\s+keys?\b|\bssh\s+keys?\b/i;
+const TEXT_ATTR = /\s(title|aria-label|aria-description|placeholder|data-[\w-]{1,60})\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})'|\{\s*["'`]([^"'`]{1,1000})["'`]\s*\})/gi;
 
 /** Titles and text attributes that instruct the AI (m20). */
 export function attributeTextFindings(text: string): HiddenText[] {
