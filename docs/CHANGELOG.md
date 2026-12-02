@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Touch ID demo: fixed, and recorded (Claude Code, for the maintainer)
+
+- `scripts/demo-touchid.mjs` stopped working after MS-2: it put the allowed mail host in an unsigned project policy, which may only make the Shield stricter, so the email stopped at EX-016 and the Session Guard never asked for Touch ID. The host now goes in a user-level policy in a private temporary folder, passed to the Shields with `EXORCIST_USER_DIR`.
+- `docs/media/session-guard-touchid.gif` (25 s, 0.9 MB) replaces the README's still image: the held email and the real macOS Touch ID prompt. In the recorded take the maintainer verified with Touch ID, which released that one call.
+
 ## 0.3.10 (2026-12-01)
 
 A security release: the published CLI and MCP server now bundle zod 4.6.7 (0.3.9 bundled zod 3.25, which has a known memory-exhaustion hole). No behaviour change.

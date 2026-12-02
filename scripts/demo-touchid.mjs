@@ -53,8 +53,13 @@ writeFileSync(join(project, '.env'), envFile);
 // Shields in one agent session share facts through the state folder; one key ties them together.
 const SESSION = `p${process.pid}-touchid`;
 const MAIL_HOST = 'mail.allowed.example.invalid';
-writeFileSync(join(dir, 'policy.json'), `${JSON.stringify({ allowedHosts: [MAIL_HOST], sessionRelease: 'os', notify: false }, null, 2)}\n`);
-const env = { ...process.env, EXORCIST_NOTIFY: '0', EXORCIST_SESSION: SESSION };
+// The allowed host goes in a user-level policy, in a private temporary folder: an unsigned project
+// policy may only make the Shield stricter, so a host it allows is ignored (MS-2) and the mail call
+// would stop at EX-016 before the Session Guard. Your own user-level folder is not touched.
+const userDir = join(work, 'user-config');
+mkdirSync(userDir, { recursive: true, mode: 0o700 });
+writeFileSync(join(userDir, 'policy.json'), `${JSON.stringify({ allowedHosts: [MAIL_HOST], sessionRelease: 'os', notify: false }, null, 2)}\n`);
+const env = { ...process.env, EXORCIST_NOTIFY: '0', EXORCIST_SESSION: SESSION, EXORCIST_USER_DIR: userDir };
 delete env.EXORCIST_OS_AUTH;
 delete env.VITEST;
 delete env.CI;
@@ -107,6 +112,7 @@ try {
   say('A temporary project with a fake .env was made. Nothing real is in it.');
   say(`  project: ${project}`);
   say(`  state:   ${dir}`);
+  say(`  user-level policy (temporary, allows ${MAIL_HOST}): ${join(userDir, 'policy.json')}`);
   say('\nTo watch this live in a browser (read-only), open another terminal and run:');
   say(`  node ${bundle} console --dir ${dir}`);
   await pause(1500);

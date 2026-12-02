@@ -20,12 +20,9 @@ Exorcist 98 scans a repository for hidden instructions and risky agent settings,
 - **In the browser, nothing to install:** **[exorcist-98.vercel.app](https://exorcist-98.vercel.app)**, then click *Scan the Haunted Repo*. Or watch [a trusted tool turn bad and get blocked](https://exorcist-98.vercel.app/?demo=rug-pull), or [the Lethal Trifecta demo](https://exorcist-98.vercel.app/?demo=trifecta).
 - **On your own project:** `npx -y @exorcist-98/cli scan .`
 
-<!-- PLACEHOLDER FOR THE OWNER: record a short GIF of `node scripts/demo-touchid.mjs` on a Mac, with the
-     Touch ID prompt open and the call held, and save it as docs/media/session-guard-touchid.gif.
-     Then replace the image below with ![...](docs/media/session-guard-touchid.gif). -->
-![The Shield console while the Session Guard holds a message after a GitHub issue and a .env read](docs/media/shield-console-desktop.png)
+![node scripts/demo-touchid.mjs on a Mac: after a GitHub issue and a .env read, the Session Guard holds the email and macOS asks for Touch ID](docs/media/session-guard-touchid.gif)
 
-*The Shield console during the Lethal Trifecta demo: an outgoing message is held after an issue and a `.env` read. The Touch ID prompt itself is not in this image, and this capture was taken with terminal release. A GIF with the prompt open is still to be recorded.*
+*`node scripts/demo-touchid.mjs` on a Mac (2026-12-01, real time). After an untrusted GitHub issue and a `.env` read, the email that would complete the lethal trifecta is held, and macOS shows its own Touch ID prompt. In this take the maintainer verified with Touch ID, which released that one call only. Cancel, or no answer within 60 seconds, refuses it and nothing is sent.*
 
 ## What it protects you from
 
