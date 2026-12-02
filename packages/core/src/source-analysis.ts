@@ -242,6 +242,14 @@ export function shellExfil(text: string): { secret: SourceHit; send: SourceHit }
   return null;
 }
 
+/** Sources that are secrets in any context: the whole environment or a credentials file (not `.env`, not one variable). */
+const STRONG_SOURCES = new Set(['.npmrc', '~/.aws', '~/.ssh', 'a private key file', 'a credentials file', 'the whole of process.env', 'the whole of os.environ', 'the whole environment']);
+export const isStrongSource = (h: SourceHit | null | undefined): boolean => h !== null && h !== undefined && STRONG_SOURCES.has(h.label);
+/** Code that writes a file (JS, Python or shell): the first half of a hand-off through a file. */
+export const WRITES_FILE = /\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|copyFileSync|copyFile|renameSync|write_text|write_bytes)\s*\(|\bopen\s*\([^)\n]*['"][wax]b?\+?['"]|\bshutil\.copy|(?:^|[^<>&0-9-])>{1,2}\s*[^\s&>|=)]|\btee\s|\b(?:cp|mv|install)\s+\S+\s+\S/m;
+/** Code that reads a file: the second half (JS, Python or shell; curl -d @file reads one too). */
+export const READS_FILE = /\b(?:readFileSync|readFile|createReadStream|readTextFile|read_text|read_bytes)\s*\(|\bopen\s*\(|\bcat\s+\S|<\s*[^\s<(]|\s(?:-d|--data(?:-binary|-raw)?|-F|--form|-T|--upload-file)(?:=|\s+)['"]?@?[^\s'"@-]|--post-file/;
+
 /** Calls that read a file: a secret path in a string counts only in a file that reads files or runs commands. */
 const JS_READ_CALL = /\b(?:readFileSync|readFile|createReadStream|openSync|readSync|copyFileSync|copyFile|readdirSync|loadEnvFile|readTextFile|readTextFileSync)\s*\(|\bBun\s*\.\s*file\s*\(|\bfs\s*\.\s*promises\b|\bconfig\s*\(\s*\{\s*path\b/;
 
@@ -283,6 +291,12 @@ function analyzeLines(text: string): SourceAnalysis {
   if (!secret && ENV_USE.test(text)) {
     const at = lines.findIndex((l) => /\bdotenv\b/.test(l));
     if (at >= 0) secret = { line: at + 1, label: 'values loaded from .env (dotenv)' };
+  }
+  // An entry file can be JavaScript under any name (`node x.txt`): the whole-env and URL shapes too.
+  if (!secret && /\bprocess\s*\.\s*env\b/.test(text)) {
+    const at = wholeEnvSerialized(stripJs(text).code);
+    if (at !== null) secret = { line: lineOf(text, at), label: 'the whole of process.env' };
+    else { const m = JS_SECRET_IN_URL.exec(text); if (m) secret = { line: lineOf(text, m.index), label: 'a credential variable put into a URL' }; }
   }
   let send = lineHit(lines, SEND_LINE_PATTERNS);
   // m20-config: the environment or a credential file sent by one shell line.
@@ -350,7 +364,12 @@ export function scriptCandidates(rel: string): string[] {
   return [...new Set([base, ...JS_EXTS.map((e) => base + e), ...['index.js', 'index.mjs', 'index.cjs', 'index.ts'].map((i) => posix.join(base, i))])];
 }
 
-const DATA_FILE = /\.(?:json|jsonc|json5|md|markdown|txt|ya?ml|toml|lock|csv|svg|html?)$/i;
+/**
+ * JSON loaded by an import (`require('../package.json')`, `import x from './x.json'`) is data: Node parses
+ * it and runs nothing. Only an imported JSON file is skipped; an entry file named on a command line is
+ * always read, whatever its extension (`node x.txt` runs x.txt as JavaScript).
+ */
+const DATA_IMPORT = /\.(?:json|jsonc|json5)$/i;
 export type Followed = { analysis: SourceAnalysis; files: string[]; exceeded: boolean; unreadable: string[] };
 /**
  * Read `entry` and every local file it imports, to MAX_CHAIN_DEPTH levels and MAX_CHAIN_FILES files.
@@ -374,7 +393,7 @@ export function followFiles(entries: readonly string[], fs: LocalFs): Followed {
     if (text === null) { unreadable.push(item.rel); continue; }
     files.push(item.rel);
     // A required JSON file (package.json, a config) is data: nothing in it runs (m20-config field false alarm).
-    if (DATA_FILE.test(item.rel)) continue;
+    if (item.depth > 0 && DATA_IMPORT.test(item.rel)) continue;
     const a = analyzeSource(text, kindOfFile(item.rel, text));
     const tag = (h: SourceHit | null): SourceHit | null => (h && !first.has(item.rel) ? { ...h, file: item.rel } : h);
     if (!analysis.secret && a.secret) analysis.secret = tag(a.secret);

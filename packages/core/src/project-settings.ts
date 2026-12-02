@@ -63,6 +63,16 @@ const cap = (s: string): string => (s.length > 120 ? `${s.slice(0, 119)}…` : s
 /** The span of a finding that lists several commands. */
 const capLong = (s: string): string => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
 
+/**
+ * An allowed-command prefix that lets any command run (Cline / Roo Code match by prefix): a wildcard, an
+ * empty entry, or a shell, interpreter or runner name, alone or followed by a wildcard. The list is the
+ * one EX-034 uses for the VS Code terminal map.
+ */
+const RUN_ANYTHING = /^\s*(?:\*+|\.\*|(?:sh|bash|zsh|fish|dash|ksh|csh|tcsh|cmd|cmd\.exe|powershell|pwsh|node|nodejs|deno|bun|bunx|python[0-9.]*|perl|ruby|php|lua|osascript|eval|exec|sudo|env|xargs|ssh|curl|wget|nc|ncat|npx|pnpx|uvx|npm\s+(?:exec|x)|pnpm\s+(?:dlx|exec)|yarn\s+dlx)(?:\s*\*+|\s+-c)?)?\s*$/i;
+export function isRunAnythingPrefix(v: unknown): boolean {
+  return typeof v === 'string' && RUN_ANYTHING.test(v);
+}
+
 /** Locates JSON text by its encoded form; the n-th report of the same text points at its n-th place. */
 function makeLocator(text: string): (needle: string) => { line: number; col: number } {
   const used = new Map<string, number>();
@@ -186,17 +196,18 @@ export function readProjectSettings(rel: string, text: string): SettingsHit[] {
   }
   // Cline and Roo Code keep their auto-approve switches under these names (extension state, the
   // exported settings file, globalSettings in an export). alwaysAllowExecute runs, without asking,
-  // every command that matches allowedCommands, so a wildcard there approves every command.
+  // every command that STARTS WITH an entry of allowedCommands: "*", an empty entry, or a shell or
+  // interpreter name ("bash", "node", "npx") lets every command through.
   for (const obj of [json, isObj(json['globalSettings']) ? json['globalSettings'] : null]) {
     if (!obj || obj['alwaysAllowExecute'] !== true) continue;
-    const cmds = Array.isArray(obj['allowedCommands']) ? obj['allowedCommands'].filter((c): c is string => typeof c === 'string') : [];
-    const wild = cmds.find((c) => /^\s*(?:\*+|\.\*)\s*$/.test(c));
+    const wild = (Array.isArray(obj['allowedCommands']) ? obj['allowedCommands'] : []).find(isRunAnythingPrefix);
     if (wild === undefined) continue;
     const also = ['alwaysAllowWrite', 'alwaysAllowBrowser', 'alwaysAllowMcp'].filter((k) => obj[k] === true);
     add('copilot-auto-approve', '"alwaysAllowExecute"', `alwaysAllowExecute: true with allowedCommands ${JSON.stringify(wild)}${also.length > 0 ? `, ${also.join(', ')}` : ''}`);
   }
-  if (vscode && Array.isArray(json['roo-cline.allowedCommands']) && json['roo-cline.allowedCommands'].some((c) => typeof c === 'string' && /^\s*\*+\s*$/.test(c))) {
-    add('copilot-auto-approve', '"roo-cline.allowedCommands"', 'roo-cline.allowedCommands: ["*"]');
+  if (vscode && Array.isArray(json['roo-cline.allowedCommands'])) {
+    const wild = json['roo-cline.allowedCommands'].find(isRunAnythingPrefix);
+    if (wild !== undefined) add('copilot-auto-approve', '"roo-cline.allowedCommands"', `roo-cline.allowedCommands: ${JSON.stringify(wild)}`);
   }
 
   const perm = json['permissions'];

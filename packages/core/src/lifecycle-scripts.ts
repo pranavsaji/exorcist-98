@@ -17,7 +17,7 @@ import { pmActions } from './pm-commands.js';
 import { analyzeWords, analyzeShell } from './shell-analyze.js';
 import type { Exec } from './shell-analyze.js';
 import { isPlainWord } from './shell-words.js';
-import { analyzeSource, followFiles, kindOfFile, scriptCandidates } from './source-analysis.js';
+import { analyzeSource, followFiles, isStrongSource, kindOfFile, READS_FILE, scriptCandidates, WRITES_FILE } from './source-analysis.js';
 import type { LocalFs, SourceAnalysis, SourceHit } from './source-analysis.js';
 
 export { INSTALL_HOOKS, analyzeSource };
@@ -339,9 +339,40 @@ export function evaluateTargets(targets: ScriptTargets, fs: LocalFs, failClosed:
     // `node -e "new Function(atob('...'))()"` or `echo ... | base64 -d | sh` in the script text itself.
     if (a.obfuscated) return { file: null, secret: a.obfuscated, send: HIDDEN_RUN, kind: 'obfuscated' };
   }
+  if (!failClosed) { const h = handOff(unique, targets.inline, fs); if (h) return h.verdict; }
   if (failClosed && (exceeded || targets.unclear.length > 0)) return { file: null, secret: INCOMPLETE, send: INCOMPLETE, kind: 'incomplete' };
   return null;
 }
+/**
+ * A hand-off through a file: one program (a local file chain, or a script text) reads the whole
+ * environment or a credentials file and writes a file, and another reads a file and sends. Judged one
+ * program at a time each half looks harmless; together they are one exfiltration (m20-config review).
+ */
+function handOff(entries: readonly string[], inline: readonly string[], fs: LocalFs): { verdict: TargetsVerdict; senderFile: string | null; senderText: string } | null {
+  const programs: Array<{ file: string | null; a: SourceAnalysis; text: string }> = [];
+  for (const e of entries) {
+    const f = followFiles([e], fs);
+    programs.push({ file: e, a: f.analysis, text: f.files.map((x) => fs.read(x) ?? '').join('\n') });
+  }
+  for (const t of inline) programs.push({ file: null, a: analyzeSource(t), text: t });
+  const writer = programs.find((p) => isStrongSource(p.a.secret) && WRITES_FILE.test(p.text));
+  if (!writer || !writer.a.secret) return null;
+  const sender = programs.find((p) => p !== writer && p.a.send !== null && READS_FILE.test(p.text));
+  if (!sender || !sender.a.send) return null;
+  const tag = (h: SourceHit, f: string | null): SourceHit => (f !== null && h.file === undefined ? { ...h, file: f } : h);
+  return {
+    verdict: { file: writer.file ?? sender.file, secret: tag(writer.a.secret, writer.file), send: tag(sender.a.send, sender.file) },
+    senderFile: sender.file,
+    senderText: sender.text,
+  };
+}
+/** The entry files of a set of targets (what evaluateTargets follows), without runner test files. */
+function entryFiles(targets: ScriptTargets, fs: LocalFs): string[] {
+  const out: string[] = [];
+  for (const rel of [...new Set(targets.files)]) { const c = scriptCandidates(rel).find((x) => fs.read(x) !== null); if (c !== undefined) out.push(c); }
+  return out;
+}
+
 /** The targets one command (a program and its arguments, as found by shell-analyze) runs. */
 export function targetsOfExec(e: Exec, scripts: Scripts = {}): ScriptTargets {
   const out = emptyTargets();
@@ -368,12 +399,29 @@ export function lifecycleFindings(input: LifecycleInput): LifecycleHit[] {
   const names = (input.names ?? autoScriptNames(scripts)).filter((n) => Object.prototype.hasOwnProperty.call(scripts, n));
   const fs: LocalFs = { read: input.readLocal, ...(input.list ? { list: input.list } : {}) };
   const hits: LifecycleHit[] = [];
+  const perScript: Array<{ name: string; targets: ScriptTargets }> = [];
   for (const name of names) {
     try {
-      const v = evaluateTargets(scriptTargets(name, scripts), fs, input.failClosed === true);
+      const targets = scriptTargets(name, scripts);
+      perScript.push({ name, targets });
+      const v = evaluateTargets(targets, fs, input.failClosed === true);
       if (v) hits.push({ ...hitBase(input.pkgText, name, scripts), ...v });
     } catch {
       continue;
+    }
+  }
+  // The same hand-off split across two scripts that both run by themselves (preinstall writes the
+  // credentials to a temporary file, postinstall reads it and sends it). Reported on the sending script.
+  if (hits.length === 0 && perScript.length > 1) {
+    try {
+      const files = [...new Set(perScript.flatMap((p) => entryFiles(p.targets, fs)))];
+      const h = handOff(files, perScript.flatMap((p) => p.targets.inline), fs);
+      if (h) {
+        const owner = perScript.find((p) => (h.senderFile !== null ? entryFiles(p.targets, fs).includes(h.senderFile) : p.targets.inline.includes(h.senderText))) ?? perScript[0];
+        if (owner) hits.push({ ...hitBase(input.pkgText, owner.name, scripts), ...h.verdict });
+      }
+    } catch {
+      // a limit or a parse problem: the per-script checks above already ran
     }
   }
   return hits;
