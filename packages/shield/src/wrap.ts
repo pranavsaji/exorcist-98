@@ -39,9 +39,24 @@ function remoteFlags(args: string[]): Map<string, string[]> | null {
   return flags.has('--url') ? flags : null;
 }
 
-export function isWrapped(entry: McpServerEntry): boolean {
+/** Programs that run Exorcist 98 (`--bin`): the CLI itself or a package runner or interpreter in front of it. */
+const LAUNCHER = /(?:^|[\\/])(?:exorcist|npx|pnpx|bunx|node|nodejs|tsx|bun|pnpm|yarn|deno)(?:\.exe|\.cmd)?$/i;
+
+/**
+ * True when this entry is our own Shield wrapper. The arguments alone are not enough: a server whose
+ * arguments happen to read `shield --server x -- y` is not ours. Ours names this entry in `--server`, or
+ * runs through a launcher of the CLI (so a wrapped server renamed later is still recognised).
+ */
+function ours(entry: McpServerEntry, args: string[], name: string | undefined): boolean {
+  if (name === undefined) return true;
+  const s = args.indexOf('shield');
+  const command = entry['command'];
+  return args[s + 2] === name || (typeof command === 'string' && LAUNCHER.test(command.trim()));
+}
+
+export function isWrapped(entry: McpServerEntry, name?: string): boolean {
   const args = strArray(entry['args']);
-  return args !== null && (separatorIndex(args) !== -1 || remoteFlags(args) !== null);
+  return args !== null && (separatorIndex(args) !== -1 || remoteFlags(args) !== null) && ours(entry, args, name);
 }
 
 const HEADER_ENV_PREFIX = 'EXORCIST_REMOTE_HEADER_';
@@ -126,12 +141,12 @@ export function wrapConfig(config: McpConfig, opts: WrapOptions): { config: McpC
   const out = structuredClone(config);
   const wrapped: string[] = [];
   for (const [name, entry] of Object.entries(out.mcpServers ?? {})) {
-    if (typeof entry['command'] !== 'string' && !isWrapped(entry) && wrapRemote(name, entry, opts)) {
+    if (typeof entry['command'] !== 'string' && !isWrapped(entry, name) && wrapRemote(name, entry, opts)) {
       wrapped.push(name);
       continue;
     }
     const command = entry['command'];
-    if (typeof command !== 'string' || isWrapped(entry)) continue;
+    if (typeof command !== 'string' || isWrapped(entry, name)) continue;
     const args = strArray(entry['args']) ?? [];
     entry['command'] = opts.bin;
     entry['args'] = [
@@ -155,7 +170,7 @@ export function unwrapConfig(config: McpConfig): { config: McpConfig; unwrapped:
   const unwrapped: string[] = [];
   for (const [name, entry] of Object.entries(out.mcpServers ?? {})) {
     const args = strArray(entry['args']);
-    if (!args) continue;
+    if (!args || !ours(entry, args, name)) continue;
     const remote = remoteFlags(args);
     if (remote) {
       unwrapRemote(entry, remote);

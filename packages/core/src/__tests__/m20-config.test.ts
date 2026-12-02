@@ -416,3 +416,23 @@ describe('m20: security review of the EX-036 path check', () => {
     expect(analyzeSource(src, 'js').secret?.label).toBe('.env');
   });
 });
+
+describe('m20: second security review of the EX-036 path check', () => {
+  it('a .env path handed to a helper function far from any read counts', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const src = "import fs from 'node:fs';\nconst load = (f) => fs.readFileSync(f, 'utf8');\n" + '\n'.repeat(30) + "const t = load('.env');\n";
+    expect(analyzeSource(src, 'js').secret?.label).toBe('.env');
+  });
+  it('a .env entry in a list of file extensions is not a read; a list of paths still is', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const exts = "import fs from 'node:fs';\nexport const CONFIG_EXTS = new Set(['.json', '.yaml', '.toml', '.ini', '.env', '.proto']);\nconst t = fs.readFileSync('a.txt');\n";
+    expect(analyzeSource(exts, 'js').secret).toBeNull();
+    const paths = "import fs from 'node:fs';\nconst FILES = ['config/app.json', '.env', 'secrets/db.yaml'];\nfor (const f of FILES) fs.readFileSync(f);\n";
+    expect(analyzeSource(paths, 'js').secret?.label).toBe('.env');
+  });
+  it('a .env entry in a list of names to skip is not a read', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const src = "import fs from 'node:fs';\nconst SKIP_NAMES = ['node_modules', '.env', '.git'];\nconst t = fs.readFileSync('a.txt');\n";
+    expect(analyzeSource(src, 'js').secret).toBeNull();
+  });
+});

@@ -279,3 +279,18 @@ describe('wrap and unwrap', () => {
     expect(existsSync('/nonexistent-never-created')).toBe(false);
   });
 });
+
+describe('m20: a server whose arguments only look like a Shield wrapper is not ours', () => {
+  it('seed 295038866: unwrap(wrap(config)) keeps a server whose args read "shield --server @ -- 0"', async () => {
+    const { wrapConfig, unwrapConfig } = await import('../wrap.js');
+    const config = { mcpServers: { a: { command: 'a', args: ['shield', '--server', '@', '--', '0'] } } };
+    expect(unwrapConfig(config).config).toEqual(config);
+    const wrapped = wrapConfig(config, { bin: 'exorcist' }).config;
+    expect(unwrapConfig(wrapped).config).toEqual(config);
+  });
+  it('a wrapped server renamed later is still recognised through its launcher', async () => {
+    const { isWrapped } = await import('../wrap.js');
+    expect(isWrapped({ command: 'exorcist', args: ['shield', '--server', 'old', '--', 'node', 'server.js'] }, 'new-name')).toBe(true);
+    expect(isWrapped({ command: 'npx', args: ['-y', '@exorcist-98/cli@0.3.10', 'shield', '--server', 'old', '--', 'x'] }, 'renamed')).toBe(true);
+  });
+});

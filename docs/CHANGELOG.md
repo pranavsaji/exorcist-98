@@ -13,6 +13,7 @@
   - Roles: HTML, MDX, reStructuredText, AsciiDoc and notebooks are docs; Go, Rust, JSX/TSX, Java and other languages are code; more agents' rule files are instructions.
 - **Shield:** 79 of 84 scenarios pass, 0 broken promises, 4 admitted gaps. Split canaries, padding (chunked scanning; over 1,000,000 characters is withheld), every content item and `resource_link`, escaped output in `exorcist alerts` and the Shield's stderr, pins and session facts kept in memory when their files are deleted, encoded or split credentials, base64 in tool texts, look-alike tool names, more destination forms, oversized lines answered with an error.
 - **Every change came through an automated security review** of its own commits; the bypasses it found (parser differentials, fail-open timeouts, negation cues an attacker controls, docker option parsing, npm short versions) were fixed before merging.
+- `exorcist unwrap` no longer strips a server whose arguments merely look like a Shield wrapper (`shield --server x -- y`) under another command: an entry is ours when its `--server` names it or it runs through a launcher of the CLI (found by the PBT-VLT-02 property, seed 295038866).
 - Tests: `m20-text`, `m20-config`, `m20-unicode`, `m20-shield` and `m20-shield-cli` test files. Fixtures: `fixtures/blind-eval/`, `fixtures/blind-eval-benign2/`, `fixtures/shield-eval/`.
 
 ### Lines of code in the submission (Claude Code, for the maintainer)

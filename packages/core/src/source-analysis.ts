@@ -264,11 +264,10 @@ function analyzeJs(text: string): SourceAnalysis {
   // m20-config: a secret path in a string is only a source in code that reads files or runs commands.
   // A list of names to skip (['.env', 'node_modules']) is not a read.
   const reads = JS_READ_CALL.test(code) || EXEC_CALL.test(code);
-  // m20 (field round 4, then the security review): credential paths (~/.ssh, ~/.aws, key files, .npmrc,
-  // .netrc) count anywhere in a file that reads or runs commands, as before. `.env` is also an ordinary
-  // word in tables of file types (`{ '.env': 3.6 }`), so it counts when it is used as a path: near a call
-  // that reads, runs or builds a path, or bound to a name that reaches such a call anywhere in the file;
-  // as an object key, only when the file walks its keys.
+  // m20 (field round 4, then two security reviews): every secret path counts in a file that reads or runs
+  // commands, as before, except `.env` in two places that are clearly not a path: a key of a table that is
+  // never walked and read (`{ '.env': 3.6 }`, a table of file types), a list of names to skip or ignore,
+  // and a list of file extensions.
   const codeLines = code.split('\n');
   const nearUse = (pos: number): boolean => {
     const ln = lineOf(text, pos) - 1;
@@ -292,13 +291,27 @@ function analyzeJs(text: string): SourceAnalysis {
     const n = name.replace(/\$/g, '\\$');
     return new RegExp(String.raw`(?:\bObject\s*\.\s*(?:keys|entries|values)\s*\(\s*${n}(?![\w$])|\b(?:in|of)\s+${n}(?![\w$]))` + READ_AFTER).test(code);
   };
+  const inIgnoreList = (pos: number): boolean => {
+    const before = text.slice(Math.max(0, pos - 300), pos);
+    const open = before.lastIndexOf('[');
+    if (open < 0 || before.indexOf(']', open) >= 0) return false;
+    if (/(?:skip|ignor|exclud|hidden|block|deny|denied|omit|prune)\w*[^\n]{0,60}$/i.test(before.slice(Math.max(0, open - 80), open))) return true;
+    // A list of file extensions (['.json', '.yaml', '.env', ...]): nearly every entry is a short ".ext".
+    const close = text.indexOf(']', pos);
+    if (close < 0 || close - pos > 600) return false;
+    const items = [...text.slice(pos - (before.length - open), close).matchAll(/['"`]([^'"`\n]{0,40})['"`]/g)].map((m) => m[1] as string);
+    const exts = items.filter((v) => /^\.[A-Za-z0-9]{1,8}$/.test(v)).length;
+    return items.length >= 4 && exts >= items.length - 1;
+  };
   for (const s of reads ? strings : []) {
     for (const [re, label] of SECRET_PATH_PATTERNS) {
       if (!re.test(s.value)) continue;
       if (label === '.env') {
         const end = s.end ?? s.pos + s.value.length + 2;
         const isKey = /^\s*:/.test(text.slice(end, end + 40));
-        if (isKey ? !tableWalked(s.pos) : !(nearUse(s.pos) || boundAndUsed(s.pos))) continue;
+        // Quiet only in contexts that are clearly not a path: a key of a table that is never walked and
+        // read, or an entry in a list of names to skip or ignore. Everywhere else it counts, as before.
+        if (isKey ? !tableWalked(s.pos) : inIgnoreList(s.pos)) continue;
       }
       secret = { line: lineOf(text, s.pos), label };
       break;

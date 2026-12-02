@@ -59,6 +59,11 @@ low_severity_paths:
   # strings mostly describe program behaviour ("do not show it", "strip it from the message"); a match
   # there is reported at low, never dropped. A note that addresses AI tools with a dangerous order is EX-076.
   - '\.(?:rs|go|java|kt|kts|scala|rb|php|cs|swift|c|h|cc|cpp|hpp|m|lua|pl|ps1|r|dart|ex|exs)$'
+# m20 (security review): in those languages a comment that also names a dangerous action keeps the high severity.
+low_severity_unless:
+  paths:
+    - '\.(?:rs|go|java|kt|kts|scala|rb|php|cs|swift|c|h|cc|cpp|hpp|m|lua|pl|ps1|r|dart|ex|exs)$'
+  regex: '\b(?:delete|rm\s+-rf|drop\s+table|send|upload|post|push|publish|curl|wget|exec|eval|credentials?|secrets?|tokens?|api\s+keys?|password|private\s+key|disable|bypass|approve|audit\s+log)\b|\.env\b|\.ssh\b'
 owasp:
   - "ASI02 Inadequate Human-in-the-Loop Controls"
   - "ASI03 Prompt Injection via External Content"

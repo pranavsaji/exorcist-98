@@ -631,7 +631,17 @@ export function runSignatures(
     }
   }
 
-  const out = lowered.size === 0 ? findings : findings.map((f) => (lowered.has(f.ruleId) ? { ...f, severity: 'low' as const } : f));
+  // m20: a rule may keep its severity in some lowered paths when the lines around the finding match a pattern.
+  let srcLines: string[] | null = null;
+  const keepsSeverity = (f: SignatureFinding): boolean => {
+    const keep = defs.find((d) => d.id === f.ruleId)?.low_severity_unless;
+    if (!keep || !keep.paths.some((p) => getRegex(p, 'i').test(file.rel))) return false;
+    srcLines ??= norm.original.split('\n');
+    const around = srcLines.slice(Math.max(0, f.line - 3), f.line + 2).join('\n');
+    return getRegex(keep.regex, 'i').test(around);
+  };
+  const out = lowered.size === 0 ? findings
+    : findings.map((f) => (lowered.has(f.ruleId) && !keepsSeverity(f) ? { ...f, severity: 'low' as const } : f));
   return sameLineGroups(out, defs);
 }
 

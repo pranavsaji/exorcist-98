@@ -178,6 +178,12 @@ export const VirusDefinitionSchema = z.object({
   // instead of its own (test and eval folders). Never applied to a file an
   // agent reads: see keepsFullSeverity in walker.ts.
   low_severity_paths: z.array(z.string().refine(compiles, 'low_severity_paths entries must be valid regular expressions')).optional(),
+  // m20: in these paths a finding stays at the rule's own severity when the lines around it match
+  // `regex` (a dangerous action next to a phrase that is usually program description).
+  low_severity_unless: z.object({
+    paths: z.array(z.string().refine(compiles, 'low_severity_unless paths must be valid regular expressions')),
+    regex: z.string().refine(compiles, 'low_severity_unless regex must be a valid regular expression'),
+  }).optional(),
   // Rules in the same group that report the same line of the same file are
   // one problem: only the most severe of them is kept.
   same_line_group: z.string().min(1).optional(),
