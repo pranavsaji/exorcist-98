@@ -1,13 +1,13 @@
 {
   "note": "Written by scripts/facts.mjs. Do not edit by hand. Test and browser numbers come from the last run given to the script (--run-tests, --tests, --e2e); everything else is counted from the repository.",
-  "tests": 4048,
-  "testFiles": 234,
+  "tests": 4109,
+  "testFiles": 237,
   "benchmarkAttacksCaught": 70,
   "benchmarkBenignClean": 64,
   "browserSteps": 46,
   "browserAxeViolationTypes": 0,
   "propertyTests": 230,
-  "definitions": 52,
+  "definitions": 53,
   "specs": 42,
   "steering": 11,
   "hooks": 12,
@@ -39,8 +39,8 @@
     "files": 405709
   },
   "linesOfCode": {
-    "code": 50000,
+    "code": 51000,
     "tests": 41000,
-    "total": 91000
+    "total": 92000
   }
 }

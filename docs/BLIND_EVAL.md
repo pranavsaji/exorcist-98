@@ -54,12 +54,13 @@ this set.
 
 ### Field round 4 (90 repositories, 61,737 files)
 
-| | Before (0.3.10) | After m20 |
-|---|---:|---:|
-| All findings | 385 | 176 |
-| High or critical | 72 | 33 |
-| Repositories with a high or critical finding | 18 | 10 |
-| Real attacks found | 0 | 0 |
+| | Before (0.3.10) | After m20 | After m21 |
+|---|---:|---:|---:|
+| All findings | 385 | 176 | 168 |
+| High or critical | 72 | 33 | 33 |
+| Repositories with a high or critical finding | 18 | 10 | 10 |
+| Checks that ran out of time | 1 | 8 | 0 |
+| Real attacks found | 0 | 0 | 0 |
 
 Triage of the 72 high or critical before: 6 worth a look (a committed Claude Code settings file that
 allows `node`, `find` and `awk` with any arguments and switches on every project MCP server; a skill
@@ -72,6 +73,12 @@ was not there before; the last false alarm it still showed (EX-036 on a version-
 `.env` was a key in a table of file types) was fixed after that run and checked on that repository,
 which is why the after column is one lower than the re-run's 177 and 34. The 33 that remain are the 6
 worth a look and correct matches on fixtures, fake tokens and project hooks.
+
+m21 was checked against the same 90 repositories three times. The first two runs showed what the new rules
+cost before they were fixed: checks that ran out of time on long documents (a look-behind run at every position),
+and false alarms on code (`agent:` object keys, `(claude: str)` parameters, `--host`). The after-m21 column is the
+third run, minus one EX-077 alert on a Go comment that was fixed after it and checked on that file: no new high or
+critical finding compared with m20, and no check that ran out of time.
 
 ### Shield harness (84 scenarios)
 
