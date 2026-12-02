@@ -67,12 +67,12 @@ describe('FF-1 the README opens with a moving picture', () => {
     expect(caption).toContain('Result: protected');
   });
 
-  it('FF-1.4 the Touch ID placeholder comment and the other image are still there, in order', () => {
-    const comment = README.indexOf('<!-- PLACEHOLDER FOR THE OWNER');
-    const image = README.indexOf('![The Shield console while the Session Guard holds a message');
-    expect(comment).toBeGreaterThan(0);
-    expect(README).toContain('docs/media/session-guard-touchid.gif');
-    expect(image).toBeGreaterThan(comment);
+  it('FF-1.4 the Touch ID recording replaced the placeholder: the GIF is shown, exists, and is small', () => {
+    expect(README).not.toContain('<!-- PLACEHOLDER FOR THE OWNER');
+    expect(README).toContain('](docs/media/session-guard-touchid.gif)');
+    const gif = join(ROOT, 'docs/media/session-guard-touchid.gif');
+    expect(existsSync(gif)).toBe(true);
+    expect(statSync(gif).size).toBeLessThan(5 * 1024 * 1024);
   });
 
   it('FF-1.5 the README stays short', () => {

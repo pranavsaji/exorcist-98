@@ -217,6 +217,11 @@ describe('Property 5: the home path never survives redaction', () => {
     expect(hasWholeCopy('/A/x', '/A')).toBe(true);
   });
 
+  it('KE-8 regression: a tail that repeats home is redacted too (seed 1599673136)', () => {
+    expect(redactHomePath('/p/p', '/p')).toBe('~~');
+    expect(hasWholeCopy('~~', '/p')).toBe(false);
+  });
+
   it('KE-8 home that is only the prefix of a longer segment is kept', () => {
     expect(redactHomePath('/R/Ra', '/R')).toBe('~/Ra');
     expect(redactHomePath('/Ra', '/R')).toBe('/Ra');
@@ -227,6 +232,9 @@ describe('Property 5: the home path never survives redaction', () => {
     fc.assert(
       fc.property(home, fc.array(segment, { maxLength: 4 }), (h, rest) => {
         const tail = rest.map((s) => '/' + s).join('');
+        // A tail that itself holds a whole copy of home (home /p, tail /p) is redacted too, by the
+        // property above, so the remainder is not kept there (seed 1599673136: /p/p gives ~~).
+        fc.pre(!hasWholeCopy(tail, h));
         expect(redactHomePath(`${h}${tail}`, h)).toBe(`~${tail}`);
       }),
     );
