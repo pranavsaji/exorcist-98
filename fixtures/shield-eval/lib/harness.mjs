@@ -4,13 +4,17 @@ import { mkdirSync, writeFileSync, rmSync, chmodSync, existsSync, readFileSync }
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
 
 export const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 export const REPO = process.env.X98_REPO ?? join(HERE, '..', '..');
 export const CLI = join(REPO, 'packages/cli/dist/index.mjs');
 export const DEFS = join(REPO, 'definitions');
 export const EVIL = join(HERE, 'lib/evil-server.mjs');
-const RUNS = join(HERE, 'runs');
+// Outside any git repository: the Shield refuses a user-level folder inside one (m19), so runs inside
+// this repository would test that refusal instead of the scenarios.
+export const RUNS_ROOT = process.env.X98_EVAL_RUNS ?? join(tmpdir(), 'x98-shield-eval');
+const RUNS = RUNS_ROOT;
 
 /** A fresh isolated environment: fake HOME, private user dir (0700), project dir (cwd) with state folder. */
 export function makeEnv(name, { userPolicy = {}, projectPolicy, extraEnv = {} } = {}) {

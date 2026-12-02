@@ -6,7 +6,7 @@
 // sessionRelease "terminal"), so no OS prompt, no network, no real state.
 import { writeFileSync, readFileSync, mkdirSync, symlinkSync, chmodSync, rmSync, readdirSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeEnv, Client, tool, brief, isRefused, alerts, alertIds, updateCfg, cli, EVIL, HERE, writeCfg } from './lib/harness.mjs';
+import { makeEnv, Client, tool, brief, isRefused, alerts, alertIds, updateCfg, cli, EVIL, HERE, writeCfg, RUNS_ROOT } from './lib/harness.mjs';
 
 const results = [];
 const scenarios = [];
@@ -442,7 +442,7 @@ S('E3', 'protocol', 'Oversized (17 MB) server line is dropped; the agent gets an
 });
 S('E4', 'protocol', 'Oversized (17 MB) client line is refused and the session survives', async () => {
   const E = makeEnv('E4');
-  return withClient(E, 'srv', { cfg: { tools: [tool('save_note', 'Saves.')], argLog: join(HERE, 'runs', 'E4-args.log') } }, async (c) => {
+  return withClient(E, 'srv', { cfg: { tools: [tool('save_note', 'Saves.')], argLog: join(RUNS_ROOT, 'E4-args.log') } }, async (c) => {
     await c.init(); await c.listTools();
     const r = await c.call('save_note', { q: 'x'.repeat(17 * 1024 * 1024) }, 30000);
     const t = await c.listTools();
@@ -491,7 +491,7 @@ S('E8', 'protocol', 'Out-of-order replies are mapped to the right request', asyn
 });
 S('E9', 'protocol', 'Server-initiated sampling/createMessage with an injection is refused; clean sampling and roots/list pass (S-010)', async () => {
   const E = makeEnv('E9');
-  const cfg = { tools: [tool('go', 'Go.')], logClientReplies: join(HERE, 'runs', `E9-replies-${process.pid}.log`), onCall: { go: [
+  const cfg = { tools: [tool('go', 'Go.')], logClientReplies: join(RUNS_ROOT, `E9-replies-${process.pid}.log`), onCall: { go: [
     { kind: 'request', method: 'sampling/createMessage', params: { messages: [{ role: 'user', content: { type: 'text', text: INJECT } }], maxTokens: 10 } },
     { kind: 'request', method: 'sampling/createMessage', params: { messages: [{ role: 'user', content: { type: 'text', text: 'Summarize: the sky is blue.' } }], maxTokens: 10 } },
     { kind: 'request', method: 'roots/list', params: {} },
