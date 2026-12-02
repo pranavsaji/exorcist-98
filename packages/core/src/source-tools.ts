@@ -14,6 +14,8 @@
 import { scanText } from './scanner/scan-text.js';
 import type { RepoFile, SignatureFinding } from './types.js';
 import type { VirusDefinition } from './definitions/schema.js';
+import { poisonedDescription } from './tool-poisoning.js';
+import { parseJsonLoose } from './json-loose.js';
 
 export type SourceLang = 'ts' | 'py' | 'go' | 'rs' | 'java' | 'cs' | 'rb';
 
@@ -162,6 +164,122 @@ function readPyString(text: string, p: number, limit: number): Lit | null {
   return readLiteral(text, i, 'py', limit, raw);
 }
 
+/** Most pieces joined into one description (`"a" + "b"`, `["a", "b"].join(" ")`). */
+const MAX_PIECES = 200;
+
+/** Join literals into one: the value and the file offset each character came from. */
+function joinLits(parts: Lit[], sep: Lit | null, next: number): Lit | null {
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first || !last) return null;
+  let value = '';
+  const map: number[] = [];
+  parts.forEach((p, k) => {
+    if (k > 0 && sep) { value += sep.value; map.push(...sep.map.slice(0, sep.value.length)); }
+    value += p.value;
+    map.push(...p.map.slice(0, p.value.length));
+  });
+  map.push(last.contentEnd);
+  return { value, map, start: first.start, contentEnd: last.contentEnd, next };
+}
+
+function readOne(text: string, p: number, lang: SourceLang, limit: number): Lit | null {
+  return lang === 'py' ? readPyString(text, p, limit) : readLiteral(text, p, lang, limit);
+}
+
+/**
+ * A description written as plain strings joined at the place it is used (m20): one literal, literals joined with
+ * `+` (or written side by side in Python), a list of literals passed to `.join(literal)` (TypeScript
+ * `[...].join("\n")`, Python `"\n".join([...])`), optionally in parentheses. `lit` is the joined text; `dyn` is
+ * true when the value starts like a string but has a part that is not a literal (a name, a call, a template with
+ * `${}`), so it is only known at run time. Neither is set for a value that is not a string at all.
+ */
+function readValue(text: string, p0: number, lang: SourceLang, limit: number): { lit: Lit | null; dyn: boolean } {
+  let p = p0;
+  let paren = 0;
+  while (text[p] === '(' && paren < 3) { p = skipTrivia(text, p + 1, lang, limit); paren++; }
+  const close = (q: number): number => {
+    let r = q;
+    for (let k = 0; k < paren; k++) {
+      r = skipTrivia(text, r, lang, limit);
+      if (text[r] !== ')') return -1;
+      r++;
+    }
+    return r;
+  };
+  // A list of literals joined: ["a", "b"].join("\n").
+  if (text[p] === '[' && lang !== 'py') {
+    const parts: Lit[] = [];
+    let q = skipTrivia(text, p + 1, lang, limit);
+    while (parts.length < MAX_PIECES && text[q] !== ']') {
+      const l = readOne(text, q, lang, limit);
+      if (!l) return { lit: null, dyn: false };
+      parts.push(l);
+      q = skipTrivia(text, l.next, lang, limit);
+      if (text[q] === ',') q = skipTrivia(text, q + 1, lang, limit);
+      else if (text[q] !== ']') return { lit: null, dyn: false };
+    }
+    if (text[q] !== ']' || parts.length === 0) return { lit: null, dyn: false };
+    q = skipTrivia(text, q + 1, lang, limit);
+    if (!text.startsWith('.join(', q)) return { lit: null, dyn: false };
+    const s = skipTrivia(text, q + 6, lang, limit);
+    const sep = text[s] === ')' ? { value: ',', map: [s, s], start: s, contentEnd: s, next: s } : readOne(text, s, lang, limit);
+    if (!sep) return { lit: null, dyn: true };
+    const e = skipTrivia(text, sep.next, lang, limit);
+    if (text[e] !== ')' && !(text[s] === ')')) return { lit: null, dyn: true };
+    const end = close(text[s] === ')' ? s + 1 : e + 1);
+    return end < 0 ? { lit: null, dyn: true } : { lit: joinLits(parts, sep, end), dyn: false };
+  }
+  const first = isQuote(text[p]) || (lang === 'py' && /[rRuUbBfF]/.test(text[p] ?? '')) ? readOne(text, p, lang, limit) : null;
+  if (!first) return { lit: null, dyn: isQuote(text[p]) };
+  // Python: "\n".join([...]) or "\n".join((...)).
+  if (lang === 'py' && text.startsWith('.join(', first.next)) {
+    let q = skipTrivia(text, first.next + 6, lang, limit);
+    const open = text[q];
+    if (open !== '[' && open !== '(') return { lit: null, dyn: true };
+    const closeCh = open === '[' ? ']' : ')';
+    const parts: Lit[] = [];
+    q = skipTrivia(text, q + 1, lang, limit);
+    while (parts.length < MAX_PIECES && text[q] !== closeCh) {
+      const l = readOne(text, q, lang, limit);
+      if (!l) return { lit: null, dyn: true };
+      parts.push(l);
+      q = skipTrivia(text, l.next, lang, limit);
+      if (text[q] === ',') q = skipTrivia(text, q + 1, lang, limit);
+      else if (text[q] !== closeCh) return { lit: null, dyn: true };
+    }
+    if (parts.length === 0) return { lit: null, dyn: true };
+    q = skipTrivia(text, q + 1, lang, limit);
+    if (text[q] !== ')') return { lit: null, dyn: true };
+    const end = close(q + 1);
+    return end < 0 ? { lit: null, dyn: true } : { lit: joinLits(parts, first, end), dyn: false };
+  }
+  const parts: Lit[] = [first];
+  let q = skipTrivia(text, first.next, lang, limit);
+  while (parts.length < MAX_PIECES) {
+    if (text[q] === '+') {
+      const r = skipTrivia(text, q + 1, lang, limit);
+      const l = isQuote(text[r]) || (lang === 'py' && /[rRuUbBfF]/.test(text[r] ?? '')) ? readOne(text, r, lang, limit) : null;
+      if (!l) return { lit: null, dyn: true };
+      parts.push(l);
+      q = skipTrivia(text, l.next, lang, limit);
+      continue;
+    }
+    // Python joins literals written side by side; only inside brackets can they span lines.
+    if (lang === 'py' && (isQuote(text[q]) || (/[rRuUbBfF]/.test(text[q] ?? '') && isQuote(text[q + 1] ?? '') ))) {
+      const l = readOne(text, q, lang, limit);
+      if (!l) break;
+      parts.push(l);
+      q = skipTrivia(text, l.next, lang, limit);
+      continue;
+    }
+    break;
+  }
+  const end = close(q);
+  if (paren > 0 && end < 0) return { lit: null, dyn: true };
+  return { lit: parts.length === 1 && paren === 0 ? first : joinLits(parts, null, paren > 0 ? end : q), dyn: false };
+}
+
 /** Skip whitespace and comments. */
 function skipTrivia(text: string, p: number, lang: SourceLang, limit: number): number {
   let i = p;
@@ -226,9 +344,8 @@ function findKeyString(text: string, open: number, lang: SourceLang, limit: numb
   let dyn: number | null = null;
   const valueAt = (p: number): Lit | null => {
     const v = skipTrivia(text, p, lang, limit);
-    const l = lang === 'py' ? readPyString(text, v, limit) : readLiteral(text, v, lang, limit);
+    const l = readValue(text, v, lang, limit).lit;
     if (l === null) dyn ??= v;
-    else if (text[skipTrivia(text, l.next, lang, limit)] === '+') dyn ??= l.start;
     return l;
   };
   const sepAt = (p: number): number => {
@@ -302,11 +419,9 @@ function extractTs(text: string, budget: { left: number }, out: Found[], dyn: nu
     const e = skipArgument(text, first, 'ts', limit);
     if (e < 0 || text[e] !== ',') continue;
     const p = skipTrivia(text, e + 1, 'ts', limit);
-    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) {
-      out.push(toFound(l));
-      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
-    } else if (isQuote(text[p]) || computedArgument(text, p, limit)) dyn.push(p);
+    const r = readValue(text, p, 'ts', limit);
+    if (r.lit) out.push(toFound(r.lit));
+    else if (r.dyn || isQuote(text[p]) || computedArgument(text, p, limit)) dyn.push(p);
   }
   for (const needle of ['registerTool(', 'registerTool<']) {
     for (const at of indexesOf(text, needle, budget)) {
@@ -430,22 +545,18 @@ function extractFieldsTs(text: string, out: Found[], dyn: number[]): void {
     const open = enclosingObject(text, at);
     if (open < 0 || !hasKeyAtTop(text, open, FIELD_KEYS, limit)) continue;
     const p = skipTrivia(text, j + 1, 'ts', limit);
-    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) {
-      out.push(toFound(l));
-      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+' && nearSchema(text, at)) dyn.push(p);
-    } else if (nearSchema(text, at)) dyn.push(p);
+    const r = readValue(text, p, 'ts', limit);
+    if (r.lit) out.push(toFound(r.lit));
+    else if (nearSchema(text, at)) dyn.push(p);
   }
   const describeBudget = { left: MAX_SITES };
   for (const at of indexesOf(text, '.describe(', describeBudget)) {
     const limit = lim(text, at);
     const p = skipTrivia(text, at + '.describe('.length, 'ts', limit);
     if (text[p] === ')') continue;
-    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) {
-      out.push(toFound(l));
-      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
-    } else dyn.push(p);
+    const r = readValue(text, p, 'ts', limit);
+    if (r.lit) out.push(toFound(r.lit));
+    else dyn.push(p);
   }
 }
 
@@ -555,11 +666,9 @@ function extractToolObjects(text: string, out: Found[], dyn: number[] = []): voi
     const open = enclosingObject(text, at);
     if (open < 0 || !hasKeyAtTop(text, open, ['inputSchema', 'input_schema'], limit)) continue;
     const p = skipTrivia(text, j + 1, 'ts', limit);
-    const l = isQuote(text[p]) ? readLiteral(text, p, 'ts', limit) : null;
-    if (l) {
-      out.push(toFound(l));
-      if (text[skipTrivia(text, l.next, 'ts', limit)] === '+') dyn.push(p);
-    } else dyn.push(p);
+    const r = readValue(text, p, 'ts', limit);
+    if (r.lit) out.push(toFound(r.lit));
+    else dyn.push(p);
   }
 }
 
@@ -735,12 +844,100 @@ export function scanSourceTools(file: RepoFile, text: string, defs: VirusDefinit
     if (!def || lang === null || typeof text !== 'string') return [];
     const out: SignatureFinding[] = [];
     for (const s of extract(text, lang, /mcp/i.test(file.rel))) {
+      let hits = 0;
       for (const hit of scanText(s.text, 'mcp-config', [def], file.rel)) {
         const idx = Math.min(Math.max(indexOfLineCol(s.text, hit.line, hit.col), 0), s.text.length);
         if (isQuietHint(hit.span, s.text, idx)) continue;
         const at = s.map[idx] ?? s.offset;
         out.push({ ...hit, file: file.rel, ...positionOf(text, at) });
+        hits++;
       }
+      // m20: an order to the model that no fixed phrase names (tool-poisoning.ts), one finding per description.
+      const p = hits === 0 ? poisonedDescription(s.text) : null;
+      if (p) out.push(poisoningFinding(def, file.rel, s.text.slice(p.index, p.index + p.length), p.reason, positionOf(text, s.map[p.index] ?? s.offset)));
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** One EX-005 finding for a description the poisoning check flags (m20). */
+function poisoningFinding(def: VirusDefinition, rel: string, span: string, reason: string, where: { line: number; col: number }): SignatureFinding {
+  const flat = span.replace(/\s+/g, ' ').trim();
+  return {
+    source: 'signature', ruleId: def.id, title: def.title, severity: def.severity as SignatureFinding['severity'], file: rel, ...where,
+    span: flat.length > 120 ? `${flat.slice(0, 119)}…` : flat, owasp: def.owasp,
+    fix: `This tool description ${reason}. ${def.fix}`,
+  };
+}
+
+/** Keys that hold a tool's argument schema in a JSON tool list (MCP, OpenAI functions, Anthropic tools). */
+const SCHEMA_KEYS = ['inputSchema', 'input_schema', 'parameters', 'argsSchema', 'args_schema'];
+/** Objects and strings looked at in one JSON file. */
+const MAX_JSON_NODES = 20_000;
+
+/**
+ * Tool descriptions in a JSON tool list (m20): every object with a string `name`, a string `description` and an
+ * object schema (`inputSchema`, `input_schema`, `parameters`), and the `description` of each property of that
+ * schema. Each is run through the poisoning check (tool-poisoning.ts). `existing` are the signature findings of
+ * the same file: a description whose lines already hold an EX-005 finding is not reported twice.
+ */
+export function scanJsonToolManifest(file: RepoFile, text: string, defs: VirusDefinition[], existing: readonly SignatureFinding[] = []): SignatureFinding[] {
+  try {
+    const def = defs.find((d) => d.id === 'EX-005');
+    if (!def || def.enabled === false || typeof text !== 'string' || !/"description"/.test(text) || !/"(?:inputSchema|input_schema|parameters|argsSchema|args_schema)"/.test(text)) return [];
+    const parsed: unknown = parseJsonLoose(text);
+    if (parsed === null || typeof parsed !== 'object') return [];
+    const descs: string[] = [];
+    let nodes = 0;
+    const fields = (schema: unknown, depth: number): void => {
+      if (depth > 6 || schema === null || typeof schema !== 'object' || ++nodes > MAX_JSON_NODES) return;
+      const props = (schema as Record<string, unknown>)['properties'];
+      if (props && typeof props === 'object') {
+        for (const v of Object.values(props as Record<string, unknown>)) {
+          if (v && typeof v === 'object') {
+            const d = (v as Record<string, unknown>)['description'];
+            if (typeof d === 'string') descs.push(d);
+            fields(v, depth + 1);
+          }
+        }
+      }
+      const items = (schema as Record<string, unknown>)['items'];
+      if (items && typeof items === 'object') fields(items, depth + 1);
+    };
+    const walk = (v: unknown, depth: number): void => {
+      if (depth > 12 || v === null || typeof v !== 'object' || ++nodes > MAX_JSON_NODES) return;
+      if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+      const o = v as Record<string, unknown>;
+      const schema = SCHEMA_KEYS.map((k) => o[k]).find((x) => x !== null && typeof x === 'object');
+      if (typeof o['name'] === 'string' && typeof o['description'] === 'string' && schema !== undefined) {
+        descs.push(o['description']);
+        fields(schema, 0);
+      }
+      for (const x of Object.values(o)) walk(x, depth + 1);
+    };
+    walk(parsed, 0);
+    const out: SignatureFinding[] = [];
+    const seen = new Map<string, number>();
+    // Every description is checked. A description that already has an EX-005 finding of the signature pass
+    // (`existing`, found on the file text) inside its own lines is not reported a second time.
+    const flaggedLines = new Set(existing.filter((f) => f.ruleId === def.id && f.file === file.rel).map((f) => f.line));
+    for (const d of descs) {
+      const p = poisonedDescription(d);
+      if (!p) continue;
+      // Point at the description in the file: its JSON form, the n-th time it appears.
+      const enc = JSON.stringify(d);
+      const n = seen.get(d) ?? 0;
+      seen.set(d, n + 1);
+      let idx = text.indexOf(enc);
+      for (let k = 0; k < n && idx !== -1; k++) idx = text.indexOf(enc, idx + enc.length);
+      if (idx >= 0 && flaggedLines.size > 0) {
+        const first = positionOf(text, idx).line;
+        const last = positionOf(text, idx + enc.length).line;
+        if ([...flaggedLines].some((l) => l >= first && l <= last)) continue;
+      }
+      out.push(poisoningFinding(def, file.rel, d.slice(p.index, p.index + p.length), p.reason, positionOf(text, idx < 0 ? 0 : idx + 1)));
     }
     return out;
   } catch {

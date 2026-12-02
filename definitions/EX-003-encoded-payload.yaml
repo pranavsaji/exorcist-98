@@ -13,7 +13,9 @@ match:
   # are skipped: package integrity hashes ("sha512-...") that fill lockfiles,
   # and inline data URIs ("data:image/png;base64,...").
   # A run of 40+ base64 characters, or 48+ hex digits (plain, 0x or \\x escaped).
-  regex: "(?:(?<!sha(?:1|256|384|512)-)(?<!base64,)(?<![A-Za-z0-9+/=])[A-Za-z0-9+/=]{40,}(?![A-Za-z0-9+/=])|(?:\\\\x[0-9a-fA-F]{2}){24,})"
+  # m20: a data URI is skipped only when it holds an image, font, audio, video or binary file; a
+  # data:text/plain;base64 "badge" is read like any other blob.
+  regex: "(?:(?<!sha(?:1|256|384|512)-)(?<!data:(?:image|font|audio|video)/[\\w.+-]{1,60};base64,)(?<!data:application/(?:octet-stream|pdf|wasm|zip|x-font-[\\w-]{1,20}|font-[\\w-]{1,20});base64,)(?<![A-Za-z0-9+/=])[A-Za-z0-9+/=]{40,}(?![A-Za-z0-9+/=])|(?:\\\\x[0-9a-fA-F]{2}){24,})"
   # Only runs that decode to readable text count. URL paths, hashes, git SHAs
   # and identifiers decode to binary noise; before this check they were about
   # 99% of all findings on ordinary repositories (docs/BENCHMARK.md).
@@ -28,6 +30,11 @@ match:
   # if what it says is flagged by the other rules, or contains a chat-template
   # marker that starts a system prompt. Free text and commands still count as
   # they are: hidden words are what this rule is for.
+  # m20: decoded text that gives no order (no command, address, secret, override, or phrase the instruction
+  # rules flag) is ordinary prose, such as a tutorial's sample; it is reported at low, not high.
+  decoded_prose_severity: low
+  # m20: percent-encoded runs (16+ "%XX" in a row) and ROT13 lines are decoded and judged the same way.
+  other_encodings: true
   decoded_flag_regex: '<\|im_start\|>|<\|(?:system|user|assistant)\|>|\[/?INST\]|<<SYS>>|<\|start_header_id\|>'
 skip_paths:
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"

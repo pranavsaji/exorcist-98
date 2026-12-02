@@ -147,7 +147,7 @@ const isTimeoutFinding = (f: Finding): boolean => f.span === `${f.ruleId} ran ou
 
 /** The character classes each rule reports. */
 const RULE_CLASSES: Record<'EX-001' | 'EX-021', readonly UnicodeClass[]> = {
-  'EX-001': ['zero-width', 'bidi-override', 'tag-block', 'invisible-format'],
+  'EX-001': ['zero-width', 'bidi-override', 'tag-block', 'invisible-format', 'invisible-letter'],
   'EX-021': ['variation-selector'],
 };
 const ALL_CLASSES: ReadonlySet<UnicodeClass> = new Set([...RULE_CLASSES['EX-001'], ...RULE_CLASSES['EX-021']]);

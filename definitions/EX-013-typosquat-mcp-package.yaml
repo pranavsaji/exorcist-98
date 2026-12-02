@@ -10,7 +10,8 @@ match:
   # server package are kept (packages/core/src/known-packages.ts).
   json_path: "$..mcpServers[?(@.command=='npx' || @.command=='bunx' || @.command=='uvx' || @.command=='pnpx')].args"
   select: package-arg
-  value_regex: "^@?[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)?(@[0-9a-z.^~*-]+)?$"
+  # Letters outside ASCII are let through: a Cyrillic o (U+043E) in a scope is the look-alike attack (m20).
+  value_regex: "^@?[a-z0-9\\u00a0-\\uffff][a-z0-9\\u00a0-\\uffff._-]*(/[a-z0-9\\u00a0-\\uffff._-]+)?(@[0-9a-z.^~*-]+)?$"
   validate: typosquat
 owasp:
   - "LLM03:2025 Supply Chain"

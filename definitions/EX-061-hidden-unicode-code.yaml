@@ -3,6 +3,10 @@ title: Hidden Unicode in source code
 severity: high
 applies_to:
   - code
+  # .go, .rs, .java, .tsx and other source files have role `unknown`; only_paths keeps the rule to source code (m20).
+  - unknown
+only_paths:
+  - "\\.(?:[cm]?[jt]sx?|mts|cts|py|pyi|sh|bash|zsh|fish|go|rs|java|kts?|scala|groovy|c|h|cc|cpp|cxx|hpp|hh|cs|fs|vb|rb|php|swift|mm?|lua|pl|pm|r|dart|exs?|erl|hrl|hs|ml|clj|cljs|elm|vue|svelte|astro|ps1|psm1|sql|sol|zig|nim|jl|tf|hcl)$"
 match:
   # The Trojan Source class: bidi controls that reorder what a reviewer sees,
   # tag characters that carry an invisible message, and a run of variation
@@ -10,10 +14,23 @@ match:
   # flag emoji built from tag characters are ordinary and are not reported
   # (packages/core/src/normalizer.ts). Zero-width characters are left out here:
   # they are common in strings of translated text.
+  # m20: zero-width characters count in runs of four or more (a run that long carries bits, A008-style
+  # binary in a doc comment); one to three stay quiet. The Hangul fillers draw nothing but are legal in
+  # identifiers, so they hide a variable (`const { timeout, \u3164 } = req.query`). U+2800 (Braille blank) is
+  # not an identifier character and is ordinary in terminal spinners, so it is left out.
   unicode_class:
     - bidi-override
     - tag-block
     - variation-selector
+    - zero-width
+    - invisible-letter
+  skip_short_run:
+    classes:
+      - zero-width
+    max_length: 3
+  escapes: true
+  # An identifier that mixes Latin with Cyrillic or Greek look-alikes (ALLOWED_HOSTS spelled with a Cyrillic O) shadows the real one.
+  mixed_script: true
 low_severity_paths:
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
 owasp:

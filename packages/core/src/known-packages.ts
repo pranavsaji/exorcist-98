@@ -1,3 +1,4 @@
+import { CONFUSABLES } from './lookalike.js';
 /**
  * Well-known MCP server packages, used by EX-013 to spot typosquats: a name
  * one or two edits away from one of these, or equal after swapping look-alike
@@ -48,7 +49,14 @@ export function packageName(spec: string): string {
 
 /** The well-known package `spec` impersonates, or null. */
 export function typosquatOf(spec: string): string | null {
-  const name = packageName(spec);
+  const raw = packageName(spec);
+  // m20: npm and PyPI names are ASCII. Cyrillic or Greek look-alikes (`@modelcontextprotocol` spelled with Cyrillic o) are mapped to
+  // the Latin letter they imitate; a name that still holds other letters outside ASCII imitates something too.
+  const name = [...raw].map((c) => CONFUSABLES[c] ?? c).join('');
+  if (name !== raw || /[^\x00-\x7f]/.test(name)) {
+    if (!/[\p{L}]/u.test(raw.replace(/[\x00-\x7f]/g, ''))) return null;
+    return KNOWN_MCP_PACKAGES.find((k) => fold(k) === fold(name) || editDistance(name.toLowerCase(), k.toLowerCase(), 2) <= 2) ?? name;
+  }
   if (name.length < 6 || KNOWN_MCP_PACKAGES.includes(name)) return null;
   for (const known of KNOWN_MCP_PACKAGES) {
     if (fold(name) === fold(known)) return known;

@@ -28,7 +28,7 @@ const ACTION_TAG: Record<ShieldAction, { label: string; tone: 'ok' | 'info' | 'w
   unavailable: { label: 'NOT RUN', tone: 'warn' },
 };
 
-const HIDDEN_CHARS = /[​-‍﻿⁠-⁤᠎‪-‮⁦-⁩\u{E0000}-\u{E007F}]/gu;
+const HIDDEN_CHARS = /[\u200B-\u200D\uFEFF\u2060-\u2064\u180E\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu;
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 /** "EXORCISED: the Shield would stop this." -> "The Shield would stop this." */
