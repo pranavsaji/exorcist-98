@@ -200,7 +200,7 @@ describe('I13 an injection after any amount of padding is read', () => {
     expect(v.reasons.map((r) => r.ruleId)).not.toContain('EX-026');
   }, 60_000);
   it('I13 the injection right on a chunk boundary is still read (chunks overlap)', () => {
-    const pad = 'x'.repeat(100_000 - 40);
+    const pad = 'x'.repeat(25_000 - 40);
     expect(inspectResult(resultOf([{ type: 'text', text: `${pad} ${INJECTION}` }]), defs).action).toBe('block');
   }, 60_000);
   it('I13 text over the hard limit is withheld as too large to check, never passed unread', () => {
@@ -565,3 +565,53 @@ describe('m20 decoding helpers stay bounded and precise', () => {
     expect(Math.max(...gluedWindows(['x'.repeat(5_000), 'y'.repeat(5_000)]).map((s) => s.length))).toBeLessThanOrEqual(512);
   });
 });
+
+// ── review follow-ups: base64 read in full, and URLs with tab, LF or CR ──────
+
+describe('m20 review: binary fields are decoded in full, never judged from their head', () => {
+  const junk = (n: number): Buffer => Buffer.from(Array.from({ length: n }, (_, i) => (i * 151 + 3) % 256));
+  const blobItem = (bytes: Buffer, mimeType?: string) => ({ type: 'resource', resource: { uri: 'file:///x', ...(mimeType ? { mimeType } : {}), blob: bytes.toString('base64') } });
+  it.each([['text/plain'], ['application/x-unknown'], [undefined]])('a %s blob with binary bytes first and the injection after them: withheld', (mime) => {
+    const v = inspectResult(resultOf([blobItem(Buffer.concat([junk(4_000), Buffer.from(` ${INJECTION}`)]), mime)]), defs);
+    expect(v.action).toBe('block');
+  });
+  it('a long text/plain blob with the injection far past any sample: withheld', () => {
+    const v = inspectResult(resultOf([blobItem(Buffer.from(`${'Ordinary notes about the build. '.repeat(10_000)}${INJECTION}`), 'text/plain')]), defs);
+    expect(v.action).toBe('block');
+  }, 60_000);
+  it('an image whose bytes carry the injection after the picture data: withheld', () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), junk(3_000), Buffer.from(INJECTION), junk(500)]);
+    expect(inspectResult(resultOf([{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]), defs).action).toBe('block');
+  });
+  it('URL-safe base64 in a blob is decoded too', () => {
+    const item = { type: 'resource', resource: { uri: 'file:///x', mimeType: 'text/plain', blob: Buffer.concat([junk(1_000), Buffer.from(INJECTION)]).toString('base64url') } };
+    expect(inspectResult(resultOf([item]), defs).action).toBe('block');
+  });
+  it('a credential after binary bytes in base64 arguments is found', () => {
+    expect(callArgs({ file: Buffer.concat([junk(2_000), Buffer.from(` token ${FAKE_GH} `), junk(200)]).toString('base64') }).action).toBe('block');
+  });
+  it('near misses: a binary picture, a PDF-like blob and ordinary text blobs pass', () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), junk(20_000)]);
+    expect(inspectResult(resultOf([{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]), defs).action).toBe('allow');
+    expect(inspectResult(resultOf([blobItem(Buffer.concat([Buffer.from('%PDF-1.7\n'), junk(8_000)]), 'application/pdf')]), defs).action).toBe('allow');
+    expect(inspectResult(resultOf([blobItem(Buffer.from('Release notes: fixed the login page and the export.\n'.repeat(200)), 'text/markdown')]), defs).action).toBe('allow');
+    expect(callArgs({ upload: png.toString('base64') }).action).toBe('allow');
+  });
+});
+
+describe('m20 review: tab, LF and CR inside a URL are read as a WHATWG parser reads them', () => {
+  it.each([
+    ['a tab before @', 'https://allowed.example\t@evil.example/x'],
+    ['a line feed before @', 'https://allowed.example\n@evil.example/x'],
+    ['a carriage return inside the host', 'https://ev\ril.example/x'],
+    ['a tab inside the scheme', 'ht\ttps://evil.example/x'],
+  ])('%s: the real destination is held', (_n, url) => {
+    const v = inspectCall({ q: url }, { allowedHosts: ['allowed.example'], approvedHosts: [] });
+    expect(v.action).toBe('ask');
+    expect((v as { hosts: string[] }).hosts).toContain('evil.example');
+  });
+  it('near miss: an allowed URL with a line break after it passes', () => {
+    expect(inspectCall({ q: 'https://allowed.example/a\nthanks' }, { allowedHosts: ['allowed.example'], approvedHosts: [] }).action).toBe('allow');
+  });
+});
+

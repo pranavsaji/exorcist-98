@@ -4,9 +4,9 @@
  * credentials that leave in disguise (base64, percent-encoded or split over
  * arguments) and attack text hidden in base64 inside a new tool's description.
  *
- * Every function here is bounded: a fixed number of runs, a fixed number of
- * decoded characters and a fixed window size, so a large argument or result
- * costs linear time and cannot blow up.
+ * Every function here costs linear time in its input. Decoding reads whole
+ * runs (never a sample only: what follows a sampled head would go unread),
+ * under a safety budget that one Shield message cannot reach.
  */
 
 /** Shortest run of base64 (standard or URL-safe) worth decoding: long enough to hide a credential or a sentence. */
@@ -27,14 +27,16 @@ function* base64Runs(s: string): Generator<string> {
     if (i === start) i++;
   }
 }
-/** At most this many runs per text are decoded. */
-const MAX_RUNS = 256;
-/** At most this many base64 characters of one run are decoded (about 1.5 MB of text). */
-const MAX_RUN_CHARS = 2_000_000;
-/** At most this many decoded characters per text, over all runs. */
-const MAX_DECODED_CHARS = 4_000_000;
+/**
+ * A safety budget on decoded characters per call. A Shield line is at most 16 MB, so its base64 decodes to at most
+ * 12 MB (and base64 inside that, once more, to 9 MB): the budget is never reached by one message. If it ever is, the
+ * result says so (`complete: false`) and the caller fails closed.
+ */
+const MAX_DECODED_CHARS = 64_000_000;
 /** How much of a decoded run is sampled to decide whether it is text. */
 const SAMPLE = 512;
+/** Shortest stretch of readable characters kept from bytes that are not text as a whole. */
+const MIN_PRINTABLE = 16;
 
 /** True when most of the sample is printable text (letters, digits, punctuation, spaces, line breaks). */
 export function looksLikeText(s: string): boolean {
@@ -48,40 +50,67 @@ export function looksLikeText(s: string): boolean {
   return ok / [...sample].length >= 0.9;
 }
 
-function decodeRun(std: string): string | null {
-  // 688 base64 characters hold the first 516 bytes: enough to judge the sample.
-  const head = Buffer.from(std.slice(0, 688), 'base64').toString('utf8');
-  if (!looksLikeText(head)) return null;
-  const text = Buffer.from(std.slice(0, MAX_RUN_CHARS), 'base64').toString('utf8');
-  return looksLikeText(text) ? text : null;
+const printable = (c: number): boolean => c === 9 || c === 10 || c === 13 || (c >= 0x20 && c < 0x7f) || (c >= 0xa0 && c !== 0xfffd);
+
+/**
+ * The readable stretches (at least MIN_PRINTABLE characters) of decoded bytes that are not text as a whole, one per
+ * line: words hidden after a binary header, or between binary parts, are still read (m20 review). Linear time.
+ */
+export function printableRuns(decoded: string): string {
+  const out: string[] = [];
+  let start = -1;
+  for (let i = 0; i <= decoded.length; i++) {
+    const ok = i < decoded.length && printable(decoded.charCodeAt(i));
+    if (ok && start < 0) start = i;
+    else if (!ok && start >= 0) {
+      if (i - start >= MIN_PRINTABLE) out.push(decoded.slice(start, i));
+      start = -1;
+    }
+  }
+  return out.join('\n');
+}
+
+/** What a whole base64 run says: its text if it reads as text, otherwise its readable stretches. Never a sample only. */
+export function readableBase64(run: string): string {
+  const decoded = Buffer.from(run.replaceAll('-', '+').replaceAll('_', '/'), 'base64').toString('utf8');
+  return looksLikeText(decoded) ? decoded : printableRuns(decoded);
 }
 
 /**
- * The readable texts hidden as base64 in `text`. Each run is tried at the four
- * alignments (the run may start mid-word, as in `key=<blob>`), and only a
- * decoding that reads as text is kept. With `depth` 2 (the default), base64
- * of base64 is opened once more.
+ * The readable texts hidden as base64 in `text`, read in full: every run, every character of it. A run that reads
+ * as text at one of the four alignments (it may start mid-word, as in `key<blob>`) is kept whole; otherwise the
+ * readable stretches of every alignment are kept. With `depth` 2 (the default), base64 found in what was decoded is
+ * opened once more. `complete` is false only if the safety budget ran out (the caller must then fail closed).
  */
-export function decodedBase64Texts(text: string, depth = 2): string[] {
+export function decodeBase64Deep(text: string, depth = 2): { texts: string[]; complete: boolean } {
   const out: string[] = [];
   let budget = MAX_DECODED_CHARS;
+  let complete = true;
   const visit = (t: string, d: number): void => {
-    let runs = 0;
     for (const run of base64Runs(t)) {
-      if (++runs > MAX_RUNS || budget <= 0) return;
+      if (budget <= 0) { complete = false; return; }
       const std = run.replaceAll('-', '+').replaceAll('_', '/');
+      const found: string[] = [];
       for (let off = 0; off < 4 && std.length - off >= MIN_RUN; off++) {
-        const decoded = decodeRun(std.slice(off));
-        if (decoded === null) continue;
-        budget -= decoded.length;
-        out.push(decoded);
-        if (d > 1) visit(decoded, d - 1);
-        break;
+        const decoded = Buffer.from(std.slice(off), 'base64').toString('utf8');
+        if (looksLikeText(decoded)) { found.length = 0; found.push(decoded); break; }
+        const runs = printableRuns(decoded);
+        if (runs) found.push(runs);
+      }
+      for (const f of found) {
+        budget -= f.length;
+        out.push(f);
+        if (d > 1) visit(f, d - 1);
       }
     }
   };
   visit(text, depth);
-  return out;
+  return { texts: out, complete };
+}
+
+/** The readable texts hidden as base64 in `text` (see `decodeBase64Deep`). */
+export function decodedBase64Texts(text: string, depth = 2): string[] {
+  return decodeBase64Deep(text, depth).texts;
 }
 
 /** How much of each neighbour a glued window takes. */

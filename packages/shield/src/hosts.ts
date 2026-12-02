@@ -69,7 +69,11 @@ function normaliseHost(raw: string): string {
 
 export function hostsIn(text: string): string[] {
   const found = new Set<string>();
-  const views = new Set([text, decodeEscapes(text)]);
+  // The WHATWG URL parser (browsers, Node, most HTTP clients) drops ASCII tab, line feed and carriage return
+  // anywhere in a URL, so `https://allowed.example<TAB>@evil.example/x` goes to evil.example. Every view is read
+  // again with them removed, and a host found in any view counts (fail closed; m20 review).
+  const base = [text, decodeEscapes(text)];
+  const views = new Set([...base, ...base.map((v) => v.replace(/[\t\n\r]+/g, ''))]);
   for (const view of views) {
     for (const re of [SCHEME_URL, PROTOCOL_RELATIVE, SCP_STYLE]) {
       re.lastIndex = 0;

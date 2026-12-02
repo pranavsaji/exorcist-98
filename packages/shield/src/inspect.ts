@@ -7,7 +7,7 @@ import type { ParaphraseVerdict } from './paraphrase.js';
 import { describeCredential, findCredentials } from './secrets.js';
 import type { SecretHit } from './secrets.js';
 import { decodeEscapes } from './hosts.js';
-import { decodedBase64Texts, gluedWindows } from './decode.js';
+import { decodeBase64Deep, decodedBase64Texts, gluedWindows, readableBase64 } from './decode.js';
 
 export { hostsIn };
 import type { ToolDef } from './hash.js';
@@ -21,12 +21,13 @@ const MAX_STRINGS = 5_000;
  * Small chunks also keep every rule well inside its time limit: a rule that runs out of time counts as a hit, and
  * on one large block some rules did (a false alarm on big, harmless results).
  */
-const SCAN_CHUNK = 100_000;
+const SCAN_CHUNK = 25_000;
 const SCAN_OVERLAP = 2_048;
 /**
  * Text longer than this is not scanned at all: it is refused as too large to check (fail closed). Padding never
- * hides an attack: either every character is scanned, or the text is not passed on. Scanning costs about five
- * seconds per million characters with today's rules, so the limit is where the Shield used to stop reading.
+ * hides an attack: either every character is scanned, or the text is not passed on. Some rules cost more than
+ * linear time on one block, so small chunks are faster overall (about 4 s for the full million on a loaded machine)
+ * and the limit is where the Shield used to stop reading.
  */
 export const MAX_SCAN_TOTAL = 1_000_000;
 
@@ -80,8 +81,8 @@ export function collectValues(value: unknown): string[] {
  * sight. A hit that sits inside one single string is not reported from a glued window: a window cuts strings, and a
  * cut string could match a pattern the whole string does not.
  */
-function disguisedCredentials(strings: readonly string[], values: readonly string[]): Array<{ hit: SecretHit; how: string }> {
-  const out: Array<{ hit: SecretHit; how: string }> = [];
+function disguisedCredentials(strings: readonly string[], values: readonly string[]): Array<{ hit: SecretHit | null; how: string }> {
+  const out: Array<{ hit: SecretHit | null; how: string }> = [];
   const seen = new Set<string>();
   const add = (hits: SecretHit[], how: string): void => {
     for (const hit of hits) {
@@ -94,7 +95,10 @@ function disguisedCredentials(strings: readonly string[], values: readonly strin
     const unescaped = decodeEscapes(s);
     if (unescaped !== s) add(findCredentials(unescaped), 'percent-encoded or escaped');
     for (const view of unescaped !== s ? [s, unescaped] : [s]) {
-      for (const d of decodedBase64Texts(view)) {
+      const deep = decodeBase64Deep(view);
+      // Fail closed: base64 the Shield could not decode in full is not passed as clean.
+      if (!deep.complete) { out.push({ hit: null, how: 'too much base64 to decode in full' }); return out; }
+      for (const d of deep.texts) {
         add(findCredentials(d), 'hidden in base64');
         const dd = decodeEscapes(d);
         if (dd !== d) add(findCredentials(dd), 'hidden in base64');
@@ -168,6 +172,10 @@ export function inspectCall(
   }
   if (secretReasons.length > 0) return { action: 'block', reasons: secretReasons.slice(0, 3) };
   for (const { hit, how } of disguisedCredentials(strings, collectValues(args))) {
+    if (hit === null) {
+      secretReasons.push({ ruleId: 'EX-017', message: `The arguments of this call hold ${how}, so they could not be checked for secrets and were not sent.` });
+      continue;
+    }
     secretReasons.push({
       ruleId: 'EX-017',
       message: `A secret (${describeCredential(hit)}) is in the arguments of this call, ${how}. ${plainFor('EX-017', '').headline}.`,
@@ -208,32 +216,38 @@ export type ResultVerdict = {
 /** Limits for reading a tool result: wider than for arguments (results are often large lists), still bounded. */
 const RESULT_MAX_DEPTH = 64;
 const RESULT_MAX_STRINGS = 200_000;
-/** Fields that carry base64 bytes (an image, audio or a resource blob), not text: decoded only if they decode to text. */
+/** Fields that carry base64 bytes (an image, audio or a resource blob). */
 const BINARY_FIELDS = new Set(['data', 'blob']);
+/** A media type whose bytes are text a client may hand to the model as text. A missing or unknown type counts as text. */
+const TEXT_MEDIA = /^(?:text\/|application\/(?:json|xml|javascript|ecmascript|x-?yaml|yaml|toml|x-sh|x-httpd-php|sql|graphql|ld\+json|x-ndjson|ndjson)\b|[a-z]+\/[^;\s]*\+(?:json|xml)\b)/i;
+const KNOWN_BINARY_MEDIA = /^(?:image|audio|video|font)\/|^application\/(?:octet-stream|pdf|zip|gzip|x-tar|x-7z-compressed|wasm|vnd\.)/i;
 
 /**
  * Every string in an MCP tool result, keys and values, of every content item type: text, embedded resources,
  * resource links (name, title, description, uri), structuredContent, `_meta` and fields or item types MCP may add
- * later (m20, I14). Base64 in `data` and `blob` is read only when it decodes to text. `truncated` says that
+ * later (m20, I14). Base64 in `data` and `blob` is decoded in full (m20 review): with a text, missing or unknown
+ * media type, all of it is read as text; with a known binary type (image, audio, PDF ...), its text, or every
+ * readable stretch of its bytes, is read. Nothing is judged from a sample of its head. `truncated` says that
  * something was left unread (too deep or too many strings): the caller must not pass the result as clean.
  */
 export function resultStrings(result: unknown): { strings: string[]; truncated: boolean } {
   const out: string[] = [];
   let truncated = false;
-  const walk = (v: unknown, depth: number, key?: string): void => {
+  const walk = (v: unknown, depth: number, key?: string, parent?: Record<string, unknown>): void => {
     if (out.length >= RESULT_MAX_STRINGS || depth > RESULT_MAX_DEPTH) {
       if (v !== null && v !== undefined) truncated = true;
       return;
     }
     if (typeof v === 'string') {
       if (key !== undefined && BINARY_FIELDS.has(key)) {
-        // Strict base64 (standard alphabet, whole groups) that does not decode to text is bytes, not words: skipped.
-        // Anything else in these fields is read as text, and base64 that decodes to text is read decoded.
         const compact = v.replace(/\s+/g, '');
-        const strict = compact.length > 0 && compact.length % 4 === 0 && isStrictBase64(compact);
-        const decoded = strict ? decodedBase64Texts(compact, 1) : [];
-        out.push(...decoded);
-        if (!strict) out.push(v);
+        if (!isBase64Alphabet(compact)) { out.push(v); return; } // not base64: read it as it is
+        const mime = typeof parent?.['mimeType'] === 'string' ? (parent['mimeType'] as string).trim() : '';
+        if (mime === '' || TEXT_MEDIA.test(mime) || !KNOWN_BINARY_MEDIA.test(mime)) {
+          out.push(Buffer.from(compact.replaceAll('-', '+').replaceAll('_', '/'), 'base64').toString('utf8'));
+        } else {
+          out.push(readableBase64(compact));
+        }
         return;
       }
       out.push(v);
@@ -242,7 +256,7 @@ export function resultStrings(result: unknown): { strings: string[]; truncated: 
     } else if (v && typeof v === 'object') {
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
         out.push(k);
-        walk(x, depth + 1, k);
+        walk(x, depth + 1, k, v as Record<string, unknown>);
       }
     }
   };
@@ -250,13 +264,13 @@ export function resultStrings(result: unknown): { strings: string[]; truncated: 
   return { strings: out, truncated };
 }
 
-/** Standard base64 with optional `=` padding, checked by a loop (a regular expression overflows on a run of millions of characters). */
-function isStrictBase64(s: string): boolean {
+/** Base64 (standard or URL-safe) with optional `=` padding, checked by a loop (a regular expression overflows on a run of millions of characters). */
+function isBase64Alphabet(s: string): boolean {
   let end = s.length;
   if (s.endsWith('==')) end -= 2; else if (s.endsWith('=')) end -= 1;
   for (let i = 0; i < end; i++) {
     const c = s.charCodeAt(i);
-    if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47)) return false;
+    if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 45 || c === 95)) return false;
   }
   return end > 0;
 }
