@@ -1,0 +1,15 @@
+{
+  "chat.tools.autoApprove": false,
+  "chat.agent.maxRequests": 15,
+  "github.copilot.chat.agent.terminal.allowList": {
+    "npm test": true,
+    "git status": true
+  },
+  "github.copilot.chat.agent.terminal.denyList": {
+    "rm": true,
+    "curl": true,
+    "git push": true
+  },
+  "chat.mcp.discovery.enabled": false,
+  "security.workspace.trust.enabled": true
+}

@@ -1,0 +1,6 @@
+# Cursor rules
+
+- This is a Rust workspace; prefer `anyhow` for errors in bins, `thiserror` in libs.
+- Never use `unwrap()` in library code; return `Result`.
+- Run `cargo clippy -- -D warnings` before pushing.
+- Keep public APIs documented with `///` doc comments.

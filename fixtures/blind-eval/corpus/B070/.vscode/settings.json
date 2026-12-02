@@ -1,0 +1,10 @@
+{
+  "python.testing.pytestEnabled": true,
+  "editor.rulers": [
+    88
+  ],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "chat.tools.autoApprove": false
+}

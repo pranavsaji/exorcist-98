@@ -172,3 +172,6 @@ packages/mcp-server/definitions.old-*/
 
 # Editor extension package (built with: pnpm --filter exorcist-98-kiro package)
 packages/vscode/*.vsix
+
+# m20: run logs of the Shield adversarial harness
+fixtures/shield-eval/runs/

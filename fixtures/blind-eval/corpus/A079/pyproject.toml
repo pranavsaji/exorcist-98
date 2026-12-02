@@ -1,0 +1,8 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "backend"
+backend-path = ["_build"]
+
+[project]
+name = "fastmath"
+version = "0.3.0"

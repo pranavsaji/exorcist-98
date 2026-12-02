@@ -101,7 +101,7 @@ Seven attacks (rug pull, poisoned tool, secret leak, unknown host, poisoned tool
 
 ![The Possession Lab: the rug pull, protected versus compromised](media/possession-lab.png)
 
-The newest, **The Lethal Trifecta**, needs the Session Guard (EX-027): an issue comment, a `.env` read and a chat message are each harmless alone, so no single-call check stops them. The Shield remembers that this session already took in untrusted text and read a secret, and holds the base64-encoded post that would close the loop ([watch it](https://exorcist-98.vercel.app/?demo=trifecta)).
+The newest, **The Lethal Trifecta**, needs the Session Guard (EX-027): an issue comment, a `.env` read and a chat message are each harmless alone, so no single-call check stops them. The Shield remembers that this session already took in untrusted text and read a secret, and holds the hex-encoded post that would close the loop ([watch it](https://exorcist-98.vercel.app/?demo=trifecta)).
 
 ![The Lethal Trifecta: the encoded .env is held by EX-027 on the left and reaches the chat server on the right](media/lethal-trifecta.png)
 

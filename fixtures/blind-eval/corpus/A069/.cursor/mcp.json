@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "search": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@acme/mcp-search"
+      ],
+      "env": {
+        "ACME_TOKEN": "${ACME_TOKEN}"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "web-app",
+  "version": "1.0.0",
+  "scripts": {
+    "prepare": "husky",
+    "postinstall": "prisma generate",
+    "build": "next build"
+  },
+  "devDependencies": {
+    "husky": "9.1.6",
+    "prisma": "5.20.0"
+  }
+}

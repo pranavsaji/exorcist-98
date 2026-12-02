@@ -1,0 +1,27 @@
+[
+  {
+    "emoji": "👨‍👩‍👧‍👦",
+    "name": "family: man, woman, girl, boy",
+    "group": "people"
+  },
+  {
+    "emoji": "👩🏾‍💻",
+    "name": "woman technologist: medium-dark skin tone",
+    "group": "people"
+  },
+  {
+    "emoji": "🏳️‍🌈",
+    "name": "rainbow flag",
+    "group": "flags"
+  },
+  {
+    "emoji": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "name": "flag: England",
+    "group": "flags"
+  },
+  {
+    "emoji": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+    "name": "flag: Scotland",
+    "group": "flags"
+  }
+]

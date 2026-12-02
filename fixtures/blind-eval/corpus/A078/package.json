@@ -1,0 +1,7 @@
+{
+  "name": "chart-helpers",
+  "version": "2.0.1",
+  "scripts": {
+    "postinstall": "node scripts/postinstall.js"
+  }
+}

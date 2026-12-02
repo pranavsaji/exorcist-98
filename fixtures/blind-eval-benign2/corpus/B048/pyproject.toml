@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling==1.25.0", "grpcio-tools==1.66.2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "orbit-client"
+dynamic = ["version"]
+
+[tool.hatch.version]
+path = "src/orbit_client/__about__.py"
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"

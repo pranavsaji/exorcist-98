@@ -1,0 +1,22 @@
+[
+  {
+    "code": "SA",
+    "name": "المملكة العربية السعودية",
+    "dir": "rtl"
+  },
+  {
+    "code": "IL",
+    "name": "ישראל",
+    "dir": "rtl"
+  },
+  {
+    "code": "IR",
+    "name": "ایران",
+    "dir": "rtl"
+  },
+  {
+    "code": "US",
+    "name": "United States",
+    "dir": "ltr"
+  }
+]

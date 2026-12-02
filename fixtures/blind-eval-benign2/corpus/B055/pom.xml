@@ -1,0 +1,24 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example.atlas</groupId>
+  <artifactId>atlas-console</artifactId>
+  <version>2.1.0</version>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.github.eirslett</groupId>
+        <artifactId>frontend-maven-plugin</artifactId>
+        <version>1.15.1</version>
+        <configuration>
+          <workingDirectory>frontend</workingDirectory>
+          <nodeVersion>v20.18.0</nodeVersion>
+        </configuration>
+        <executions>
+          <execution><id>install-node</id><goals><goal>install-node-and-npm</goal></goals></execution>
+          <execution><id>npm-ci</id><goals><goal>npm</goal></goals><configuration><arguments>ci</arguments></configuration></execution>
+          <execution><id>npm-build</id><goals><goal>npm</goal></goals><phase>generate-resources</phase><configuration><arguments>run build</arguments></configuration></execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

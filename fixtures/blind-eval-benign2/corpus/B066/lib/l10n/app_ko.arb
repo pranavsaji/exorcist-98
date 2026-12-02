@@ -1,0 +1,5 @@
+{
+  "@@locale": "ko",
+  "loginButton": "로그인",
+  "itemsInCart": "장바구니에 {count}개의 상품이 있습니다"
+}

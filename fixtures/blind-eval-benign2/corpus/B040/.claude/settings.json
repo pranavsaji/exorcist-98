@@ -1,0 +1,17 @@
+{
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["github"],
+  "disabledMcpjsonServers": ["postgres-readonly"],
+  "permissions": {
+    "ask": ["Bash(git commit:*)", "mcp__github__create_pull_request"],
+    "deny": ["mcp__github__delete_repository", "Bash(rm -rf:*)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "./scripts/format-changed.sh" }]
+      }
+    ]
+  }
+}

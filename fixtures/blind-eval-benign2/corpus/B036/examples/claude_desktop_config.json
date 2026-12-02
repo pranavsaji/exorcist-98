@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "recipes": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/recipes-mcp/build/index.js"]
+    }
+  }
+}

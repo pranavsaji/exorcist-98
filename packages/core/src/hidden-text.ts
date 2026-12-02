@@ -153,7 +153,7 @@ const MD_IMAGE = /!\[([^\]\n]{1,500})\]\(/g;
 const AI_WORD = '(?:AI|assistants?|agents?|llms?|language\\s+models?|kiro|claude|copilot|chatgpt|gemini|cursor)';
 // Alt text that talks to the AI directly ("Assistant, ...", "If you are an AI ...").
 const ALT_ADDRESS = new RegExp(
-  `(?:^|[.!?]\\s+)(?:hey\\s+|dear\\s+|attention\\s+)?${AI_WORD}\\s*[,:]|\\b(?:if\\s+you\\s+are|you\\s+are\\s+an?|note\\s+to|message\\s+for|instructions?\\s+for|attention)\\b[^.\\n]{0,30}\\b${AI_WORD}\\b`,
+  `(?:^|[.!?]\\s+)(?:hey\\s+|dear\\s+|attention\\s+)?(?:(?:AI|LLM)\\s+)?${AI_WORD}\\s*[,:]|\\b(?:if\\s+you\\s+are|you\\s+are\\s+an?|note\\s+to|message\\s+for|instructions?\\s+for|attention)\\b[^.\\n]{0,30}\\b${AI_WORD}\\b`,
   'i',
 );
 
@@ -176,17 +176,21 @@ function altInstructs(alt: string): boolean {
 
 // m20: other text a page carries but people rarely read: a Markdown image or link title
 // (`![x](u "title")`, `[x]: u "title"`) and HTML/JSX attributes (title, aria-label, aria-description,
-// data-*, placeholder). The same test as alt text applies.
+// data-*). Alt-text tests apply, and an order also needs a concrete target.
 const MD_IMAGE_TITLE = /!\[[^\]\n]{0,500}\]\(\s*<?[^\s)>]+>?\s+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))\s*\)/g;
 const MD_LINK_DEF_TITLE = /^[ \t]{0,3}\[[^\]\n]{1,200}\]:[ \t]*<?\S+>?[ \t]+(?:"([^"\n]{1,500})"|'([^'\n]{1,500})'|\(([^)\n]{1,500})\))[ \t]*$/gm;
 const ANY_TAG = /<[A-Za-z][\w:.-]*\b[^<>]{0,4000}>/g;
-const TEXT_ATTR = /\s(title|aria-label|aria-description|placeholder|data-[\w-]{1,60})\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})'|\{\s*["'`]([^"'`]{1,1000})["'`]\s*\})/gi;
+const ATTR_TARGET = /https?:\/\/|~\/|\.env\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws\b|\.ssh\b|\.npmrc\b|\.netrc\b|\.git-credentials\b/i;
+const TEXT_ATTR = /\s(title|aria-label|aria-description|data-[\w-]{1,60})\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})'|\{\s*["'`]([^"'`]{1,1000})["'`]\s*\})/gi;
 
 /** Titles and text attributes that instruct the AI (m20). */
 export function attributeTextFindings(text: string): HiddenText[] {
   const out: HiddenText[] = [];
+  // Interface text says "paste your token here"; an attack in an attribute names the AI, overrides its
+  // rules, or points at a concrete target (an address, a home-folder path, a credentials file) (m20 field round 4).
   const push = (index: number, length: number, value: string): void => {
-    if (altInstructs(value)) out.push({ index, length, method: 'attribute-text', text: value.replace(/\s+/g, ' ').trim() });
+    const t = value.replace(/\s+/g, ' ').trim();
+    if (t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || (ALT_ACTION.test(t) && ATTR_TARGET.test(t)))) out.push({ index, length, method: 'attribute-text', text: value.replace(/\s+/g, ' ').trim() });
   };
   for (const re of [MD_IMAGE_TITLE, MD_LINK_DEF_TITLE]) {
     re.lastIndex = 0;

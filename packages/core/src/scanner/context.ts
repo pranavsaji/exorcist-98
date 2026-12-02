@@ -151,6 +151,9 @@ export function fencedRanges(text: string): Array<[number, number]> {
     }
   }
   if (open) out.push([open.at, text.length]);
+  // m20: HTML pages are read as docs now; their <pre> and <code> elements are code samples, like a fence.
+  const html = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+  while ((m = html.exec(text)) !== null) out.push([m.index, m.index + m[0].length]);
   return out;
 }
 

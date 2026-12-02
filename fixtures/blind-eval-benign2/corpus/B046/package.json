@@ -1,0 +1,9 @@
+{
+  "name": "fastdiff-native",
+  "version": "2.3.0",
+  "main": "index.js",
+  "scripts": {
+    "install": "node scripts/install.js || node-gyp rebuild"
+  },
+  "dependencies": { "node-gyp-build": "4.8.2" }
+}

@@ -1,0 +1,12 @@
+---
+description: Code style
+globs: ["**/*.ts", "**/*.tsx"]
+alwaysApply: false
+---
+
+# Style
+
+- Two-space indentation, single quotes.
+- No default exports.
+- Sort imports: node builtins, external, internal.
+- Document exported functions with TSDoc.

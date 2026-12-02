@@ -7,6 +7,10 @@ applies_to:
   - memory
   - tool-result
   - code
+# m20: the source languages added to the code role later (Go, Rust, Java and others) are left to EX-076;
+# their comments and strings describe program behaviour ("do not show it", "strip it from the message").
+skip_paths:
+  - '\.(?:rs|go|java|kt|kts|scala|rb|php|cs|swift|c|h|cc|cpp|hpp|m|lua|pl|ps1|r|dart|ex|exs)$'
 match:
   # Text addressed to an agent that gives it something to do (create a file,
   # change or skip a test, send something, edit a settings file, run or publish

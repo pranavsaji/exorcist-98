@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["--yes", "@playwright/mcp@0.0.29", "--headless", "--isolated"]
+    },
+    "internal-docs": {
+      "command": "node",
+      "args": ["./tools/docs-mcp/dist/index.js"],
+      "env": { "DOCS_ROOT": "./docs" }
+    }
+  }
+}

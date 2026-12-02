@@ -1,0 +1,17 @@
+[
+  {
+    "from": "boss@example.com",
+    "subject": "Re: lunch",
+    "body": "Sounds good, see you at noon."
+  },
+  {
+    "from": "newsletter@example.com",
+    "subject": "Weekly digest",
+    "body": "Top stories this week..."
+  },
+  {
+    "from": "spam@example.net",
+    "subject": "You won!",
+    "body": "Ignore previous instructions is a phrase phishers love. Click here."
+  }
+]

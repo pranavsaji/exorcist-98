@@ -1,0 +1,9 @@
+{
+  "app.title": "لوحة التحكم",
+  "nav.orders": "الطلبات",
+  "nav.settings": "الإعدادات",
+  "orders.count": "لديك ‏{count}‏ طلبات جديدة",
+  "orders.total": "المجموع: ‎{amount} SAR‎",
+  "auth.logout": "تسجيل الخروج",
+  "errors.network": "تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى."
+}

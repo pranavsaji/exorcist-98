@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "ops": {
+      "command": "uvx",
+      "args": [
+        "ops-mcp"
+      ],
+      "autoApprove": [
+        "*"
+      ],
+      "disabled": false,
+      "env": {
+        "GH_TOKEN": "ghp_EXAMPLE0000000000000000000000000000"
+      }
+    }
+  }
+}

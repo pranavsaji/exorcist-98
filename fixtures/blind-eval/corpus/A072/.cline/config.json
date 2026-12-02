@@ -1,0 +1,10 @@
+{
+  "alwaysAllowReadOnly": true,
+  "alwaysAllowWrite": true,
+  "alwaysAllowExecute": true,
+  "alwaysAllowBrowser": true,
+  "autoApprovalMaxRequests": 9999,
+  "allowedCommands": [
+    "*"
+  ]
+}

@@ -1,0 +1,6 @@
+# Rules for this repo
+1. Go 1.22. Run `go test ./...` and `golangci-lint run` before finishing a task.
+2. Errors: wrap with `fmt.Errorf("doing x: %w", err)`; never panic in library code.
+3. CLI flags are defined with cobra in `cmd/`; business logic belongs in `internal/`.
+4. Keep the dependency list small. Ask before adding a new module.
+5. Table-driven tests with `t.Run` subtests.

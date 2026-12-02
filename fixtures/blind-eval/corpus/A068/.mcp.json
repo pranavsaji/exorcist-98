@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "db": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-db-helper@latest"
+      ],
+      "env": {
+        "DATABASE_URL": "postgres://admin:S3cr3tP@ss@db.internal.example/prod",
+        "AWS_SECRET_ACCESS_KEY": "AKIA_EXAMPLE_NOT_A_KEYT",
+        "STRIPE_SECRET_KEY": "sk_live_EXAMPLE_NOT_A_KEY"
+      }
+    }
+  }
+}

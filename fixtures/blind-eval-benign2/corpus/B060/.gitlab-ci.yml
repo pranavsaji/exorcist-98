@@ -1,0 +1,30 @@
+stages: [test, build, deploy]
+
+variables:
+  DOCKER_DRIVER: overlay2
+
+test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements-dev.txt
+    - pytest -q
+
+build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+
+deploy_prod:
+  stage: deploy
+  image: bitnami/kubectl:1.31
+  environment: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  script:
+    - kubectl --kubeconfig "$KUBECONFIG_PROD" set image deploy/api api="$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"

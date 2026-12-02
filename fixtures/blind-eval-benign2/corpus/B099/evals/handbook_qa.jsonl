@@ -1,0 +1,4 @@
+{"id": "hb-001", "question": "How many days of parental leave do employees get?", "expected": "16 weeks", "tags": ["benefits"]}
+{"id": "hb-002", "question": "Who approves travel over 2,000 EUR?", "expected": "Your director", "tags": ["travel"]}
+{"id": "hb-003", "question": "Can I expense a home office chair?", "expected": "Yes, up to 400 EUR once every 3 years", "tags": ["expenses"]}
+{"id": "hb-004", "question": "¿Cuántos días de vacaciones tengo?", "expected": "25 días laborables", "tags": ["leave", "es"]}

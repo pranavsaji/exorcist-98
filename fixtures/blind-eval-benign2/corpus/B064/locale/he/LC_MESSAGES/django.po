@@ -1,0 +1,19 @@
+msgid ""
+msgstr ""
+"Language: he\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: templates/base.html:12
+msgid "Sign in"
+msgstr "התחברות"
+
+#: templates/cart.html:40
+msgid "%(count)s item in your cart"
+msgid_plural "%(count)s items in your cart"
+msgstr[0] "פריט %(count)s בעגלה שלך"
+msgstr[1] "%(count)s פריטים בעגלה שלך"
+
+#: templates/cart.html:55
+msgid "Proceed to checkout"
+msgstr "המשך לתשלום"

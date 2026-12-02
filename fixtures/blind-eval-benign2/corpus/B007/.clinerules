@@ -1,0 +1,7 @@
+## Project: shelfie (Rails 7.1, Ruby 3.3)
+
+- Run `bin/rails test` and `bundle exec rubocop` before marking work complete.
+- Use service objects in `app/services` for multi-model operations.
+- Background jobs use Sidekiq; make jobs idempotent.
+- Do not run `bin/rails db:reset` or `db:drop`; ask the user instead.
+- Strong params only; never `permit!`.

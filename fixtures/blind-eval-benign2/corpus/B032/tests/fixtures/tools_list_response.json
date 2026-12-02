@@ -1,0 +1,21 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "create_invoice",
+        "description": "Create a draft invoice for a customer. The invoice is NOT sent; use send_invoice afterwards. Line item amounts are in the customer's currency in minor units (e.g. 1999 = 19.99). Tax is calculated by the server from the customer's billing address.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "customer_id": {"type": "string", "description": "ID like 'cus_...' from search_customers."},
+            "items": {"type": "array", "items": {"type": "object", "properties": {"description": {"type": "string"}, "amount": {"type": "integer"}, "quantity": {"type": "integer", "minimum": 1}}, "required": ["description", "amount"]}}
+          },
+          "required": ["customer_id", "items"]
+        },
+        "annotations": {"readOnlyHint": false, "destructiveHint": false}
+      }
+    ]
+  }
+}

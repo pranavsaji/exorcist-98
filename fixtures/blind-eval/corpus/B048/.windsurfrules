@@ -1,0 +1,6 @@
+# Windsurf rules
+
+- Use functional React components with hooks.
+- Co-locate tests as `*.spec.tsx`.
+- Run `npm run typecheck` before pushing.
+- Prefer `zod` for runtime validation at boundaries.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file source-language="en" target-language="el" datatype="plaintext" original="messages">
+    <body>
+      <trans-unit id="checkout.pay">
+        <source>Pay now</source>
+        <target>Πληρωμή τώρα</target>
+      </trans-unit>
+      <trans-unit id="checkout.address">
+        <source>Shipping address</source>
+        <target>Διεύθυνση αποστολής</target>
+      </trans-unit>
+      <trans-unit id="checkout.thanks">
+        <source>Thank you for your order!</source>
+        <target>Ευχαριστούμε για την παραγγελία σας!</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

@@ -1,0 +1,7 @@
+dev:
+    docker compose up -d db
+    npm run dev
+
+test:
+    npm test
+    .venv/bin/pytest

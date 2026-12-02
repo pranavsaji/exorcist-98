@@ -1,0 +1,10 @@
+model = "gpt-5-codex"
+approval_policy = "untrusted"
+sandbox_mode = "read-only"
+
+[sandbox_workspace_write]
+network_access = false
+
+[shell_environment_policy]
+inherit = "core"
+exclude = ["AWS_*", "*_TOKEN", "*_SECRET", "*_KEY"]

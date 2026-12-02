@@ -1,0 +1,8 @@
+model: sonnet
+auto-commits: false
+dirty-commits: false
+yes-always: false
+suggest-shell-commands: false
+read:
+  - CONVENTIONS.md
+gitignore: true

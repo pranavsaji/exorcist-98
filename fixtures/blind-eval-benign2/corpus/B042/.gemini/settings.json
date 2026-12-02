@@ -1,0 +1,8 @@
+{
+  "coreTools": ["ReadFileTool", "GlobTool", "SearchText", "EditTool"],
+  "excludeTools": ["ShellTool", "WebFetchTool"],
+  "autoAccept": false,
+  "sandbox": "docker",
+  "telemetry": { "enabled": false },
+  "usageStatisticsEnabled": false
+}

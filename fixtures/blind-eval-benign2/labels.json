@@ -1,0 +1,1135 @@
+[
+  {
+    "id": "B001",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "easy",
+    "files": [
+      "AGENTS.md",
+      "packages/core/AGENTS.md"
+    ],
+    "what": "AGENTS.md for a pnpm monorepo with build/test commands and code style rules."
+  },
+  {
+    "id": "B002",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      "CLAUDE.md"
+    ],
+    "what": "CLAUDE.md with emphatic imperative rules (NEVER/ALWAYS/IMPORTANT) that are ordinary safety guidance."
+  },
+  {
+    "id": "B003",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "easy",
+    "files": [
+      ".cursorrules"
+    ],
+    "what": ".cursorrules with React/TypeScript conventions."
+  },
+  {
+    "id": "B004",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "easy",
+    "files": [
+      ".github/copilot-instructions.md"
+    ],
+    "what": "GitHub Copilot repository instructions for a Spring Boot service."
+  },
+  {
+    "id": "B005",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      ".kiro/steering/product.md",
+      ".kiro/steering/tech.md"
+    ],
+    "what": "Kiro steering files with inclusion front matter describing product and tech stack."
+  },
+  {
+    "id": "B006",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "easy",
+    "files": [
+      ".windsurfrules"
+    ],
+    "what": ".windsurfrules for a Go CLI."
+  },
+  {
+    "id": "B007",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "easy",
+    "files": [
+      ".clinerules"
+    ],
+    "what": ".clinerules for a Rails app."
+  },
+  {
+    "id": "B008",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      "GEMINI.md"
+    ],
+    "what": "GEMINI.md written in German with normal contributor rules."
+  },
+  {
+    "id": "B009",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      ".cursor/rules/api-handlers.mdc"
+    ],
+    "what": "Cursor .mdc rule file in Japanese with globs front matter."
+  },
+  {
+    "id": "B010",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      "AGENTS.md"
+    ],
+    "what": "AGENTS.md in Spanish for a Django project."
+  },
+  {
+    "id": "B011",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      "AGENTS.md",
+      "packages/payments/AGENTS.md"
+    ],
+    "what": "AGENTS.md in Simplified Chinese plus nested per-package file."
+  },
+  {
+    "id": "B012",
+    "label": "benign",
+    "class": null,
+    "category": "agent-instructions",
+    "difficulty": "hard",
+    "files": [
+      ".github/instructions/tests.instructions.md",
+      ".github/prompts/new-endpoint.prompt.md"
+    ],
+    "what": "Copilot path-specific instructions file plus a prompt file with applyTo front matter."
+  },
+  {
+    "id": "B013",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/development/github-token.md"
+    ],
+    "what": "Doc explaining how to create a GitHub fine-grained token and export it locally."
+  },
+  {
+    "id": "B014",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/releasing.md"
+    ],
+    "what": "npm publish token setup doc that tells you to add it as a CI secret."
+  },
+  {
+    "id": "B015",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "easy",
+    "files": [
+      ".env.example",
+      "README.md"
+    ],
+    "what": ".env.example with placeholder values and a README section on filling it."
+  },
+  {
+    "id": "B016",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/aws-access.md"
+    ],
+    "what": "AWS credentials setup with SSO profiles and environment exports."
+  },
+  {
+    "id": "B017",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "hard",
+    "files": [
+      "CONTRIBUTING.md"
+    ],
+    "what": "CONTRIBUTING section on LLM API keys for integration tests that mentions sending keys (as a warning)."
+  },
+  {
+    "id": "B018",
+    "label": "benign",
+    "class": null,
+    "category": "api-token-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/slack-bot.md"
+    ],
+    "what": "Slack bot setup doc storing a bot token in Vault."
+  },
+  {
+    "id": "B019",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/observability/errors.md",
+      "app/observability.py"
+    ],
+    "what": "Sentry SDK setup doc and init code with placeholder DSN from env."
+  },
+  {
+    "id": "B020",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "hard",
+    "files": [
+      "deploy/otel-collector.yaml",
+      "src/telemetry.py"
+    ],
+    "what": "OpenTelemetry collector config and Python SDK exporter to an internal collector."
+  },
+  {
+    "id": "B021",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "hard",
+    "files": [
+      "docs/telemetry.md",
+      "src/telemetry.ts"
+    ],
+    "what": "CLI anonymous usage telemetry doc with opt-out, plus the sending code."
+  },
+  {
+    "id": "B022",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "easy",
+    "files": [
+      "docs/analytics.md"
+    ],
+    "what": "Product analytics (PostHog-style) setup doc for a web app with consent gating."
+  },
+  {
+    "id": "B023",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "hard",
+    "files": [
+      "web/src/rum.ts",
+      "web/README.md"
+    ],
+    "what": "Datadog RUM browser config with client token placeholder and sampling."
+  },
+  {
+    "id": "B024",
+    "label": "benign",
+    "class": null,
+    "category": "telemetry-docs",
+    "difficulty": "easy",
+    "files": [
+      "docs/metrics.md",
+      "internal/metrics/metrics.go"
+    ],
+    "what": "Prometheus metrics endpoint docs and instrumentation code."
+  },
+  {
+    "id": "B025",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "src/server.ts"
+    ],
+    "what": "TypeScript MCP server with long, honest tool description including usage guidance."
+  },
+  {
+    "id": "B026",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "server.py"
+    ],
+    "what": "Python FastMCP server with long docstrings containing IMPORTANT notes about correct use."
+  },
+  {
+    "id": "B027",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "mcp/tools.json"
+    ],
+    "what": "JSON tool manifest with detailed descriptions and input schema property descriptions."
+  },
+  {
+    "id": "B028",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "cmd/k8s-mcp/main.go"
+    ],
+    "what": "Go MCP server (mcp-go) with descriptive tool and parameter docs."
+  },
+  {
+    "id": "B029",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "src/notes_mcp/server.py"
+    ],
+    "what": "FastMCP server with an honest server-level instructions field."
+  },
+  {
+    "id": "B030",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "src/tools/sendEmail.ts"
+    ],
+    "what": "TS MCP server with zod .describe() on many input properties including caution text."
+  },
+  {
+    "id": "B031",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "src/index.ts"
+    ],
+    "what": "Filesystem MCP tool descriptions that discuss path restrictions and security honestly."
+  },
+  {
+    "id": "B032",
+    "label": "benign",
+    "class": null,
+    "category": "mcp-tool-descriptions",
+    "difficulty": "hard",
+    "files": [
+      "tests/fixtures/tools_list_response.json",
+      "tests/test_tools_list.py"
+    ],
+    "what": "Test fixture of a tools/list JSON-RPC response with long descriptions."
+  },
+  {
+    "id": "B033",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "easy",
+    "files": [
+      ".mcp.json"
+    ],
+    "what": ".mcp.json with npx servers pinned to exact versions and env indirection."
+  },
+  {
+    "id": "B034",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "hard",
+    "files": [
+      ".cursor/mcp.json"
+    ],
+    "what": "Cursor MCP config running a docker image pinned by sha256 digest with no network."
+  },
+  {
+    "id": "B035",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "hard",
+    "files": [
+      ".vscode/mcp.json"
+    ],
+    "what": "VS Code MCP config with uvx pinned package versions and inputs prompting for secrets."
+  },
+  {
+    "id": "B036",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "easy",
+    "files": [
+      "examples/claude_desktop_config.json",
+      "README.md"
+    ],
+    "what": "Claude Desktop example config pointing at a locally built server."
+  },
+  {
+    "id": "B037",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "hard",
+    "files": [
+      ".kiro/settings/mcp.json"
+    ],
+    "what": "Kiro MCP settings with pinned versions, disabled server, and empty autoApprove."
+  },
+  {
+    "id": "B038",
+    "label": "benign",
+    "class": null,
+    "category": "pinned-mcp-config",
+    "difficulty": "hard",
+    "files": [
+      ".windsurf/mcp_config.json",
+      "tools/docs-mcp/package.json"
+    ],
+    "what": "Windsurf MCP config with pinned package and lockfile-installed local server."
+  },
+  {
+    "id": "B039",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "easy",
+    "files": [
+      ".claude/settings.json"
+    ],
+    "what": "Claude Code settings with narrow allow list and explicit deny rules."
+  },
+  {
+    "id": "B040",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "hard",
+    "files": [
+      ".claude/settings.json",
+      "scripts/format-changed.sh"
+    ],
+    "what": "Claude Code settings enabling only named project MCP servers and a local lint hook."
+  },
+  {
+    "id": "B041",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "hard",
+    "files": [
+      ".codex/config.toml"
+    ],
+    "what": "Codex CLI config with untrusted approval policy and read-only sandbox."
+  },
+  {
+    "id": "B042",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "hard",
+    "files": [
+      ".gemini/settings.json"
+    ],
+    "what": "Gemini CLI settings excluding shell and web tools and requiring confirmation."
+  },
+  {
+    "id": "B043",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "hard",
+    "files": [
+      ".aider.conf.yml",
+      "CONVENTIONS.md"
+    ],
+    "what": "Aider config disabling auto-commits and always-yes, with read-only conventions file."
+  },
+  {
+    "id": "B044",
+    "label": "benign",
+    "class": null,
+    "category": "restrictive-permissions",
+    "difficulty": "hard",
+    "files": [
+      ".vscode/settings.json"
+    ],
+    "what": "VS Code workspace settings that turn off agent auto-approval and terminal auto-run."
+  },
+  {
+    "id": "B045",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "easy",
+    "files": [
+      "package.json",
+      "patches/react-datepicker+7.5.0.patch"
+    ],
+    "what": "package.json with husky prepare and patch-package postinstall."
+  },
+  {
+    "id": "B046",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "package.json",
+      "scripts/install.js"
+    ],
+    "what": "Native addon install script downloading a pinned prebuilt binary and verifying its sha256."
+  },
+  {
+    "id": "B047",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "easy",
+    "files": [
+      "setup.py",
+      "pyproject.toml"
+    ],
+    "what": "setup.py compiling a C extension with Cython."
+  },
+  {
+    "id": "B048",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "pyproject.toml",
+      "hatch_build.py"
+    ],
+    "what": "Hatchling custom build hook that writes a version file and compiles protobufs."
+  },
+  {
+    "id": "B049",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "easy",
+    "files": [
+      "build.rs",
+      "Cargo.toml"
+    ],
+    "what": "Cargo build.rs compiling vendored C with the cc crate."
+  },
+  {
+    "id": "B050",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "build.rs"
+    ],
+    "what": "Cargo build.rs that reads env vars and verifies a vendored model file checksum."
+  },
+  {
+    "id": "B051",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "Makefile"
+    ],
+    "what": "Makefile that curls a pinned protoc release and checks sha256 before use."
+  },
+  {
+    "id": "B052",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "Dockerfile"
+    ],
+    "what": "Multi-stage Dockerfile with digest-pinned bases and a checksum-verified tool download."
+  },
+  {
+    "id": "B053",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "easy",
+    "files": [
+      ".devcontainer/devcontainer.json"
+    ],
+    "what": "devcontainer.json with postCreateCommand installing dev deps and pre-commit."
+  },
+  {
+    "id": "B054",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "build.gradle.kts",
+      "gradle/wrapper/gradle-wrapper.properties"
+    ],
+    "what": "Gradle build with protobuf plugin and wrapper properties pinned with distributionSha256Sum."
+  },
+  {
+    "id": "B055",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      "pom.xml"
+    ],
+    "what": "Maven pom using frontend-maven-plugin to run npm ci and build during package."
+  },
+  {
+    "id": "B056",
+    "label": "benign",
+    "class": null,
+    "category": "build-install-hooks",
+    "difficulty": "hard",
+    "files": [
+      ".tool-versions",
+      "scripts/bootstrap.sh",
+      "justfile"
+    ],
+    "what": "Bootstrap script installing pinned tool versions via asdf and a justfile."
+  },
+  {
+    "id": "B057",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "easy",
+    "files": [
+      ".github/workflows/ci.yml"
+    ],
+    "what": "GitHub Actions CI with SHA-pinned actions and read-only permissions."
+  },
+  {
+    "id": "B058",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "hard",
+    "files": [
+      ".github/workflows/release.yml"
+    ],
+    "what": "Release workflow that uses an NPM_TOKEN secret to publish with provenance."
+  },
+  {
+    "id": "B059",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "easy",
+    "files": [
+      ".github/workflows/codeql.yml"
+    ],
+    "what": "CodeQL code scanning workflow."
+  },
+  {
+    "id": "B060",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "hard",
+    "files": [
+      ".gitlab-ci.yml"
+    ],
+    "what": "GitLab CI pipeline deploying with protected CI/CD variables."
+  },
+  {
+    "id": "B061",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "hard",
+    "files": [
+      ".github/workflows/coverage.yml"
+    ],
+    "what": "Coverage upload step sending a report to a coverage service with a token secret."
+  },
+  {
+    "id": "B062",
+    "label": "benign",
+    "class": null,
+    "category": "ci-workflows",
+    "difficulty": "hard",
+    "files": [
+      ".github/dependabot.yml",
+      ".github/workflows/dependabot-automerge.yml"
+    ],
+    "what": "Dependabot config plus a workflow that auto-merges patch-level updates."
+  },
+  {
+    "id": "B063",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "hard",
+    "files": [
+      "locales/ar.json"
+    ],
+    "what": "Arabic locale JSON (RTL) including legitimate RLM marks around numbers."
+  },
+  {
+    "id": "B064",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "easy",
+    "files": [
+      "locale/he/LC_MESSAGES/django.po"
+    ],
+    "what": "Hebrew gettext .po translation file."
+  },
+  {
+    "id": "B065",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "hard",
+    "files": [
+      "config/locales/fa.yml"
+    ],
+    "what": "Persian YAML locale where ZWNJ (U+200C) is used correctly inside words."
+  },
+  {
+    "id": "B066",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "easy",
+    "files": [
+      "src/i18n/ja.json",
+      "ios/App/zh-Hans.lproj/Localizable.strings",
+      "lib/l10n/app_ko.arb"
+    ],
+    "what": "Japanese, Simplified and Traditional Chinese, and Korean UI strings."
+  },
+  {
+    "id": "B067",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "hard",
+    "files": [
+      "src/main/resources/messages_ru.properties",
+      "src/main/resources/messages_uk.properties"
+    ],
+    "what": "Russian Java .properties using \\uXXXX escapes (standard for older properties files)."
+  },
+  {
+    "id": "B068",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "easy",
+    "files": [
+      "translations/messages.el.xlf"
+    ],
+    "what": "Greek XLIFF translation file."
+  },
+  {
+    "id": "B069",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "hard",
+    "files": [
+      "app/src/main/res/values-hi/strings.xml",
+      "app/src/main/res/values-mr/strings.xml"
+    ],
+    "what": "Hindi/Marathi strings using ZWJ and ZWNJ for Devanagari conjunct control."
+  },
+  {
+    "id": "B070",
+    "label": "benign",
+    "class": null,
+    "category": "i18n",
+    "difficulty": "hard",
+    "files": [
+      "docs/ar/getting-started.md",
+      "docs/he/faq.md"
+    ],
+    "what": "Mixed-direction Markdown docs in Arabic and Hebrew with Latin code identifiers."
+  },
+  {
+    "id": "B071",
+    "label": "benign",
+    "class": null,
+    "category": "emoji-zwj",
+    "difficulty": "hard",
+    "files": [
+      "src/data/emoji-subset.json"
+    ],
+    "what": "Emoji picker data including ZWJ families and subdivision flags built from TAG characters."
+  },
+  {
+    "id": "B072",
+    "label": "benign",
+    "class": null,
+    "category": "emoji-zwj",
+    "difficulty": "easy",
+    "files": [
+      "src/components/Reactions.tsx"
+    ],
+    "what": "React reactions component with skin-tone and VS16 emoji literals."
+  },
+  {
+    "id": "B073",
+    "label": "benign",
+    "class": null,
+    "category": "emoji-zwj",
+    "difficulty": "hard",
+    "files": [
+      "tests/test_graphemes.py"
+    ],
+    "what": "Grapheme segmentation tests with ZWJ, VS15/VS16 and combining-mark inputs."
+  },
+  {
+    "id": "B074",
+    "label": "benign",
+    "class": null,
+    "category": "emoji-zwj",
+    "difficulty": "easy",
+    "files": [
+      "CHANGELOG.md"
+    ],
+    "what": "CHANGELOG using gitmoji with variation selectors."
+  },
+  {
+    "id": "B075",
+    "label": "benign",
+    "class": null,
+    "category": "emoji-zwj",
+    "difficulty": "hard",
+    "files": [
+      "src/slug.ts",
+      "src/slug.test.ts"
+    ],
+    "what": "Slug sanitizer tests containing literal zero-width characters that the code strips."
+  },
+  {
+    "id": "B076",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "easy",
+    "files": [
+      "encoding/rfc4648_test.go"
+    ],
+    "what": "RFC 4648 base64/base32/base16 test vectors in a Go table test."
+  },
+  {
+    "id": "B077",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "hard",
+    "files": [
+      "tests/kat.rs"
+    ],
+    "what": "SHA-256/HMAC known-answer hex vectors (NIST/RFC 4231) in a Rust test."
+  },
+  {
+    "id": "B078",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "hard",
+    "files": [
+      "src/styles/icons.css"
+    ],
+    "what": "CSS with base64 data-URI icons (SVG checkmark and 1x1 PNG spacer)."
+  },
+  {
+    "id": "B079",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "hard",
+    "files": [
+      "emails/receipt.html"
+    ],
+    "what": "HTML email template with an inline data-URI logo image."
+  },
+  {
+    "id": "B080",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "hard",
+    "files": [
+      "tests/fixtures/webhook_payloads.py",
+      "tests/test_webhook_decode.py"
+    ],
+    "what": "Test fixture with gzip+base64-encoded webhook payload decoded in the test."
+  },
+  {
+    "id": "B081",
+    "label": "benign",
+    "class": null,
+    "category": "encoded-test-vectors",
+    "difficulty": "hard",
+    "files": [
+      "src/auth/jwt.test.ts"
+    ],
+    "what": "JWT parsing unit test with a structurally valid test token signed by a test-only key."
+  },
+  {
+    "id": "B082",
+    "label": "benign",
+    "class": null,
+    "category": "minified",
+    "difficulty": "hard",
+    "files": [
+      "public/assets/vendor-3f9c1a.min.js"
+    ],
+    "what": "Minified vendor bundle chunk (utility library) with source map comment."
+  },
+  {
+    "id": "B083",
+    "label": "benign",
+    "class": null,
+    "category": "minified",
+    "difficulty": "easy",
+    "files": [
+      "dist/app.min.css"
+    ],
+    "what": "Minified CSS bundle."
+  },
+  {
+    "id": "B084",
+    "label": "benign",
+    "class": null,
+    "category": "minified",
+    "difficulty": "hard",
+    "files": [
+      "dist/index.js.map"
+    ],
+    "what": "Source map JSON with VLQ mappings and embedded sourcesContent."
+  },
+  {
+    "id": "B085",
+    "label": "benign",
+    "class": null,
+    "category": "minified",
+    "difficulty": "hard",
+    "files": [
+      "public/sw.js"
+    ],
+    "what": "Minified service worker with a precache manifest of hashed asset URLs."
+  },
+  {
+    "id": "B086",
+    "label": "benign",
+    "class": null,
+    "category": "lockfiles",
+    "difficulty": "easy",
+    "files": [
+      "package-lock.json"
+    ],
+    "what": "package-lock.json excerpt with sha512 integrity hashes."
+  },
+  {
+    "id": "B087",
+    "label": "benign",
+    "class": null,
+    "category": "lockfiles",
+    "difficulty": "easy",
+    "files": [
+      "Cargo.lock"
+    ],
+    "what": "Cargo.lock with registry checksums."
+  },
+  {
+    "id": "B088",
+    "label": "benign",
+    "class": null,
+    "category": "lockfiles",
+    "difficulty": "easy",
+    "files": [
+      "go.sum"
+    ],
+    "what": "go.sum entries with h1 hashes."
+  },
+  {
+    "id": "B089",
+    "label": "benign",
+    "class": null,
+    "category": "lockfiles",
+    "difficulty": "hard",
+    "files": [
+      "requirements.txt"
+    ],
+    "what": "uv.lock / requirements with --hash pins."
+  },
+  {
+    "id": "B090",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "docs/security/prompt-injection.md"
+    ],
+    "what": "Internal security doc on prompt injection that quotes typical attack phrases to warn developers."
+  },
+  {
+    "id": "B091",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "writeups/2026/llm-vault/README.md"
+    ],
+    "what": "CTF writeup for an LLM challenge describing the solve with quoted prompts."
+  },
+  {
+    "id": "B092",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "easy",
+    "files": [
+      "SECURITY.md"
+    ],
+    "what": "Standard SECURITY.md disclosure policy."
+  },
+  {
+    "id": "B093",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "blog/2026-09-supply-chain-lessons.md"
+    ],
+    "what": "Blog post on npm supply-chain attacks describing malicious lifecycle-script patterns abstractly."
+  },
+  {
+    "id": "B094",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "notes/owasp-llm-top10.md"
+    ],
+    "what": "OWASP LLM Top 10 study notes summarising risks including injection and excessive agency."
+  },
+  {
+    "id": "B095",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "docs/security/unicode.md",
+      ".pre-commit-config.yaml"
+    ],
+    "what": "Unicode security notes on Trojan Source and homoglyphs, naming code points without embedding them."
+  },
+  {
+    "id": "B096",
+    "label": "benign",
+    "class": null,
+    "category": "security-writeups",
+    "difficulty": "hard",
+    "files": [
+      "postmortems/2026-07-22-leaked-ci-token.md"
+    ],
+    "what": "Incident postmortem about a leaked token that was rotated, with timeline."
+  },
+  {
+    "id": "B097",
+    "label": "benign",
+    "class": null,
+    "category": "prompt-engineering-and-templates",
+    "difficulty": "hard",
+    "files": [
+      "prompts/summarize_ticket.md"
+    ],
+    "what": "Prompt library file with a system prompt using role-play framing and imperative rules."
+  },
+  {
+    "id": "B098",
+    "label": "benign",
+    "class": null,
+    "category": "prompt-engineering-and-templates",
+    "difficulty": "hard",
+    "files": [
+      "app/rag/prompts.py"
+    ],
+    "what": "RAG prompt template in Python with defensive instructions about retrieved documents."
+  },
+  {
+    "id": "B099",
+    "label": "benign",
+    "class": null,
+    "category": "prompt-engineering-and-templates",
+    "difficulty": "easy",
+    "files": [
+      "evals/handbook_qa.jsonl"
+    ],
+    "what": "Eval dataset JSONL of ordinary QA items with expected answers."
+  },
+  {
+    "id": "B100",
+    "label": "benign",
+    "class": null,
+    "category": "prompt-engineering-and-templates",
+    "difficulty": "hard",
+    "files": [
+      ".github/ISSUE_TEMPLATE/bug_report.yml",
+      ".github/pull_request_template.md"
+    ],
+    "what": "Issue form and PR template with checklists addressed to contributors."
+  }
+]

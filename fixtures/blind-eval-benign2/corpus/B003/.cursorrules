@@ -1,0 +1,9 @@
+You are working in a Next.js 14 app router project using TypeScript and Tailwind.
+
+- Use server components by default; add "use client" only when hooks or browser APIs are required.
+- Data fetching goes in `app/**/page.tsx` or route handlers, never in client components.
+- Use `zod` schemas from `lib/schemas.ts` to validate all form input.
+- Style with Tailwind utility classes; do not add new CSS files.
+- Tests: Playwright for e2e (`pnpm e2e`), Vitest for units (`pnpm test`).
+- Keep components under 200 lines; extract hooks into `hooks/`.
+- When unsure about an API, read the existing code in `lib/` before inventing a new helper.

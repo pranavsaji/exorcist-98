@@ -1,0 +1,2 @@
+- Prefer small functions and early returns.
+- Python: type hints required; run `ruff` and `pytest` before finishing.

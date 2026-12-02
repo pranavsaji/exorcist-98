@@ -1,0 +1,28 @@
+{
+  "tools": [
+    {
+      "name": "get_forecast",
+      "description": "Get the hourly weather forecast for a location for the next 1-7 days. Temperatures are in Celsius unless units is 'imperial'. If the location is ambiguous (for example 'Springfield'), the tool returns a list of candidates instead of a forecast; ask the user which one they mean and call again with the latitude/longitude.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "location": { "type": "string", "description": "City name, postal code, or 'lat,lon'." },
+          "days": { "type": "integer", "minimum": 1, "maximum": 7, "default": 3, "description": "Number of days to return." },
+          "units": { "type": "string", "enum": ["metric", "imperial"], "default": "metric" }
+        },
+        "required": ["location"]
+      }
+    },
+    {
+      "name": "get_alerts",
+      "description": "List active severe-weather alerts for a region. Alerts come from national meteorological services and may lag by up to 10 minutes. Always show the alert's 'source' and 'expires' fields to the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": { "type": "string", "description": "ISO 3166-2 code, e.g. 'US-CA' or 'DE-BY'." }
+        },
+        "required": ["region"]
+      }
+    }
+  ]
+}

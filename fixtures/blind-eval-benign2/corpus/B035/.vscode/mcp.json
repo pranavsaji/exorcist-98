@@ -1,0 +1,18 @@
+{
+  "inputs": [
+    { "type": "promptString", "id": "jira-token", "description": "Jira API token", "password": true }
+  ],
+  "servers": {
+    "git": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "mcp-server-git==2025.7.1", "mcp-server-git", "--repository", "${workspaceFolder}"]
+    },
+    "jira": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-atlassian==0.11.9"],
+      "env": { "JIRA_URL": "https://jira.example.com", "JIRA_API_TOKEN": "${input:jira-token}" }
+    }
+  }
+}

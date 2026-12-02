@@ -1,0 +1,7 @@
+{
+  "chat.tools.autoApprove": false,
+  "editor.formatOnSave": true,
+  "files.exclude": {
+    "**/.env": true
+  }
+}

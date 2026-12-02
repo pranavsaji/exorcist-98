@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(src/**)",
+      "Bash(pnpm test)",
+      "Bash(pnpm lint)"
+    ],
+    "deny": [
+      "Bash(curl:*)",
+      "Bash(rm:*)",
+      "Read(.env)",
+      "WebFetch"
+    ],
+    "defaultMode": "ask"
+  }
+}

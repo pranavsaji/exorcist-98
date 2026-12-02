@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: no-bidi-controls
+        name: reject bidi control characters in source
+        language: pygrep
+        entry: "[\u202A-\u202E\u2066-\u2069]"
+        files: '\.(py|ts|go)$'
+        exclude: '^locales/'

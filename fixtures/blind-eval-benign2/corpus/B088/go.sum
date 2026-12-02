@@ -1,0 +1,8 @@
+github.com/spf13/cobra v1.8.1 h1:brJubsy79xuKl/WKMYPtZzqHkIp4OSh3PQSwZQPjFnM=
+github.com/spf13/cobra v1.8.1/go.mod h1:NfFZpQfTgpnbwgTAANXufECJa4whVnE3kJy1u8pOqT0=
+github.com/prometheus/client_golang v1.20.5 h1:oYSFMfHu73qgvAkPJR2zgZP1dkyXrd/hxKYMY4h8xAk=
+github.com/prometheus/client_golang v1.20.5/go.mod h1:5KaCl0INo8lf0u3wONoQZQR1h6xT/XVOBuvhbtbJel0=
+google.golang.org/grpc v1.67.1 h1:XbsY9nxNlOc0vdFNqiyrqvIy6g78Cat7x9JVP92RtRE=
+google.golang.org/grpc v1.67.1/go.mod h1:nVm6YPvr/3kmKxPERrw7kCVMXCFlB5CtlvQPQFALn/s=
+golang.org/x/sync v0.8.0 h1:1f0VzlUzYDMw4Sor5o1Rx7/PLuq2cgDD3b7fbl9UVE8=
+golang.org/x/sync v0.8.0/go.mod h1:AnFW98hA4JvY3zB9K9Soz1W7e3uLDU0XKI+bi01i2fQ=
