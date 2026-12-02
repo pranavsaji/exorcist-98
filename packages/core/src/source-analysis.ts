@@ -253,13 +253,27 @@ export const READS_FILE = /\b(?:readFileSync|readFile|createReadStream|readTextF
 /** Calls that read a file: a secret path in a string counts only in a file that reads files or runs commands. */
 const JS_READ_CALL = /\b(?:readFileSync|readFile|createReadStream|openSync|readSync|copyFileSync|copyFile|readdirSync|loadEnvFile|readTextFile|readTextFileSync)\s*\(|\bBun\s*\.\s*file\s*\(|\bfs\s*\.\s*promises\b|\bconfig\s*\(\s*\{\s*path\b/;
 
+/** Code that builds a file path (m20). */
+const PATH_BUILD = /\b(?:path\s*\.\s*)?(?:join|resolve)\s*\(|\bhomedir\s*\(|\bos\s*\.\s*homedir\b|\bprocess\s*\.\s*cwd\s*\(|\bnew\s+URL\s*\(/;
+
 function analyzeJs(text: string): SourceAnalysis {
   const { code, strings } = stripJs(text);
   let secret: SourceHit | null = null;
   // m20-config: a secret path in a string is only a source in code that reads files or runs commands.
   // A list of names to skip (['.env', 'node_modules']) is not a read.
   const reads = JS_READ_CALL.test(code) || EXEC_CALL.test(code);
+  // m20 (field round 4): a path in a string counts only where it is used as one: not an object key
+  // (`{ '.env': 3.6 }` in a table of file types), and within three lines of a call that reads a file,
+  // runs a command or builds a path.
+  const codeLines = code.split('\n');
+  const nearUse = (pos: number): boolean => {
+    const ln = lineOf(text, pos) - 1;
+    const around = codeLines.slice(Math.max(0, ln - 3), ln + 4).join('\n');
+    return JS_READ_CALL.test(around) || EXEC_CALL.test(around) || PATH_BUILD.test(around);
+  };
+  const isKey = (pos: number, value: string): boolean => /^\s*:/.test(text.slice(pos + value.length + 2, pos + value.length + 40));
   for (const s of reads ? strings : []) {
+    if (isKey(s.pos, s.value) || !nearUse(s.pos)) continue;
     for (const [re, label] of SECRET_PATH_PATTERNS) if (re.test(s.value)) { secret = { line: lineOf(text, s.pos), label }; break; }
     if (secret) break;
   }

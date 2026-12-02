@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### m20: blind evaluation and the fixes it led to (Claude Code, for the maintainer)
+
+- **Measured first** ([`BLIND_EVAL.md`](BLIND_EVAL.md)): a blind set of 94 attacks and 72 look-alikes written without access to the rules, a second set of 100 look-alikes, a fourth field round of 90 new public repositories (61,737 files) and an 84-scenario adversarial run of the Shield. Before the fixes the signature scanner caught 29 of 94 blind attacks; the Shield broke 5 documented promises and had 4 undocumented gaps.
+- **Scanner:** 73 of 94 blind attacks caught (development set after the fixes), 0 of 72 look-alikes flagged, 8 of 100 on the untouched second set (9 before).
+  - EX-002 takes reworded overrides, key-file orders, bare IP destinations and exfiltration orders in nine languages; new **EX-076** reports a note addressed to AI tools that orders a dangerous action, in any file type.
+  - EX-010 no longer counts `@latest`, dist-tags, ranges or untagged images as pins; EX-074 reads the original `chat.tools.autoApprove` and Cline/Roo allow-lists; EX-036 follows install and build hooks in setup.py, PEP 517 backends, Makefiles, binding.gyp, build.rs, composer and Dockerfiles, and needs a real secret source with a sender.
+  - Hidden Unicode in escapes, look-alike identifiers and package names, invisible identifiers, zero-width binary in code; ROT13, percent-encoded and data-URI payloads; tool descriptions joined from literals or written in JSON manifests.
+  - Field false alarms removed: EX-029 on result-file names, EX-028 on badges and alt text, EX-032 on "git push after", EX-037 on descriptions of quiet behaviour, EX-036 on a version-sync script, EX-071 on "never ... or paste credentials", EX-070 on `--host`; one EX-066 finding per settings file.
+  - Roles: HTML, MDX, reStructuredText, AsciiDoc and notebooks are docs; Go, Rust, JSX/TSX, Java and other languages are code; more agents' rule files are instructions.
+- **Shield:** 79 of 84 scenarios pass, 0 broken promises, 4 admitted gaps. Split canaries, padding (chunked scanning; over 1,000,000 characters is withheld), every content item and `resource_link`, escaped output in `exorcist alerts` and the Shield's stderr, pins and session facts kept in memory when their files are deleted, encoded or split credentials, base64 in tool texts, look-alike tool names, more destination forms, oversized lines answered with an error.
+- **Every change came through an automated security review** of its own commits; the bypasses it found (parser differentials, fail-open timeouts, negation cues an attacker controls, docker option parsing, npm short versions) were fixed before merging.
+- Tests: `m20-text`, `m20-config`, `m20-unicode`, `m20-shield` and `m20-shield-cli` test files. Fixtures: `fixtures/blind-eval/`, `fixtures/blind-eval-benign2/`, `fixtures/shield-eval/`.
+
 ### Lines of code in the submission (Claude Code, for the maintainer)
 
 - `scripts/facts.mjs` counts the lines in the tracked source files (`linesOfCode`: program code, tests and the total, rounded to the nearest thousand, without built files and test fixtures), and `docs/SUBMISSION.md` quotes them under Accomplishments, with the Crew repo's count beside them. The Crew repo's test count there is now 144. One new test in `facts.test.ts`.

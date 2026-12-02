@@ -191,6 +191,10 @@ hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
 - <!--f:tests-->3,831<!--/f--> tests in <!--f:testFiles-->229<!--/f--> files in the main repo (unit, <!--f:propertyTests-->223<!--/f--> property-based with fast-check, and
   real processes), 144 in the Crew repo; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe
   violations on every window that plays all seven Possession Lab attacks.
+- A blind evaluation on 2026-12-02 (`docs/BLIND_EVAL.md`): attacks written by an agent with no
+  access to the rules exposed what the tuned benchmark hid (29 of 94 caught). After the fixes the
+  scanner catches 73 of 94 on that set (no longer held out), flags 0 of 72 look-alikes and 8 of 100 in
+  an untouched second set, and the Shield passes 79 of 84 adversarial scenarios with no broken promise.
 - About <!--f:linesOfCode.total-->87,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->48,000<!--/f--> of
   program code and <!--f:linesOfCode.tests-->39,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
   included; built files and test fixtures left out). The Crew repo adds about 3,800

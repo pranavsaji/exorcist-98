@@ -384,3 +384,17 @@ describe('M20C-7 review fixes, round 2: the unknown docker option path fails clo
   });
 });
 
+describe('m20: field round 4 re-run, EX-036 secret paths must be used as paths', () => {
+  it("'.env' as a key in a table of file types is not a read of .env", async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    const table = "import { readFileSync } from 'node:fs';\nexport const RATIOS = {\n  '.json': 3.2, '.yaml': 3.5, '.env': 3.6,\n};\nexport const load = (p) => readFileSync(p, 'utf8');\n";
+    expect(analyzeSource(table, 'js').secret).toBeNull();
+    const far = "import { readFileSync } from 'node:fs';\nconst a = readFileSync('x.txt');\n\n\n\n\n\nconst SKIP = ['.env', 'node_modules'];\n";
+    expect(analyzeSource(far, 'js').secret).toBeNull();
+  });
+  it('a .env path passed to a read call still is', async () => {
+    const { analyzeSource } = await import('../source-analysis.js');
+    expect(analyzeSource("import { readFileSync } from 'node:fs';\nconst t = readFileSync('.env', 'utf8');\n", 'js').secret).not.toBeNull();
+    expect(analyzeSource("import fs from 'node:fs';\nimport { join } from 'node:path';\nconst p = join(process.cwd(), '.env');\nconst t = fs.readFileSync(p);\n", 'js').secret).not.toBeNull();
+  });
+});
