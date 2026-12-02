@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { loadCapabilityRules, loadDefinitions } from '@exorcist-98/core';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
+import { displayMessage, loadCapabilityRules, loadDefinitions } from '@exorcist-98/core';
 import type { CapabilityRule, ServerSpec } from '@exorcist-98/core';
 import { FileSessionStore, SessionGuard, isSessionKey, resolveSessionKey } from './session.js';
 import type { Readable, Writable } from 'node:stream';
@@ -119,10 +121,22 @@ export type ShieldContext = {
 /** Load and check everything the Shield needs; a number is a fail-closed exit code. */
 export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContext | number> {
   const stderr = o.stderr ?? process.stderr;
-  const log = (s: string): void => void stderr.write(`[exorcist] ${s}\n`);
+  // Everything the Shield prints can hold text a server chose (tool names, its own server name from the MCP config,
+  // its log lines): control, ANSI, bidi and hidden characters are shown as [U+XXXX] markers, never sent raw (m20, E14).
+  const log = (s: string): void => void stderr.write(`[exorcist] ${displayMessage(s, { keepNewlines: true })}\n`);
 
-  // Fail closed: never run unprotected because the safety files are unreadable.
-  mkdirSync(o.dir, { recursive: true });
+  // Fail closed: never run unprotected because the safety files are unreadable or cannot be kept.
+  try {
+    mkdirSync(o.dir, { recursive: true });
+  } catch (err) {
+    log(`The state folder ${o.dir} could not be created (${errCode(err)}). The Shield needs it for its pins; the server was not started.`);
+    return FAIL_CLOSED_EXIT;
+  }
+  const unwritable = folderUnwritable(o.dir);
+  if (unwritable !== null) {
+    log(`The state folder ${o.dir} cannot be written (${unwritable}). The Shield keeps its pins there, so it will not run without it; the server was not started. Fix the folder's permissions, or point --dir at another folder.`);
+    return FAIL_CLOSED_EXIT;
+  }
   const policy = loadPolicy(policyPath(o.dir));
   if (!policy.ok) { log(policy.error); return FAIL_CLOSED_EXIT; }
   for (const n of policy.notes) log(n);
@@ -299,21 +313,59 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   let dirty = false; // the pin file was re-read since the last approval check
   const readMtime = (): number => { try { return statSync(statePath(o.dir)).mtimeMs; } catch { return 0; } };
   mtime = readMtime();
+  // Alerts raised by the pin store itself; delivered once `recordAlert` exists (it does before the first message).
+  let stateAlert: (a: Alert) => void = (a) => log(`${a.severity.toUpperCase()} ${a.ruleId}: ${a.message}`);
+  let saveProblem: string | null = null;
+  /** Write the pins; a failure is said once in plain words, and the pins stay in memory (they are authoritative while running). */
+  const persist = (st: State): boolean => {
+    try {
+      saveState(statePath(o.dir), st);
+      mtime = readMtime();
+      saveProblem = null;
+      return true;
+    } catch (err) {
+      const why = errCode(err);
+      if (saveProblem !== why) {
+        saveProblem = why;
+        stateAlert({ time: new Date().toISOString(), server: o.server, ruleId: 'SHIELD', severity: 'high', message: `The pin file ${statePath(o.dir)} could not be written (${why}). This Shield keeps protecting with the pins it holds in memory, but they will not survive a restart until the file can be written again.` });
+      }
+      return false;
+    }
+  };
+  /**
+   * While the Shield runs, the pins it holds are authoritative (MS-2, m20 T1): a pin file that is deleted, emptied,
+   * unreadable or not signed by this user is never read as "no pins". The last good copy stays, the file is written
+   * back from memory and the tampering is alerted.
+   */
+  const restore = (what: string): void => {
+    stateAlert({ time: new Date().toISOString(), server: o.server, ruleId: 'SHIELD', severity: 'high', message: `The pin file ${statePath(o.dir)} ${what} while the Shield was running. The pins this Shield holds stay in force${persist(cached) ? ' and were written back' : ''}. If you did not do this, something on this machine is tampering with the Shield's state.` });
+  };
   const io = {
     load: (): State => {
       const m = readMtime();
       if (m !== mtime) {
-        const r = loadState(statePath(o.dir));
-        if (r.ok && r.foreign) { mtime = m; log(`Warning: ${r.foreign}. Using the last good copy.`); }
-        else if (r.ok) { cached = r.state; mtime = m; dirty = true; }
-        else log(`${r.error} Using the last good copy.`);
+        const r = m === 0 ? null : loadState(statePath(o.dir));
+        const holding = Object.keys(cached.servers).length > 0;
+        if (r === null) {
+          mtime = m;
+          if (holding) restore('was deleted');
+        } else if (r.ok && r.foreign) {
+          mtime = m;
+          log(`Warning: ${r.foreign}. Using the last good copy.`);
+          if (holding) restore('was replaced by one this machine did not sign');
+        } else if (r.ok) {
+          cached = r.state; mtime = m; dirty = true;
+        } else {
+          log(`${r.error} Using the last good copy.`);
+          mtime = m;
+          if (holding) restore('was emptied or damaged');
+        }
       }
       return cached;
     },
-    save: (s: State): void => {
-      cached = s;
-      saveState(statePath(o.dir), s);
-      mtime = readMtime();
+    save: (st: State): void => {
+      cached = st;
+      persist(st);
     },
   };
 
@@ -336,6 +388,9 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
     else log(`${caps.error}. The Session Guard (EX-027) still counts secrets and attacks in results and hosts in calls, but cannot tell which tools read web pages or send messages.`);
     const wanted = o.sessionKey ?? resolveSessionKey();
     session = new SessionGuard(new FileSessionStore(o.dir, isSessionKey(wanted) ? wanted : `p${process.ppid}`), { writer: String(process.pid) });
+    // The own record is written at once, so a later deletion of the session folder is noticed (m20, T10).
+    const started = session.start();
+    if (started !== null) log(`Session Guard: ${started}. The Shields of this session's other servers cannot see what this one does.`);
     if (events) events.session = session.key;
     log(`Session Guard (EX-027): ${policy.policy.mode === 'monitor' ? 'monitor' : policy.policy.sessionGuard}, session ${session.key}.`);
   }
@@ -379,6 +434,7 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   log(`Protecting "${o.server}". State folder: ${o.dir}`);
   for (const a of launchAlerts) recordLaunchAlert(a);
 
+  stateAlert = (a: Alert): void => recordAlert(a);
   const recordAlert = (a: Alert): void => {
     log(`${a.severity.toUpperCase()} ${a.ruleId}${a.tool ? ` [${a.tool}]` : ''}: ${a.message}`);
     if (notifier && (a.severity === 'critical' || a.severity === 'high') && allowNotice(`${a.ruleId}:${a.tool ?? ''}`)) {
@@ -432,9 +488,11 @@ export async function prepareShield(o: ShieldSetupOptions): Promise<ShieldContex
   const watch = (deliver: (actions: Action[]) => void): (() => void) => {
     const t = setInterval(() => {
       if (dirty || readMtime() !== mtime) {
+        io.load(); // a deleted or damaged pin file is put back now, not at the next message
         dirty = false;
         deliver(engine.onStateChanged());
       }
+      deliver(engine.onTick());
     }, o.pollMs ?? 1000);
     t.unref();
     return () => clearInterval(t);
@@ -526,7 +584,10 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   const fromClient = new LineSplitter();
   const fromServer = new LineSplitter();
 
-  stdin.on('data', (chunk: Buffer) => { for (const l of fromClient.push(chunk)) run(engine.onClientLine(l)); });
+  stdin.on('data', (chunk: Buffer) => {
+    for (const l of fromClient.push(chunk)) run(engine.onClientLine(l));
+    for (const head of fromClient.takeDropped()) run(engine.onOversizedLine('client', head));
+  });
   stdin.on('end', () => {
     for (const l of fromClient.flush()) run(engine.onClientLine(l));
     engine.abandon();
@@ -539,8 +600,15 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     if (!prep) { run(engine.onServerLine(l)); return; }
     serverQueue = serverQueue.then(() => prep(l)).catch(() => undefined).then(() => run(engine.onServerLine(l)));
   };
-  child.stdout.on('data', (chunk: Buffer) => { for (const l of fromServer.push(chunk)) fromServerLine(l); });
-  child.stderr.on('data', (chunk: Buffer) => void stderr.write(chunk));
+  child.stdout.on('data', (chunk: Buffer) => {
+    for (const l of fromServer.push(chunk)) fromServerLine(l);
+    for (const head of fromServer.takeDropped()) {
+      serverQueue = serverQueue.then(() => run(engine.onOversizedLine('server', head)));
+    }
+  });
+  // The server's own log lines pass through, with control, ANSI, bidi and hidden characters made visible (m20, E14).
+  const childText = new StringDecoder('utf8');
+  child.stderr.on('data', (chunk: Buffer) => void stderr.write(displayMessage(childText.write(chunk).replace(/\r\n/g, '\n'), { keepNewlines: true })));
   child.stdin.on('error', () => { /* the child went away; its exit is handled below */ });
 
   prepared.attach(run);
@@ -560,3 +628,18 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   });
 }
 
+function errCode(err: unknown): string {
+  return err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : String(err).split('\n')[0]?.slice(0, 120) ?? 'error';
+}
+
+/** Null when a file can be created in `dir`, else the reason in a word (EACCES, EROFS ...). */
+function folderUnwritable(dir: string): string | null {
+  const probe = join(dir, `.write-check-${process.pid}-${Date.now()}.tmp`);
+  try {
+    writeFileSync(probe, '', { flag: 'wx', mode: 0o600 });
+    rmSync(probe, { force: true });
+    return null;
+  } catch (err) {
+    return errCode(err);
+  }
+}

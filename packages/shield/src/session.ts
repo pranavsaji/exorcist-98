@@ -63,6 +63,8 @@ export const MAX_FACTS = 32;
 export const MAX_GRANTS = 4;
 export const MAX_FILE_BYTES = 64 * 1024;
 export const MAX_FILES = 64;
+/** A running Shield rewrites its own record at least this often, so it never looks expired to the others. */
+const HEARTBEAT_MS = 10 * 60 * 1000;
 /** A time further ahead than this is not believed. */
 const MAX_SKEW_MS = 5 * 60 * 1000;
 const NAME_CHARS = 80;
@@ -115,6 +117,8 @@ export interface SessionStore {
   read(now: Date): SessionRead;
   /** Replace one writer's record. Returns a problem in plain words, or null. */
   write(record: SessionRecord): string | null;
+  /** True when the writer's record is in the store now. Absent: the store cannot be changed behind this process's back. */
+  has?(writer: string): boolean;
 }
 
 export const isSessionKey = (key: string): boolean => KEY_RE.test(key);
@@ -170,7 +174,7 @@ export function describeFact(f: Fact, rules: ReadonlyArray<{ id: string; label: 
  * Shield's file is not believed: any file in the folder could have been
  * written by something other than that Shield.
  */
-export function assessSession(records: readonly SessionRecord[], problems: readonly string[], now: Date, ttlMs = SESSION_TTL_MS, self?: string, opts?: { ignoreGrants?: boolean }): Assessment {
+export function assessSession(records: readonly SessionRecord[], problems: readonly string[], now: Date, ttlMs = SESSION_TTL_MS, self?: string, opts?: { ignoreGrants?: boolean; tampered?: boolean }): Assessment {
   const ignoreGrants = opts?.ignoreGrants === true;
   const n = now.getTime();
   const issues = [...problems];
@@ -203,7 +207,10 @@ export function assessSession(records: readonly SessionRecord[], problems: reado
   const priv = newest('private');
   const uncovered = live.some((f) => timeOf(f.time) > lastGrant);
   const armed = untrusted !== null && priv !== null && uncovered;
-  return { armed, cautious: !armed && issues.length > 0 && uncovered, untrusted, private: priv, problems: issues };
+  // Shared records removed or emptied behind this process's back (m20, S-031): what they held cannot be known, so
+  // data going out is held even with no leg known.
+  const tampered = opts?.tampered === true;
+  return { armed, cautious: !armed && ((issues.length > 0 && uncovered) || tampered), untrusted, private: priv, problems: issues };
 }
 
 /**
@@ -233,6 +240,18 @@ export class SessionGuard {
   private readonly now: () => Date;
   private readonly ttlMs: number;
   private failing: string | null = null;
+  /** The own record is in the store (the last write worked); if it then goes missing, someone removed it. */
+  private written = false;
+  private lastWrite = 0;
+  /** When this process last saw the shared records removed or emptied behind its back (m20, T10). */
+  private tamperedAt: number | null = null;
+  private tamperWhy = '';
+  /**
+   * Every other writer's facts this process has read, kept in memory (m20, T10): like the pins, what a running
+   * Shield has seen stays authoritative, so deleting a record or the whole folder does not make a fact go away.
+   * Facts still expire after the TTL.
+   */
+  private readonly seen = new Map<string, SessionRecord>();
 
   constructor(readonly store: SessionStore, o: { writer: string; now?: () => Date; ttlMs?: number }) {
     if (!WRITER_RE.test(o.writer)) throw new Error(`Invalid session writer "${o.writer}".`);
@@ -279,9 +298,78 @@ export class SessionGuard {
   assess(opts?: { ignoreGrants?: boolean }): Assessment {
     const now = this.now();
     const view = this.store.read(now);
+    this.checkOwnRecord(now);
+    const present = new Set<string>();
+    const records: SessionRecord[] = [];
+    for (const r of view.records) {
+      if (r.writer === this.record.writer) continue;
+      present.add(r.writer);
+      records.push(this.remember(r, now));
+    }
+    // A record read before that is gone now while its facts are still live was removed behind this process's back.
+    for (const [writer, r] of this.seen) {
+      if (present.has(writer)) continue;
+      if (r.facts.some((f) => now.getTime() - timeOf(f.time) <= this.ttlMs)) {
+        this.markTampered(now, `the session record of ${writer} was removed while its facts were still live`);
+        records.push({ ...r, grants: [] });
+      } else {
+        this.seen.delete(writer);
+      }
+    }
     // This process's own record always counts, read or not.
-    const records = [...view.records.filter((r) => r.writer !== this.record.writer), this.record];
-    return assessSession(records, view.problems, now, this.ttlMs, this.record.writer, opts);
+    records.push(this.record);
+    const problems = [...view.problems];
+    const tampered = this.tamperedAt !== null && now.getTime() - this.tamperedAt <= this.ttlMs;
+    if (tampered) problems.push(this.tamperWhy);
+    return assessSession(records, problems, now, this.ttlMs, this.record.writer, { ...opts, tampered });
+  }
+
+  /**
+   * Called on a timer by a running Shield: puts its own record back if someone removed it (and reports that once),
+   * and rewrites it now and then so it is never old enough for another Shield to prune. Returns a problem to alert,
+   * or null.
+   */
+  heartbeat(): string | null {
+    const now = this.now();
+    const before = this.tamperedAt;
+    this.checkOwnRecord(now);
+    if (this.tamperedAt !== before) return this.tamperWhy;
+    if (this.written && now.getTime() - this.lastWrite > HEARTBEAT_MS) this.save(now);
+    return null;
+  }
+
+  /** Write this process's (empty) record at start, so a later removal of the shared folder can be noticed. */
+  start(): string | null {
+    return this.save(this.now());
+  }
+
+  private checkOwnRecord(now: Date): void {
+    if (!this.written || !this.store.has || this.store.has(this.record.writer)) return;
+    this.markTampered(now, 'this Shield\'s own session record was removed while it was running (someone deleted or emptied the session folder)');
+    this.save(now); // put it back, with every fact this process holds
+  }
+
+  private markTampered(now: Date, why: string): void {
+    this.tamperWhy = why;
+    this.tamperedAt = now.getTime();
+  }
+
+  /** Merge a record just read with what was read from that writer before: facts are only ever added (until they expire). */
+  private remember(r: SessionRecord, now: Date): SessionRecord {
+    const old = this.seen.get(r.writer);
+    if (!old && this.seen.size >= MAX_FILES) return r;
+    const key = (f: Fact): string => `${f.kind}\u0000${f.server}\u0000${f.tool}\u0000${f.ruleId}`;
+    const facts = new Map<string, Fact>();
+    for (const f of [...(old?.facts ?? []), ...r.facts]) {
+      if (now.getTime() - timeOf(f.time) > this.ttlMs) continue;
+      const k = key(f);
+      const had = facts.get(k);
+      if (!had || timeOf(f.time) > timeOf(had.time)) facts.set(k, f);
+    }
+    const merged: SessionRecord = { ...r, facts: boundFacts([...facts.values()].sort((a, b) => timeOf(a.time) - timeOf(b.time))) };
+    // Grants count only as the store holds them now: a grant that was removed is not kept.
+    this.seen.set(r.writer, { ...merged, grants: [] });
+    return merged;
   }
 
   /** This process's own facts (for tests and the Possession Lab). */
@@ -292,7 +380,8 @@ export class SessionGuard {
   private save(now: Date): string | null {
     this.record.updated = now.toISOString();
     const problem = this.store.write(structuredClone(this.record));
-    if (problem === null) { this.failing = null; return null; }
+    if (problem === null) { this.failing = null; this.written = true; this.lastWrite = now.getTime(); return null; }
+    this.written = false;
     if (this.failing !== null) return null;
     this.failing = problem;
     return problem;
@@ -369,6 +458,14 @@ export class FileSessionStore implements SessionStore {
       records.push(parsed.data);
     }
     return { records, problems };
+  }
+
+  has(writer: string): boolean {
+    try {
+      return lstatSync(join(this.dir, `${writer}.json`)).isFile();
+    } catch {
+      return false;
+    }
   }
 
   write(record: SessionRecord): string | null {

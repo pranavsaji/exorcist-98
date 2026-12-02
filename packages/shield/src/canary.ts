@@ -18,6 +18,7 @@ import {
 import type { Canary, CanaryRecord, CanaryShape } from '@exorcist-98/core';
 import { policyPath } from './state.js';
 import { policyIsSigned, policySigPath, signPolicyFile } from './policy.js';
+import { gluedWindows } from './decode.js';
 
 export type { Canary, CanaryRecord, CanaryShape } from '@exorcist-98/core';
 export { newToken, canariesPath } from '@exorcist-98/core';
@@ -298,8 +299,11 @@ export function canariesFileFor(stateDir: string, policyCanaries?: string): stri
 
 // ── detection in messages ────────────────────────────────────────────────────
 
-/** Every string and key in a JSON-like value, with no depth or count limit (so nothing is left unread). */
-function allStrings(value: unknown): string[] {
+/**
+ * Every string and key in a JSON-like value, with no depth or count limit (so nothing is left unread). With
+ * `keys: false`, the string values only, in document order.
+ */
+function allStrings(value: unknown, keys = true): string[] {
   const out: string[] = [];
   const seen = new Set<object>();
   const stack: unknown[] = [value];
@@ -314,7 +318,8 @@ function allStrings(value: unknown): string[] {
         const entries = Object.entries(v as Record<string, unknown>);
         for (let i = entries.length - 1; i >= 0; i--) {
           const [k, x] = entries[i] as [string, unknown];
-          stack.push(x, k);
+          if (keys) stack.push(x, k);
+          else stack.push(x);
         }
       }
     }
@@ -325,11 +330,21 @@ function allStrings(value: unknown): string[] {
 /**
  * Find a canary token anywhere in a JSON-like value: in any string or key, at
  * any depth, raw, base64- or percent-encoded, or split by whitespace (also
- * across neighbouring items of an array). Returns the first canary found.
+ * across neighbouring items of an array, and across neighbouring fields of an
+ * object: the values are read once more with the keys left out, m20 X9).
+ * Returns the first canary found.
  */
 export function findCanary<C extends Canary>(value: unknown, canaries: readonly C[]): { canary: C; shape: CanaryShape } | null {
   if (canaries.length === 0) return null;
-  const hits = findCanaryInText(allStrings(value).join('\n'), canaries);
-  const first = hits[0];
-  return first ? { canary: first.canary, shape: first.shape } : null;
+  const first = findCanaryInText(allStrings(value).join('\n'), canaries)[0];
+  if (first) return { canary: first.canary, shape: first.shape };
+  // Keys sit between the values of an object, so a token split over two fields reads whole only without them.
+  // Neighbouring values are glued in short windows (or all joined, if that is shorter): a large message costs
+  // about what the first pass cost, never many times more.
+  const values = allStrings(value, false);
+  if (values.length < 2) return null;
+  const windows = gluedWindows(values).join('\n');
+  const joined = values.join('\n');
+  const again = findCanaryInText(windows.length < joined.length ? windows : joined, canaries)[0];
+  return again ? { canary: again.canary, shape: again.shape } : null;
 }

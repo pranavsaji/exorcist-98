@@ -1,4 +1,5 @@
 import type { Readable, Writable } from 'node:stream';
+import { displayMessage } from '@exorcist-98/core';
 import { errorResponse, LineSplitter } from './jsonrpc.js';
 import type { JsonRpcId } from './jsonrpc.js';
 import { prepareShield } from './proxy.js';
@@ -93,7 +94,7 @@ export async function runRemoteProxy(o: RemoteProxyOptions): Promise<number> {
 
   const checked = checkRemoteUrl(o.url, o.allowInsecure);
   if (!checked.ok) {
-    stderr.write(`[exorcist] ${checked.error}\n`);
+    stderr.write(`[exorcist] ${displayMessage(checked.error)}\n`);
     return 2;
   }
   const url = checked.url.href;
@@ -256,7 +257,10 @@ export async function runRemoteProxy(o: RemoteProxyOptions): Promise<number> {
   const stopWatch = prepared.watch(deliver);
 
   return await new Promise<number>((resolve) => {
-    stdin.on('data', (chunk: Buffer) => { for (const l of fromClient.push(chunk)) deliver(engine.onClientLine(l)); });
+    stdin.on('data', (chunk: Buffer) => {
+      for (const l of fromClient.push(chunk)) deliver(engine.onClientLine(l));
+      for (const head of fromClient.takeDropped()) deliver(engine.onOversizedLine('client', head));
+    });
     stdin.on('end', () => {
       for (const l of fromClient.flush()) deliver(engine.onClientLine(l));
       engine.abandon();
