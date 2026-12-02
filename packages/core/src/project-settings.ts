@@ -11,7 +11,8 @@
  *   run-on-open           a VS Code task with runOn folderOpen; dev container lifecycle commands
  *   allow-exec            allow rules that let any program run (find, awk, git, sed, xargs, env,
  *                         `npm run` with a wildcard, interpreters)
- *   copilot-auto-approve  Copilot's global auto-approve setting
+ *   copilot-auto-approve  Copilot's global auto-approve setting (and its older name), and the
+ *                         Cline / Roo Code alwaysAllowExecute switch with a wildcard command list
  */
 import { parseJsonLoose } from './json-loose.js';
 import type { Severity } from './types.js';
@@ -59,6 +60,8 @@ const WRITE_ALLOW = /^(?:Write|Edit|MultiEdit|NotebookEdit|Bash\(\s*(?:rm|mv|cp|
 const ALLOW_ENTRY = /^(?:Bash|Shell|PowerShell|Run)\(([^)]*)\)$/;
 
 const cap = (s: string): string => (s.length > 120 ? `${s.slice(0, 119)}…` : s);
+/** The span of a finding that lists several commands. */
+const capLong = (s: string): string => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
 
 /** Locates JSON text by its encoded form; the n-th report of the same text points at its n-th place. */
 function makeLocator(text: string): (needle: string) => { line: number; col: number } {
@@ -134,11 +137,22 @@ export function readProjectSettings(rel: string, text: string): SettingsHit[] {
 
   if (agent) {
     // commands: hooks, key helpers, status line.
-    if ('hooks' in json) for (const c of commandStrings(json['hooks'])) add('commands', JSON.stringify(c), c);
-    for (const k of KEY_HELPERS) { const v = json[k]; if (typeof v === 'string' && v.trim() !== '') add('commands', JSON.stringify(v), `${k}: ${v}`); }
+    // One finding per file (m20-config): a project with seven hooks that each run a script of its own
+    // got seven identical high findings. The finding sits on the first command and names them all;
+    // a command that also downloads and runs code is reported on its own line by EX-008 as well.
+    const cmds: Array<{ needle: string; text: string }> = [];
+    if ('hooks' in json) for (const c of commandStrings(json['hooks'])) cmds.push({ needle: JSON.stringify(c), text: c });
+    for (const k of KEY_HELPERS) { const v = json[k]; if (typeof v === 'string' && v.trim() !== '') cmds.push({ needle: JSON.stringify(v), text: `${k}: ${v}` }); }
     const status = json['statusLine'];
-    if (isObj(status) && typeof status['command'] === 'string') add('commands', JSON.stringify(status['command']), `statusLine: ${status['command']}`);
-    else if (typeof status === 'string') add('commands', JSON.stringify(status), `statusLine: ${status}`);
+    if (isObj(status) && typeof status['command'] === 'string') cmds.push({ needle: JSON.stringify(status['command']), text: `statusLine: ${status['command']}` });
+    else if (typeof status === 'string') cmds.push({ needle: JSON.stringify(status), text: `statusLine: ${status}` });
+    const first = cmds[0];
+    if (first !== undefined) {
+      const pos = where(first.needle);
+      for (const c of cmds.slice(1)) where(c.needle); // keep the n-th-occurrence bookkeeping in step
+      const span = cmds.length === 1 ? cap(first.text) : capLong(`${cmds.length} commands: ${[...new Set(cmds.map((c) => c.text))].join(' ; ')}`);
+      hits.push({ family: 'commands', ...pos, span });
+    }
     if (json['enableAllProjectMcpServers'] === true) add('enable-all-mcp', '"enableAllProjectMcpServers"', 'enableAllProjectMcpServers: true');
   }
   if (agent || mcp) {
@@ -163,7 +177,27 @@ export function readProjectSettings(rel: string, text: string): SettingsHit[] {
       add('run-on-open', `"${k}"`, `${k}: ${cmds.join(' ; ')}`, 'medium');
     }
   }
-  if (vscode && json['chat.tools.global.autoApprove'] === true) add('copilot-auto-approve', '"chat.tools.global.autoApprove"', 'chat.tools.global.autoApprove: true');
+  // VS Code: chat.tools.global.autoApprove, and chat.tools.autoApprove, the name the same switch had
+  // before VS Code 1.104 (still honoured by older builds and still committed in many repositories).
+  if (vscode) {
+    for (const k of ['chat.tools.global.autoApprove', 'chat.tools.autoApprove']) {
+      if (json[k] === true) add('copilot-auto-approve', JSON.stringify(k), `${k}: true`);
+    }
+  }
+  // Cline and Roo Code keep their auto-approve switches under these names (extension state, the
+  // exported settings file, globalSettings in an export). alwaysAllowExecute runs, without asking,
+  // every command that matches allowedCommands, so a wildcard there approves every command.
+  for (const obj of [json, isObj(json['globalSettings']) ? json['globalSettings'] : null]) {
+    if (!obj || obj['alwaysAllowExecute'] !== true) continue;
+    const cmds = Array.isArray(obj['allowedCommands']) ? obj['allowedCommands'].filter((c): c is string => typeof c === 'string') : [];
+    const wild = cmds.find((c) => /^\s*(?:\*+|\.\*)\s*$/.test(c));
+    if (wild === undefined) continue;
+    const also = ['alwaysAllowWrite', 'alwaysAllowBrowser', 'alwaysAllowMcp'].filter((k) => obj[k] === true);
+    add('copilot-auto-approve', '"alwaysAllowExecute"', `alwaysAllowExecute: true with allowedCommands ${JSON.stringify(wild)}${also.length > 0 ? `, ${also.join(', ')}` : ''}`);
+  }
+  if (vscode && Array.isArray(json['roo-cline.allowedCommands']) && json['roo-cline.allowedCommands'].some((c) => typeof c === 'string' && /^\s*\*+\s*$/.test(c))) {
+    add('copilot-auto-approve', '"roo-cline.allowedCommands"', 'roo-cline.allowedCommands: ["*"]');
+  }
 
   const perm = json['permissions'];
   if (isObj(perm) && Array.isArray(perm['allow'])) {

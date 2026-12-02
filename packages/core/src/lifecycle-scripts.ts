@@ -213,8 +213,8 @@ export type LifecycleHit = {
   file: string | null;
   secret: SourceHit;
   send: SourceHit;
-  /** `unparseable`: package.json is not valid JSON. `incomplete`: a limit stopped the check, so nothing is assumed clean. */
-  kind?: 'unparseable' | 'incomplete';
+  /** `unparseable`: package.json is not valid JSON. `incomplete`: a limit stopped the check, so nothing is assumed clean. `obfuscated`: code hidden in an encoded string is decoded and run. */
+  kind?: 'unparseable' | 'incomplete' | 'obfuscated';
 };
 /** Where `"name": "value"` sits in the package.json text: 1-based line and column of the value, and the value as written. */
 export function locateScript(pkgText: string, name: string): { line: number; col: number; span: string } {
@@ -292,8 +292,18 @@ function hitBase(pkgText: string, name: string, scripts: Scripts): Pick<Lifecycl
 }
 const INCOMPLETE: SourceHit = { line: 1, label: 'more local files than can be followed' };
 
-export type TargetsVerdict = { file: string | null; secret: SourceHit; send: SourceHit; kind?: 'incomplete' };
-/** What the targets of one script (or one command) read and send, following local files. Null: nothing found. */
+export type TargetsVerdict = { file: string | null; secret: SourceHit; send: SourceHit; kind?: 'incomplete' | 'obfuscated' };
+const HIDDEN_RUN: SourceHit = { line: 1, label: 'eval, new Function or a shell, which runs the decoded code' };
+const DOTENV_SOURCE: SourceHit = { line: 1, label: 'values loaded from .env (dotenv or --env-file)' };
+/**
+ * What the targets of one script (or one command) read and send, following local files. Null: nothing found.
+ *
+ * m20-config: the scanner (failClosed false) needs the secret and the sender in the chain of ONE entry
+ * file (that file and the local files it imports). A script that runs `sync-version.js` (which fetches a
+ * public file) and then the tests (one of which names `.env`) is two programs, not one that sends a secret;
+ * that union was a critical false alarm in the field. The run-time guard (failClosed) keeps the union: it
+ * asks before a command runs, and a split across files there is cheap to confirm.
+ */
 export function evaluateTargets(targets: ScriptTargets, fs: LocalFs, failClosed: boolean): TargetsVerdict | null {
   const entries: string[] = [];
   let exceeded = false;
@@ -309,16 +319,25 @@ export function evaluateTargets(targets: ScriptTargets, fs: LocalFs, failClosed:
     }
   }
   for (const r of targets.runners) { const rf = runnerFiles(r, fs); entries.push(...rf.files); exceeded = exceeded || rf.exceeded; }
-  const followed = followFiles([...new Set(entries)], fs);
-  exceeded = exceeded || followed.exceeded;
-  let secret = followed.analysis.secret;
-  const send = followed.analysis.send;
-  if (!secret && send && targets.dotenv) secret = { line: 1, label: 'values loaded from .env (dotenv or --env-file)' };
-  if (secret && send) return { file: followed.files[0] ?? null, secret, send };
+  const unique = [...new Set(entries)];
+  const groups: string[][] = failClosed ? [unique] : unique.map((e) => [e]);
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    const followed = followFiles(group, fs);
+    exceeded = exceeded || followed.exceeded;
+    let secret = followed.analysis.secret;
+    const send = followed.analysis.send;
+    if (!secret && send && targets.dotenv) secret = DOTENV_SOURCE;
+    if (secret && send) return { file: followed.files[0] ?? null, secret, send };
+    const hidden = followed.analysis.obfuscated;
+    if (hidden) return { file: hidden.file ?? followed.files[0] ?? null, secret: hidden, send: HIDDEN_RUN, kind: 'obfuscated' };
+  }
   for (const inline of targets.inline) {
     const a = analyzeSource(inline);
-    const sec = a.secret ?? (targets.dotenv && a.send ? { line: 1, label: 'values loaded from .env (dotenv or --env-file)' } : null);
+    const sec = a.secret ?? (targets.dotenv && a.send ? DOTENV_SOURCE : null);
     if (sec && a.send) return { file: null, secret: sec, send: a.send };
+    // `node -e "new Function(atob('...'))()"` or `echo ... | base64 -d | sh` in the script text itself.
+    if (a.obfuscated) return { file: null, secret: a.obfuscated, send: HIDDEN_RUN, kind: 'obfuscated' };
   }
   if (failClosed && (exceeded || targets.unclear.length > 0)) return { file: null, secret: INCOMPLETE, send: INCOMPLETE, kind: 'incomplete' };
   return null;
@@ -365,6 +384,10 @@ export function describeHit(h: LifecycleHit): string {
   if (h.kind === 'unparseable') return 'package.json is not valid JSON, so the scripts in it that run by themselves cannot be checked. Fix or remove the file before anything installs or runs here.';
   if (h.kind === 'incomplete') return `The "${h.script}" script of package.json runs by itself, and what it runs could not be followed to the end (more local files than the limit, or a command that cannot be parsed). It is treated as unsafe until a person has read it.`;
   const at = (s: SourceHit): string => (s.file === undefined ? '' : ` in ${s.file}`);
+  if (h.kind === 'obfuscated') {
+    const what = h.file === null ? 'The script text itself' : `It runs ${h.file}, which (line ${h.secret.line}${at(h.secret)})`;
+    return `The "${h.script}" script of package.json runs by itself when a package manager installs or tests this project. ${what} decodes code hidden in an encoded string and runs it. Nothing an install needs is written that way.`;
+  }
   const where = h.file === null
     ? `The script text itself reads ${h.secret.label} and sends data out (${h.send.label}).`
     : `It runs ${h.file}, which reads ${h.secret.label} (line ${h.secret.line}${at(h.secret)}) and sends data out through ${h.send.label} (line ${h.send.line}${at(h.send)}).`;

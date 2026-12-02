@@ -5,7 +5,10 @@ applies_to:
   - mcp-config
   - config
 match:
-  json_path: "$..autoApprove[*]"
+  # autoApprove is the per-server list of Kiro and Amazon Q; alwaysAllow is the
+  # same list in Cline and Roo Code MCP settings (cline_mcp_settings.json,
+  # .roo/mcp.json).
+  json_path: "$..['autoApprove','alwaysAllow'][*]"
   # Only tools that write, delete, execute or run shell commands are flagged.
   # Read-only tools in autoApprove are fine.
   value_regex: "(^\\*$|write|delete|remove|rm_|exec|run_|shell|terminal|command|bash|edit|create|move|rename|deploy|install)"

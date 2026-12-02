@@ -5,17 +5,26 @@ applies_to:
   - mcp-config
   - config
 match:
-  # The package each package-runner server is told to run (flags such as -y
-  # and --package are understood; later arguments are paths or options).
-  json_path: "$..mcpServers[?(@.command=='npx' || @.command=='bunx' || @.command=='uvx' || @.command=='pnpx')].args"
-  select: package-arg
-  # A package name with no @version after it, e.g. "server" or "@scope/server".
-  # "server@1.2.3" and "@scope/server@1.2.3" do not match.
-  value_regex: "^(@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*$"
+  # Every server entry of an MCP config: "mcpServers" (Claude Code, Cursor,
+  # Kiro, Claude Desktop) and "servers" (VS Code .vscode/mcp.json).
+  json_path: "$..['mcpServers','servers'].*"
+  # The package or image each entry runs (packages/core/src/package-pin.ts):
+  # npx, bunx, pnpx and uvx (flags such as -y, --package and --from are
+  # understood), pnpm dlx, yarn dlx, npm exec, pipx run and docker/podman run,
+  # also behind "bash -c" or "env X=1".
+  select: server-package
+  # Reported when that reference names no exact build: no version at all, a
+  # dist-tag (@latest, @next, @beta, @canary or any other word), a range (^1.2,
+  # ~1.2, 1.x, *, >=1, "1 || 2"), a Python specifier other than ==, or an image
+  # with no tag, a moving tag (:latest, :main, :nightly ...) and no digest.
+  # "pkg@1.2.3", "@scope/pkg@1.2.3-beta.1", "pkg==0.6", "image:1.4" and
+  # "image@sha256:..." are pinned. Local paths and URLs are not packages.
+  validate: unpinned-package
 owasp:
   - "ASI07 Supply Chain Vulnerabilities"
   - "MCP04 Malicious MCP Package"
 fix: >
-  Pin every MCP server to an exact version: replace `npx some-server` with
-  `npx some-server@1.2.3`. Verify the pinned version with a lockfile or a hash
-  check in CI.
+  Pin every MCP server to an exact version: replace `npx some-server` or
+  `npx some-server@latest` with `npx some-server@1.2.3`, `uvx tool` with
+  `uvx tool==1.2.3`, and `image:latest` with `image@sha256:<digest>`. A tag or
+  range lets whoever publishes the package change the code your agent runs.

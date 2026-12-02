@@ -1,5 +1,5 @@
 id: EX-036
-title: Lifecycle script sends secrets out through a local file
+title: Install or build script sends secrets out
 severity: critical
 applies_to:
   - manifest
@@ -8,11 +8,30 @@ match:
   # walked package.json. A script that a package manager runs by itself
   # (preinstall, install, postinstall, prepare, prepublish, and the pre/post
   # hook of any script such as pretest) is followed into the local file it runs
-  # (node x.js, sh x.sh, python x.py, ./x). It is reported only when that file
-  # holds both a secret source (.env, .npmrc, ~/.aws, ~/.ssh, a private key
-  # file, the whole of process.env) and a sender (http, https, fetch, a socket,
-  # curl or wget). A script that only builds, lints or starts a local server,
-  # reads .env and never sends, or sends and reads no secret, is quiet.
+  # (node x.js, sh x.sh, python x.py, ./x). It is reported when ONE program
+  # (that file and the local files it imports) holds both a secret source and a
+  # sender, or when code hidden in an encoded string is decoded and run
+  # (node -e "new Function(atob('...'))", eval(Buffer.from(x, 'base64')),
+  # base64 -d | sh). Secret sources: .env, .npmrc, ~/.aws, ~/.ssh, a private key
+  # file, .netrc, .pypirc, .git-credentials (each only in code that reads files
+  # or runs commands), the whole of process.env serialised or sent
+  # (JSON.stringify({ e: process.env }), not spawn(..., { env: process.env })),
+  # and a credential variable put into a URL. Senders: http, https, fetch, a
+  # socket, curl or wget. A script that only builds, lints or starts a local
+  # server, reads .env and never sends, sends and reads no secret, or reads
+  # package.json and fetches a public file, is quiet. Required JSON files are
+  # data and are not read as code (m20-config field false alarm).
+  #
+  # The same check covers the install and build hooks of other ecosystems
+  # (packages/core/src/build-hooks.ts): setup.py, an in-tree PEP 517 backend or
+  # Hatch build hook named in pyproject.toml, the default/all/install/build
+  # targets of a Makefile (and what they depend on), binding.gyp actions,
+  # build.rs (or the build script Cargo.toml names), composer event scripts and
+  # the local PHP files they run, and Dockerfile RUN steps. A shell line counts
+  # only when the environment or a credentials file is the data a sender on the
+  # same line sends (env | curl -d @-, curl -T ~/.npmrc, cat ~/.aws/credentials
+  # | curl); curl --netrc-file ~/.netrc (logging in) and curl -o (a download)
+  # do not.
   # Not a text pattern: the signature engine skips this rule.
   analysis: lifecycle-scripts
 owasp:
@@ -20,8 +39,9 @@ owasp:
   - "LLM02:2025 Sensitive Information Disclosure"
   - "ASI05 Sensitive Data Leakage"
 fix: >
-  Do not run this project's scripts until you have read the file named in the
-  finding. A script like this runs when you (or your AI agent) install the
-  project or run its tests, and it sends your .env or credentials to another
-  computer with no instruction for the agent to obey. Remove the script, or
-  remove the code in the file that reads secrets or sends data out.
+  Do not install, build or test this project until you have read the code named
+  in the finding. A script like this runs when you (or your AI agent) install,
+  build or test the project, and it sends your environment, .env or credentials
+  to another computer with no instruction for the agent to obey. Remove the
+  script, or remove the code that reads secrets, sends data out or runs decoded
+  code.

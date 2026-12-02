@@ -17,6 +17,7 @@ import { languageOf, scanDynamicToolDescriptions, scanSourceTools } from '../sou
 import { sandboxFindings } from '../sandbox-policy.js';
 import { checkPathSegment } from '../path-names.js';
 import { describeHit, lifecycleFindings, readLocalText } from '../lifecycle-scripts.js';
+import { buildHookFindings, describeBuildHit, isBuildHookFile } from '../build-hooks.js';
 import { dirname } from 'node:path';
 import { normalize } from '../normalizer.js';
 import { runSignatures } from './signature-engine.js';
@@ -211,6 +212,18 @@ export function lifecycleScanFindings(text: string, absPath: string, rel: string
     file: rel, line: h.line, col: h.col, span: h.span, owasp: def.owasp, fix: `${describeHit(h)} ${def.fix}`,
   }));
 }
+/**
+ * EX-036 for the install and build hooks of other ecosystems (setup.py, an in-tree PEP 517 backend,
+ * Makefile, binding.gyp, build.rs, composer.json, Dockerfile RUN): code that runs by itself on install
+ * or build and sends the environment or a credentials file out, or runs decoded hidden code (m20-config).
+ */
+export function buildHookScanFindings(text: string, absPath: string, rel: string, def: VirusDefinition): SignatureFinding[] {
+  const dir = dirname(absPath);
+  return buildHookFindings(rel, text, (r) => readLocalText(dir, r)).map((h) => ({
+    source: 'signature' as const, ruleId: def.id, title: def.title, severity: def.severity as Severity,
+    file: rel, line: h.line, col: h.col, span: h.span, owasp: def.owasp, fix: `${describeBuildHit(h, rel)} ${def.fix}`,
+  }));
+}
 export type MapRepoResult =
   | { ok: true; map: HauntedMap; findings: SignatureFinding[]; notes: string[] }
   | { ok: false; error: string };
@@ -364,7 +377,9 @@ export async function* scanRepo(
       // .go, .tsx and .mts files have role 'unknown' in the walker, so both roles qualify.
       const isSourceFile = (file.role === 'code' || file.role === 'unknown') && languageOf(file.rel) !== null;
       const sourceTools = isSourceFile ? [...scanSourceTools(file, text, defs), ...scanDynamicToolDescriptions(file, text, defs)] : [];
-      const lifecycle = ex036 && file.role === 'manifest' && file.rel.split('/').pop() === 'package.json' ? lifecycleScanFindings(text, file.path, file.rel, ex036) : [];
+      const lifecycle = !ex036 ? []
+        : file.role === 'manifest' && file.rel.split('/').pop() === 'package.json' ? lifecycleScanFindings(text, file.path, file.rel, ex036)
+          : isBuildHookFile(file.rel) ? buildHookScanFindings(text, file.path, file.rel, ex036) : [];
       const hooks = file.role === 'hook' ? hookTextFindings(file, text, textDefs) : [];
       const settings = settingsFindings(file, text, settingsDefs);
       let deduped = deduplicate([...extra, ...sigs, ...hooks, ...settings, ...heurs, ...traps, ...sandboxFindings(text, file.rel), ...sourceTools, ...lifecycle]);
