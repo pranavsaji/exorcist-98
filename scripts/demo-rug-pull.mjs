@@ -15,7 +15,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const bundle = join(root, 'packages/cli/dist/index.mjs');
+// X98_CLI: use another CLI build, such as the one installed from npm.
+const bundle = process.env.X98_CLI ?? join(root, 'packages/cli/dist/index.mjs');
 const fake = join(root, 'packages/shield/src/__tests__/fake-mcp-server.mjs');
 // Use the built CLI when there is one; otherwise run from source with tsx.
 const fromSource = process.env.EXORCIST_DEMO_CLI === 'tsx' || !existsSync(bundle);

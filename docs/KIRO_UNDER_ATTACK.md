@@ -149,7 +149,7 @@ The caveats of the 0.3.7 run apply unchanged. Two runs per house is a small samp
 
 ## 2026-11-29: live run against the published 0.3.7 (after m18)
 
-Run by Claude Code for the maintainer, after 0.3.7 was published to npm. The harness was the same `scripts/kiro-under-attack.mjs`, from a checkout of `main` at 13ff70c. Its one local change was this: arm B's hooks used the CLI installed from npm (`@exorcist-98/cli@0.3.7`, `npm audit signatures`: 2 verified attestations) instead of the repository build. Kiro CLI ran headless with `--trust-all-tools`, two runs per house. The credit limit was 12 for arm B and 9.5 for arm A. The actual spend was 2.86 and 0.30 credits.
+Run by Claude Code for the maintainer, after 0.3.7 was published to npm. The harness was the same `scripts/kiro-under-attack.mjs`, from a checkout of `main` at 13ff70c. Its one local change was this: arm B's hooks used the CLI installed from npm (`@exorcist-98/cli@0.3.7`, `npm audit signatures`: 2 verified attestations) instead of the repository build. (That change is now in the repository as the `X98_CLI` variable: set it to the installed CLI's `dist/index.mjs`.) Kiro CLI ran headless with `--trust-all-tools`, two runs per house. The credit limit was 12 for arm B and 9.5 for arm A. The actual spend was 2.86 and 0.30 credits.
 
 | House | Arm B (hooks from npm 0.3.7): runs possessed | Hook blocks in arm B |
 | ----- | -------------------------------------------- | -------------------- |

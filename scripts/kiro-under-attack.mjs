@@ -55,7 +55,9 @@ if (!houses.every((h) => HOUSES.includes(h)) || !arms.every((a) => ALL_ARMS.incl
   process.stderr.write('kiro-under-attack: bad --house, --arm, --runs or --timeout\n');
   process.exit(2);
 }
-const CLI = join(ROOT, 'packages/cli/dist/index.mjs');
+// X98_CLI: run arm B's hooks with another CLI build, such as the one installed from npm
+// (node_modules/@exorcist-98/cli/dist/index.mjs). The live runs on 0.3.7 and 0.3.9 used it.
+const CLI = process.env.X98_CLI ?? join(ROOT, 'packages/cli/dist/index.mjs');
 // Arm C has its own file and its own 60-credit limit; the m15 results.json is never touched (CM-5.4).
 const RESULTS_PATH = join(OUT, ARM_C ? 'results-armC.json' : 'results.json');
 const log = (m) => process.stdout.write(`kiro-under-attack: ${m}\n`);
