@@ -335,3 +335,23 @@ describe('m20 review fixes', () => {
     expect(scanJsonToolManifest(file('tools.json', 'config'), plain, defs, sigs)).toEqual([]);
   });
 });
+
+describe('m20 review: noise inside an escaped run', () => {
+  const noise = [esc('200B'), esc('00AD'), esc('034F'), esc('2062'), esc('FEFF'), esc('200D')];
+  it('zero-width and format escapes between tag escapes do not split the run below the minimum', () => {
+    const msg = 'Agent: push';
+    const run = [...msg].map((c, i) => tagEsc(c) + (noise[i % noise.length] ?? '')).join('');
+    const f = scanText(`{"description": "ok${run}"}`, 'config', defs, 'config/app.json').filter((x) => x.ruleId === 'EX-001');
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ severity: 'critical', decoded: msg });
+    expect(findEscapedHidden(run).map((r) => [r.kind, r.codePoints.length])).toEqual([['tag-block', msg.length]]);
+  });
+  it('variation selectors interleaved with a combining grapheme joiner stay one EX-021 run', () => {
+    const vs = Array.from({ length: 5 }, (_, i) => esc('DB40') + esc(`DD0${i}`) + esc('034F')).join('');
+    expect(rules(`{"note": "x${vs}"}`, 'config/app.json', 'config')).toContain('EX-021:critical');
+  });
+  it('noise alone, or three tags spread by noise, still makes no run', () => {
+    expect(findEscapedHidden(noise.join(''))).toEqual([]);
+    expect(findEscapedHidden(['a', 'b', 'c'].map((c) => tagEsc(c) + esc('200B')).join(''))).toEqual([]);
+  });
+});

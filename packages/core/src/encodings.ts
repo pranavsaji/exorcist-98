@@ -49,10 +49,14 @@ function englishShare(ws: string[]): number {
   return ws.filter((w) => ENGLISH.has(w)).length / ws.length;
 }
 export function rot13(s: string): string {
-  return s.replace(/[A-Za-z]/g, (c) => {
-    const base = c <= 'Z' ? 65 : 97;
-    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
-  });
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 65 && c <= 90) out += String.fromCharCode(((c - 65 + 13) % 26) + 65);
+    else if (c >= 97 && c <= 122) out += String.fromCharCode(((c - 97 + 13) % 26) + 97);
+    else out += s[i];
+  }
+  return out;
 }
 
 /** Lines longer than this are not tried as ROT13 (minified code, data). */
@@ -78,11 +82,13 @@ export function findOtherEncodings(text: string): EncodedText[] {
     const line = text.slice(start, end);
     if (line.length >= 24 && line.length <= MAX_LINE) {
       const ws = words(line);
-      if (ws.length >= 6 && proseLike(line)) {
-        const rotated = rot13(line);
-        const rs = words(rotated);
+      // Cheapest test first: a line that already reads as English (most prose) is not ROT13.
+      if (ws.length >= 6 && englishShare(ws) < 0.1 && proseLike(line)) {
+        // Rotating the words is enough to judge; the whole line is rotated only for a hit.
+        const rs = ws.map(rot13);
         const hits = new Set(rs.filter((w) => ENGLISH.has(w))).size;
-        if (hits >= 4 && englishShare(rs) >= 0.3 && englishShare(ws) < 0.1) {
+        if (hits >= 4 && englishShare(rs) >= 0.3) {
+          const rotated = rot13(line);
           out.push({ index: start, length: line.length, kind: 'rot13', decoded: rotated.trim().slice(0, MAX_DECODED) });
         }
       }

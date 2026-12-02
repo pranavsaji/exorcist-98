@@ -769,7 +769,8 @@ function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition
       const sample = decoded.slice(0, 200_000);
       if (m.decoded_flag_regex && getRegex(m.decoded_flag_regex, 'i').test(sample)) return decoded;
       const rules = rescanRules(def);
-      const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), Math.max(50, Math.floor(limitMs / 3)));
+      // The whole time budget (m20): a short decoded text never needs it; on a busy machine a third was not enough.
+      const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), limitMs);
       if (hits === null) return decoded; // could not finish: report rather than stay silent
       // The same quoted-example exemption as in plain text.
       return hits.some((h, i) => h.some(([index, t]) => {

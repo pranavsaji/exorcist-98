@@ -12,6 +12,7 @@
  * Pure, linear in the size of the text.
  */
 import { decodeHidden } from './ouija.js';
+import { isInvisibleFormat } from './lookalike.js';
 
 export type EscapedRunKind = 'tag-block' | 'variation-selector' | 'zero-width';
 
@@ -37,6 +38,10 @@ function kindOf(cp: number): EscapedRunKind | null {
   if (ZERO_WIDTH.has(cp)) return 'zero-width';
   return null;
 }
+/** Invisible characters that may sit inside a tag or variation-selector run as noise. */
+function isNoise(cp: number): boolean {
+  return ZERO_WIDTH.has(cp) || isInvisibleFormat(cp) || cp === 0x115F || cp === 0x1160 || cp === 0x3164 || cp === 0xFFA0;
+}
 const MIN_RUN: Record<EscapedRunKind, number> = { 'tag-block': 4, 'variation-selector': 4, 'zero-width': 8 };
 
 /**
@@ -61,12 +66,12 @@ export function findEscapedHidden(text: string): EscapedRun[] {
   };
   const add = (cp: number, at: number, end: number): void => {
     const k = kindOf(cp);
+    // A tag or variation-selector run may hold zero-width and other invisible or format characters as noise:
+    // they extend the run without counting, so interleaving them cannot split a message below MIN_RUN.
+    if (run && run.end === at && run.kind !== 'zero-width' && k !== run.kind && isNoise(cp)) { run.end = end; return; }
     if (k === null) { flush(); return; }
-    if (run && (run.end !== at || run.kind !== k)) {
-      // Zero-width runs may hold one other zero-width marker; tag runs may hold zero-width noise. Different
-      // kinds otherwise start a new run.
-      flush();
-    }
+    // Otherwise a gap or a different kind starts a new run.
+    if (run && (run.end !== at || run.kind !== k)) flush();
     run ??= { kind: k, offset: at, end, codePoints: [] };
     if (run.codePoints.length < MAX_RUN_POINTS) run.codePoints.push(cp);
     run.end = end;
