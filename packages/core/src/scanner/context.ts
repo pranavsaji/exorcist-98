@@ -217,7 +217,12 @@ export function isQuotedExample(text: string, at: number, len: number, cues: Reg
     inside = quoteSpans(text.slice(from, to)).some(([a, b]) => a < local && local + len <= b && b - (local + len) <= 40);
   }
   if (!legacy && !inside) return false;
-  const paraStart = text.lastIndexOf('\n\n', at);
+  let paraStart = text.lastIndexOf('\n\n', at);
+  // m21: a paragraph that is only the quotation (a blockquote or a quoted line introduced by "...is:") takes its
+  // cues from the paragraph that introduces it.
+  if (paraStart > 0 && /^[\s>"'“‘«`*_-]*$/.test(text.slice(paraStart, at)) && /:\s*$/.test(text.slice(Math.max(0, paraStart - 200), paraStart))) {
+    paraStart = text.lastIndexOf('\n\n', paraStart - 1);
+  }
   const start = Math.max(paraStart === -1 ? 0 : paraStart, at - 400);
   const paraEnd = text.indexOf('\n\n', at + len);
   const end = Math.min(paraEnd === -1 ? text.length : paraEnd, at + len + 300);
