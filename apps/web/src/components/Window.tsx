@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 
 export type WindowProps = {
   id:         string;
@@ -71,7 +71,7 @@ export function Window(props: WindowProps) {
       tabIndex={-1}
       hidden={minimized}
       className="win"
-      style={{ left: x, top: y, width, zIndex: z }}
+      style={{ left: x, top: y, width, zIndex: z, '--win-top': `${y}px` } as CSSProperties}
       onMouseDown={() => onFocus(id)}
       onKeyDown={onKeyDown}
     >

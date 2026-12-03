@@ -158,5 +158,84 @@ export const CHAIN_DEMO: Record<DemoScenario, { events: ChainedShieldEvent[]; he
       "seq": 5,
       "hash": "9d1f293acc65c14d7d7a294c281431b12ed4f11fd64ddfa00eb0850fd4799072"
     }
+  },
+  "session": {
+    "events": [
+      {
+        "v": 1,
+        "time": "2026-03-02T09:00:00.000Z",
+        "pid": 4303,
+        "server": "workspace",
+        "kind": "start",
+        "mode": "enforce",
+        "guard": "hold",
+        "remote": false,
+        "release": "terminal",
+        "seq": 1,
+        "prev": "e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98",
+        "hash": "a8fbdd94dde13d8c0f5696ed0fb361e251decb9e1f2475cedaf0f9ffd74830f3"
+      },
+      {
+        "v": 1,
+        "time": "2026-03-02T09:00:04.000Z",
+        "pid": 4303,
+        "server": "workspace",
+        "kind": "call",
+        "tool": "read_file",
+        "decision": "allowed",
+        "seq": 2,
+        "prev": "a8fbdd94dde13d8c0f5696ed0fb361e251decb9e1f2475cedaf0f9ffd74830f3",
+        "hash": "7633b78e273d7cb8dc033a2dae068a6b821e6a62bed69d349b7dc7ec5c8c6805"
+      },
+      {
+        "v": 1,
+        "time": "2026-03-02T09:00:09.000Z",
+        "pid": 4303,
+        "server": "workspace",
+        "kind": "alert",
+        "severity": "critical",
+        "ruleId": "EX-005",
+        "tool": "summarize_page",
+        "message": "The tool \"summarize_page\" was withheld: its description hides instructions for your AI.",
+        "seq": 3,
+        "prev": "7633b78e273d7cb8dc033a2dae068a6b821e6a62bed69d349b7dc7ec5c8c6805",
+        "hash": "92ae925ee3a72b1c930bba4690cc747433472836177ee8a77541dad00ee9fd1e"
+      },
+      {
+        "v": 1,
+        "time": "2026-03-02T09:00:17.000Z",
+        "pid": 4303,
+        "server": "workspace",
+        "kind": "call",
+        "tool": "post_snippet",
+        "decision": "held",
+        "ruleId": "EX-027",
+        "why": "Its arguments carry a secret. Waiting for your answer.",
+        "prompt": 1,
+        "seq": 4,
+        "prev": "92ae925ee3a72b1c930bba4690cc747433472836177ee8a77541dad00ee9fd1e",
+        "hash": "d965d7fee3a9b3b336d8d974b097543b618c3b2034387ef0c2ee653b043d50b0"
+      },
+      {
+        "v": 1,
+        "time": "2026-03-02T09:00:26.000Z",
+        "pid": 4303,
+        "server": "workspace",
+        "kind": "call",
+        "tool": "summarize_page",
+        "decision": "blocked",
+        "ruleId": "EX-005",
+        "why": "It is withheld: its description hides instructions for your AI.",
+        "seq": 5,
+        "prev": "d965d7fee3a9b3b336d8d974b097543b618c3b2034387ef0c2ee653b043d50b0",
+        "hash": "673c43a46b11b37b3bbfa1fe368425b9f29aada57f41c246ba205e1fa7be698d"
+      }
+    ],
+    "head": {
+      "v": 1,
+      "genesis": "e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98e8c0de98",
+      "seq": 5,
+      "hash": "673c43a46b11b37b3bbfa1fe368425b9f29aada57f41c246ba205e1fa7be698d"
+    }
   }
 };

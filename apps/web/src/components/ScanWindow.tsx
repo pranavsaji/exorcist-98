@@ -25,6 +25,8 @@ type Props = {
   onHome?:       () => void;
   /** Secondary entry points, shown under the hero. */
   extras?:       ReactNode;
+  /** The short judge path, shown right under the hero's two actions. */
+  judge?:        ReactNode;
   /** A link to fill the field with (from a shared ?repo= link). */
   prefill?:      string;
 };
@@ -47,7 +49,7 @@ export function scanAnnouncement(status: ScanState['status'], files: number, thr
   return status === 'idle' ? '' : STATUS_TEXT[status];
 }
 
-export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCancel, onShowResults, hero = false, onHome, extras, prefill }: Props) {
+export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCancel, onShowResults, hero = false, onHome, extras, judge, prefill }: Props) {
   const [url, setUrl] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -130,6 +132,8 @@ export function ScanWindow({ state, onScanUrl, onScanZip, onScanHaunted, onCance
           </div>
         </div>
       )}
+
+      {hero && judge}
 
       <form onSubmit={submit} className="flex flex-col gap-1.5" noValidate data-guide={hero ? 'own' : undefined}>
         <label htmlFor={inputId} className="text-sm font-semibold">

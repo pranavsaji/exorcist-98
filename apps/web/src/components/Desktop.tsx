@@ -23,22 +23,27 @@ import { BootScreen } from './BootScreen';
 import { GuideGhost, GUIDE_TIPS } from './GuideGhost';
 import { START_HERE_URL } from './SiteFooter';
 import { useScan } from '@/hooks/useScan';
+import { TamperDemo } from './TamperDemo';
+import { JudgePath } from './JudgePath';
+import type { JudgeStep } from './JudgePath';
 
-type WinId = 'scan' | 'results' | 'detail' | 'lab' | 'field' | 'about';
+type WinId = 'scan' | 'results' | 'detail' | 'lab' | 'field' | 'tamper' | 'about';
 type WinState = { open: boolean; minimized: boolean; z: number; x: number; y: number; w: number };
 
 const TITLES: Record<WinId, string> = {
   lab:     'Possession Lab - Real-Time Shield',
   field:   'Field Report - Exorcist 98 in the Wild',
+  tamper:  'Tamper with the Log - Shield Audit Chain',
   scan:    'Exorcist 98 - Full System Scan',
   results: 'Threats Found',
   detail:  'Threat Details',
   about:   'About Exorcist 98',
 };
-const WIDTHS: Record<WinId, number> = { scan: 640, results: 640, detail: 640, lab: 980, field: 640, about: 440 };
+const WIDTHS: Record<WinId, number> = { scan: 640, results: 640, detail: 640, lab: 980, field: 640, tamper: 680, about: 440 };
 const ICONS: Record<WinId, ReactNode> = {
   lab:     <ShieldIcon size={18} />,
   field:   <BookIcon size={18} />,
+  tamper:  <ShieldIcon size={18} />,
   scan:    <ShieldIcon size={18} />,
   results: <SkullIcon size={18} />,
   detail:  <InfoIcon size={18} />,
@@ -55,9 +60,10 @@ const INITIAL: Record<WinId, WinState> = {
   detail:  { open: false, minimized: false, z: 1,  x: ICON_COL, y: 36, w: WIDTHS.detail },
   lab:     { open: false, minimized: false, z: 1,  x: 193, y: 10, w: WIDTHS.lab },
   field:   { open: false, minimized: false, z: 1,  x: 363, y: 40, w: WIDTHS.field },
+  tamper:  { open: false, minimized: false, z: 1,  x: 343, y: 36, w: WIDTHS.tamper },
   about:   { open: false, minimized: false, z: 1,  x: 463, y: 90, w: WIDTHS.about },
 };
-const ORDER: WinId[] = ['scan', 'results', 'detail', 'lab', 'field', 'about'];
+const ORDER: WinId[] = ['scan', 'results', 'detail', 'lab', 'field', 'tamper', 'about'];
 const GUIDE_KEY = 'exorcist-98-welcome';
 const HOW_KIRO = '/how-kiro';
 
@@ -69,7 +75,8 @@ function viewport(): { vw: number; vh: number } {
 function homeFor(id: WinId, vw: number, vh: number): Pick<WinState, 'x' | 'y' | 'w'> {
   const w = Math.min(WIDTHS[id], vw - 16);
   const x = Math.max(Math.min(ICON_COL, vw - w - 8), Math.round((vw - w) / 2));
-  const y = id === 'scan' ? Math.max(12, Math.round((vh - 44) * 0.11)) : id === 'lab' ? 10 : id === 'about' ? 90 : 36;
+  // On a short screen (768 px laptops) the first window starts near the top so the whole hero fits above the taskbar.
+  const y = id === 'scan' ? Math.max(12, Math.round((vh - 44) * (vh < 820 ? 0.04 : 0.11))) : id === 'lab' ? 10 : id === 'about' ? 90 : 36;
   if (id === 'detail') return { x: ICON_COL, y: 36, w };
   return { x, y, w };
 }
@@ -244,11 +251,19 @@ export function Desktop() {
       case 'open':
         if (link.target === 'byoa') openLab({ tab: 'byoa' });
         else if (link.target === 'field') open('field');
+        else if (link.target === 'tamper') open('tamper');
         else scanHaunted('map', '?open=map');
         break;
     }
     // Runs once, on first load.
   }, []);
+
+  /** The judge path's three in-app steps, run in place (the links still work on their own). */
+  function judgeStep(step: JudgeStep) {
+    if (step === 'scan') scanHaunted();
+    else if (step === 'shield') openLab({ tab: 'scripted', scenario: 'rug-pull', autoplay: true });
+    else open('tamper');
+  }
 
   function select(id: number) {
     setSelectedId(id);
@@ -286,6 +301,11 @@ export function Desktop() {
         <li>
           <button type="button" className="chip" onClick={() => open('field')}>
             <BookIcon size={18} /> Field report
+          </button>
+        </li>
+        <li>
+          <button type="button" className="chip" onClick={() => open('tamper')}>
+            <ShieldIcon size={18} /> Tamper with the log
           </button>
         </li>
         <li>
@@ -349,6 +369,7 @@ export function Desktop() {
                 state={state}
                 hero={hero}
                 extras={extras}
+                judge={<JudgePath onStep={judgeStep} />}
                 prefill={prefill}
                 onHome={() => setHome(true)}
                 onScanUrl={scanUrl}
@@ -394,6 +415,7 @@ export function Desktop() {
             {id === 'detail' && <FindingDetail entry={selected} />}
             {id === 'lab' && <PossessionLab request={labRequest} />}
             {id === 'field' && <FieldReport />}
+            {id === 'tamper' && <TamperDemo />}
             {id === 'about' && (
               <div className="flex flex-col gap-2 text-sm">
                 <p className="m-0">
@@ -447,6 +469,7 @@ export function Desktop() {
           { label: 'Possession Lab (Real-Time Shield)', icon: <ShieldIcon size={18} />, onSelect: () => openLab() },
           { label: 'Bring your own attack', icon: <SkullIcon size={18} />, onSelect: () => openLab({ tab: 'byoa' }) },
           { label: 'Field Report (real repos)', icon: <BookIcon size={18} />, onSelect: () => open('field') },
+          { label: 'Tamper with the Log', icon: <ShieldIcon size={18} />, onSelect: () => open('tamper') },
           { label: 'Start here (guide)', icon: <GhostIcon size={18} />, onSelect: showGuide },
           { label: 'Virus Definitions', icon: <BookIcon size={18} />, href: '/encyclopedia' },
           { label: 'How we used Kiro', icon: <GhostIcon size={18} />, href: HOW_KIRO },
