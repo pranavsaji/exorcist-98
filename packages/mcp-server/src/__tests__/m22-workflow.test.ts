@@ -166,7 +166,7 @@ describe('WF-1 per-folder verdicts (security review of m22)', () => {
     expect(r.isError).toBe(true);
     expect(folderVerdict(d, 'app')).toBeNull();
   });
-  it('WF-1.9 a symlinked folder inside .exorcist/verdict is refused and not written through', async () => {
+  it('WF-1.9 a symlinked folder inside .exorcist/verdict is never written through', async () => {
     const d = tmp();
     writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
     const elsewhere = tmp();
@@ -174,9 +174,12 @@ describe('WF-1 per-folder verdicts (security review of m22)', () => {
     writeFileSync(join(d, 'app', 'README.md'), '# fine\n');
     mkdirSync(join(d, '.exorcist', 'verdict'), { recursive: true });
     symlinkSync(elsewhere, join(d, '.exorcist', 'verdict', 'app'));
-    const r = await scanRepoTool(ctxFor(d), { path: 'app' });
-    expect(r.text).toContain('symbolic link');
+    await scanRepoTool(ctxFor(d), { path: 'app' });
+    // The session's first scan removes the planted link with the old verdicts (it is never followed), then writes a
+    // real file.
     expect(existsSync(join(elsewhere, 'verdict.json'))).toBe(false);
+    expect(lstatSync(join(d, '.exorcist', 'verdict', 'app')).isSymbolicLink()).toBe(false);
+    expect(lstatSync(join(d, folderVerdictRel('app'))).isFile()).toBe(true);
   });
 });
 
@@ -200,6 +203,20 @@ describe('WF-1 no stale verdicts (security review of m22)', () => {
   it('WF-1.11 the server clears the folder verdicts when it starts', () => {
     const src = readFileSync(join(REPO, 'packages/mcp-server/src/index.ts'), 'utf8');
     expect(src).toMatch(/clearAllFolderVerdicts\(ctx\.cwd\)/);
+  });
+});
+
+describe('WF-1 stale verdicts under a resolved project root (security review of m22)', () => {
+  it('WF-1.12 the first scan of a session under a root clears verdicts of other folders there', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    mkdirSync(join(d, '.exorcist', 'verdict', 'other'), { recursive: true });
+    writeFileSync(join(d, '.exorcist', 'verdict', 'other', 'verdict.json'), '{"status":"CLEAN"}\n');
+    mkdirSync(join(d, 'app'));
+    writeFileSync(join(d, 'app', 'README.md'), '# fine\n');
+    await scanRepoTool(ctxFor(d), { path: 'app' });
+    expect(existsSync(join(d, '.exorcist', 'verdict', 'other', 'verdict.json'))).toBe(false);
+    expect(existsSync(join(d, folderVerdictRel('app')))).toBe(true);
   });
 });
 

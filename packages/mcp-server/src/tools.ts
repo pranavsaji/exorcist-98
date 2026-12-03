@@ -7,7 +7,10 @@ import { loadDefinitions, plainFor, plural, redactFinding, scanRepo, scanText } 
 import type { Finding, VirusDefinition } from '@exorcist-98/core';
 import { isWrapped, quarantineServer } from '@exorcist-98/shield';
 import type { McpConfig } from '@exorcist-98/shield';
-import { buildVerdict, clearFolderVerdict, writeVerdict } from './verdict.js';
+import { buildVerdict, clearAllFolderVerdicts, clearFolderVerdict, writeVerdict } from './verdict.js';
+
+/** Project roots whose folder verdicts this server has cleared (once per root per session; security review of m22). */
+const clearedBases = new Set<string>();
 
 export type ToolText = { text: string; isError?: boolean };
 export type Ctx = {
@@ -267,8 +270,10 @@ export async function scanRepoTool(ctx: Ctx, a: { path: string; maxFindings?: nu
   if (!inside.ok) return err(inside.error);
   const isFile = statSync(inside.path).isFile();
   const rel = relative(inside.base, inside.path) || '.';
-  // WF-1 (security review): a folder's old verdict goes first, before anything that can fail, so a scan that
-  // fails leaves no CLEAN behind.
+  // WF-1 (security review): the first scan under a project root in this session clears every folder verdict there
+  // (the root may come from the client's roots, not the server's working folder), and a folder's own verdict goes
+  // before anything that can fail, so a scan that fails leaves no CLEAN behind.
+  if (!clearedBases.has(inside.base)) { clearedBases.add(inside.base); clearAllFolderVerdicts(inside.base); }
   if (!isFile) clearFolderVerdict(inside.base, rel);
   const defs = await loadDefs(ctx);
   if (!defs.ok) return err(defs.error);
