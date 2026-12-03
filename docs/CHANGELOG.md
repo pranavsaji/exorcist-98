@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The gate never matches a time-out on a changed file against a time-out on the committed text, and keeps the
+  bounded retry (security review after 0.3.13).
+
 ## 0.3.13 (2026-12-03)
 
 The outside-review round: a held-out set written by a Kiro agent that could not read the rules, field round 4 and

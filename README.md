@@ -61,7 +61,7 @@ Only what is published today:
 | GitHub Action | this repository, tag `v0.3.13` | `uses: pranavsaji/exorcist-98@v0.3.13` |
 | Kiro Power | this repository, [`power/`](power) | Powers panel, *Add Custom Power*, *Import power from a repository URL*: `https://github.com/pranavsaji/exorcist-98/tree/main/power` |
 
-Npm has 0.3.12, published on 2026-12-02 from CI with npm provenance, the same version as this repository. `init --kiro` adds the Kiro hooks, a steering file and a read-only reviewer agent; `--shield` also puts your MCP servers behind the Shield.
+Npm has 0.3.13, published on 2026-12-03 from CI with npm provenance, the same version as this repository. `init --kiro` adds the Kiro hooks, a steering file and a read-only reviewer agent; `--shield` also puts your MCP servers behind the Shield.
 
 ## Windows and Linux
 

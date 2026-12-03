@@ -319,14 +319,27 @@ describe('PR-13 EX-003: a compiled module embedded as base64', () => {
 });
 
 describe('PR-12 latency: checks that must answer fast never retry (security review)', () => {
-  it('the Shield inspection, Bring Your Own Attack and the gate call scanText with retryFactor 1', async () => {
+  it('the Shield inspection and Bring Your Own Attack call scanText with retryFactor 1', async () => {
     const { readFileSync } = await import('node:fs');
     const { fromRoot } = await import('./repo-root.js');
-    for (const f of ['packages/shield/src/inspect.ts', 'packages/shield/src/byoa.ts', 'packages/core/src/gate.ts']) {
+    for (const f of ['packages/shield/src/inspect.ts', 'packages/shield/src/byoa.ts']) {
       const src = readFileSync(fromRoot(f), 'utf8');
       const calls = [...src.matchAll(/scanText\(([^)]*)\)/g)].map((m) => m[1] ?? '');
       expect(calls.length, f).toBeGreaterThan(0);
       for (const c of calls) expect(c, f).toMatch(/,\s*undefined,\s*1$/);
     }
+  });
+});
+
+describe('PR-12 gate: a time-out on the changed text is never matched against the old text (security review)', () => {
+  it('a time-out that the committed text also had is still reported as new', async () => {
+    const { gateFindings } = await import('../gate.js');
+    const slow: VirusDefinition = { id: 'EX-999', title: 't', severity: 'high', applies_to: ['instruction'], enabled: true,
+      owasp: ['LLM01'], fix: 'f', match: { regex: '(a+)+b' } } as unknown as VirusDefinition;
+    const big = 'a'.repeat(40) + 'c';
+    const before = `# Notes\n${big}\n`;
+    const after = `# Notes\n${big}\nnew line\n`;
+    const found = gateFindings('AGENTS.md', before, after, [slow]);
+    expect(found.some((f) => isTimeoutFinding(f))).toBe(true);
   });
 });

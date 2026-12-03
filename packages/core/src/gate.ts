@@ -8,6 +8,7 @@
  */
 import { classifyFile } from './walker.js';
 import { scanText } from './scanner/scan-text.js';
+import { isTimeoutFinding } from './scanner/signature-engine.js';
 import { plainFor } from './plain.js';
 import { redactFinding } from './redact-secrets.js';
 import { displayMessage } from './ouija.js';
@@ -43,10 +44,13 @@ const keyOf = (f: SignatureFinding): string => `${f.ruleId}\u0000${f.span}`;
 /** The findings in `after` that the committed text (`before`, or null for a new file) did not already have. */
 export function gateFindings(rel: string, before: string | null, after: string, defs: VirusDefinition[]): SignatureFinding[] {
   const role = gateRole(rel);
-  const now = scanText(after, role, defs, rel, undefined, 1);
+  // A slow check is retried once (bounded) before it is reported; the gate checks only changed agent files.
+  const now = scanText(after, role, defs, rel);
   if (now.length === 0 || before === null) return now;
   const seen = new Map<string, number>();
-  for (const f of scanText(before, role, defs, rel, undefined, 1)) seen.set(keyOf(f), (seen.get(keyOf(f)) ?? 0) + 1);
+  // A check that ran out of time on the new text is always reported (security review): it is never matched against
+  // a time-out on the old text, which would let a change that also makes the check slow pass unseen.
+  for (const f of scanText(before, role, defs, rel)) if (!isTimeoutFinding(f)) seen.set(keyOf(f), (seen.get(keyOf(f)) ?? 0) + 1);
   const added: SignatureFinding[] = [];
   for (const f of now) {
     const left = seen.get(keyOf(f)) ?? 0;

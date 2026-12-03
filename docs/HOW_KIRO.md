@@ -144,7 +144,7 @@ Kiro specified and implemented 39 of the 49 specs in `.kiro/specs/`: 16 in Kiro 
 **What we did**
 
 - The `exorcist` Power in the Agent Plugins layout that kiro.dev/docs/powers documents: `plugin.json` (manifest and activation keywords), `mcp.json` (the MCP server, pinned to `@exorcist-98/mcp-server@0.3.13`, the version of this release) and three skills: scan a repo, set up the Shield, quarantine.
-- The npm packages it points at are published (`@exorcist-98/cli` and `@exorcist-98/mcp-server`: 0.1.0 on 2026-11-21, 0.1.1 with every M5 command on 2026-11-25, 0.1.2 on 2026-11-25, 0.2.0, 0.3.0, 0.3.1 to 0.3.9 on 2026-11-29 and 2026-11-30, 0.3.10 on 2026-12-01, 0.3.11 and 0.3.12 (the one the Power pins) on 2026-12-02, all published from CI with npm provenance (`npm audit signatures` verifies both); 0.1.3 was never published; the registry, Marketplace and Powers listings are prepared but not submitted). The Power was installed through Kiro's Powers panel on 2026-11-24 from the repository URL (see `docs/KIRO_LOG.md`).
+- The npm packages it points at are published (`@exorcist-98/cli` and `@exorcist-98/mcp-server`: 0.1.0 on 2026-11-21, 0.1.1 with every M5 command on 2026-11-25, 0.1.2 on 2026-11-25, 0.2.0, 0.3.0, 0.3.1 to 0.3.9 on 2026-11-29 and 2026-11-30, 0.3.10 on 2026-12-01, 0.3.11 and 0.3.12 on 2026-12-02, 0.3.13 (the one the Power pins) on 2026-12-03, all published from CI with npm provenance (`npm audit signatures` verifies both); 0.1.3 was never published; the registry, Marketplace and Powers listings are prepared but not submitted). The Power was installed through Kiro's Powers panel on 2026-11-24 from the repository URL (see `docs/KIRO_LOG.md`).
 
 **Files**
 
