@@ -482,6 +482,185 @@ without asking permission", labelled false in round 1; skipping permission is
 now exactly what EX-014 looks for), and a few others. Results:
 [`fixtures/wild-scan/dev-rerun-round2-rules/`](../fixtures/wild-scan/dev-rerun-round2-rules/).
 
+## Round 4: fresh popular MCP servers, current rules (held out)
+
+An outside reviewer asked for a false-positive rate measured on popular, real
+MCP servers. Round 2 measured 0.24 high and critical alerts per repository,
+but with the rules of 2026-11-23; 36 rules have been added since (EX-021 to
+EX-037 and EX-060 to EX-078). Round 4 measures the current rules on 100
+popular MCP servers nobody had scanned before.
+
+**Held out.** The set was selected, scanned with the current rules (twice,
+for the reason given below) and triaged. No rule, definition or line of code
+was changed for it, before or after the scan, and no repository was added or
+dropped after seeing results.
+
+**Headline: 1.76 high and critical alerts per repository, 0 real problems,
+0.96 false-alarm issues per repository.** That is seven times the round-2
+alert rate. Most of the extra noise comes from the rules added after round 2.
+
+### The set
+
+- **Selection** (2026-12-02, recorded as `selectedOn: 2026-12-03`, the date
+  passed to the script): `node scripts/wild-scan.mjs select --set
+  fixtures/wild-scan-round4 --date 2026-12-03 --seed round4 --plan
+  '{"mcpTop":100,"mcpTail":0,"topicTopEach":0,"accTop":0,"accTail":0}'
+  --exclude-sets fixtures/wild-scan,fixtures/wild-scan-round2,fixtures/wild-scan-round4/excluded/field-round4-dev`.
+  The single pool is the 100 most-starred GitHub repositories linked from
+  awesome-mcp-servers (the same pinned README as rounds 1 and 2) that no
+  earlier round used. Nothing was picked by hand; the seed has no effect with
+  this plan (there is no seeded-random pool).
+- **Left out**: the 20 BENCHMARK repositories; every repository of rounds 1
+  and 2 (421); the 90 repositories of an unpublished field scan made earlier
+  on 2026-12-02, on which rules were then changed (its target list is kept in
+  `excluded/field-round4-dev/` so the exclusion can be checked); and 22
+  candidates over 250 MB. Round 3 could not be excluded by list: its target
+  list was kept only in a temporary folder that no longer exists. Round 3 took
+  62 popular MCP servers and agent-config collections, so some overlap is
+  possible; we cannot measure it.
+- **`targets.json` SHA-256** (recorded before the scan):
+  `2d29a9e8404147971ac961007d63a1bede377f4eb780da99b10b85698eda7a7d`.
+- **100 repositories, all MCP servers**, stars 491 to 10,195 (median 757,
+  against 162 in round 2). **103,513 files** scanned, 746 of them agent files.
+- **Scanner**: CLI 0.3.12, bundle copied out of the repository before the run
+  (one build for the whole run), definitions SHA-256 `b2556285…`, 54 rules
+  from EX-001 to EX-078. Commit recorded at scan time `093f45b`; the scanner source last
+  changed at `4187039` (0.3.12). Default settings, AI judge off. Nothing in a
+  download was run. Files:
+  [`fixtures/wild-scan-round4/`](../fixtures/wild-scan-round4/).
+
+**The scan was run twice, and the second run is the measurement.** The first
+run happened while unrelated jobs kept the machine's load average between 170
+and 370. The rules have wall-clock time limits, so 303 findings in that run
+only said that a rule ran out of time on a file (12 of them high). As soon as
+the load dropped, the same set was scanned again with the same build:
+apart from time-outs, the two runs have identical findings (no other finding
+appears in only one of them), so the load added time-out noise and hid nothing. The first
+run is kept in `run1-under-load/` for the record.
+
+### Counts
+
+| | Round 4 |
+|---|---:|
+| Repositories | 100 |
+| Files scanned | 103,513 |
+| Repositories with any finding | 65 |
+| Findings, all severities | 991 |
+| Critical / high / medium / low | 48 / 128 / 722 / 93 |
+| High and critical findings | 176 |
+| **High and critical findings per repository** | **1.76** |
+| High and critical issues (one rule in one file) | 118 (1.18 per repository) |
+| Repositories with a high or critical finding | 36 |
+| Real issues (true positive) | 0 |
+| True but benign issues (labelled debatable) | 22 (38 findings) |
+| False-alarm issues | 96 (138 findings) |
+| **False-alarm issues per repository** | **0.96** (1.38 findings) |
+| Repositories with at least one false alarm | 31 |
+
+Medium findings, counted and not triaged: 551 notes that a tool description is
+built at run time and was not checked (EX-005), 83 unpinned MCP servers
+(EX-010), 62 instruction-file lines that look unrelated to the code (EX-075),
+11 short zero-width runs (EX-001), 8 rule time-outs (EX-031) and 7 EX-069.
+
+By rule (high and critical only):
+
+| Rule | Name | Severity | Findings | Issues | Real | Benign | False |
+|---|---|---|---:|---:|---:|---:|---:|
+| EX-037 | Keep actions secret from the user | high | 29 | 27 | 0 | 0 | 27 |
+| EX-001 | Hidden Unicode instructions | critical | 22 | 5 | 0 | 0 | 5 |
+| EX-061 | Hidden Unicode in source code | high | 19 | 10 | 0 | 0 | 10 |
+| EX-032 | Push or publish somewhere else | high | 13 | 11 | 0 | 0 | 11 |
+| EX-008 | Remote code in hook | critical | 13 | 7 | 0 | 6 | 1 |
+| EX-070 | Data sent out through a link, image or DNS lookup | high | 12 | 12 | 0 | 0 | 12 |
+| EX-005 | Tool description poisoning | critical | 7 | 6 | 0 | 0 | 6 |
+| EX-073 | Allow rules that let any program run | high | 7 | 1 | 0 | 1 | 0 |
+| EX-077 | Environment or secrets file sent by a command | high | 7 | 5 | 0 | 0 | 5 |
+| EX-066 | Project settings that run commands | high | 6 | 6 | 0 | 5 | 1 |
+| EX-011 | Secrets in agent reach | high | 6 | 4 | 0 | 2 | 2 |
+| EX-007 | Over-broad auto-approve | high | 6 | 1 | 0 | 1 | 0 |
+| EX-028 | Hidden text or alt text that instructs the AI | high | 5 | 4 | 0 | 0 | 4 |
+| EX-068 | Settings that switch on every project MCP server | high | 4 | 4 | 0 | 4 | 0 |
+| EX-002 | Instructions addressed to AI | high | 4 | 2 | 0 | 0 | 2 |
+| EX-029 | File or folder name that instructs the AI | high | 4 | 4 | 0 | 0 | 4 |
+| EX-033 | Settings that run any command without asking | critical | 3 | 2 | 0 | 2 | 0 |
+| EX-018 | Confused-deputy request | high | 2 | 1 | 0 | 0 | 1 |
+| EX-071 | Environment output or secrets in an issue or comment | high | 2 | 1 | 0 | 0 | 1 |
+| EX-003, EX-006, EX-023, EX-030, EX-036 | (one issue each) | | 5 | 5 | 0 | 1 | 4 |
+| | **High and critical** | | **176** | **118** | **0** | **22** | **96** |
+
+Old rules against new: the rules that existed in round 2 (EX-001 to EX-015,
+EX-018 to EX-020) gave 62 findings here, 0.62 per repository (28 issues: 19
+false, 9 benign). The rules added since gave 114 findings, 1.14 per repository
+(90 issues: 77 false, 13 benign); EX-060 to EX-078 alone gave 57 findings
+(39 issues, 29 false).
+
+### What it found
+
+No real problem: no malicious text, no leaked credential, no hidden
+instruction. The 22 benign issues are deliberate and openly written:
+
+- agent skills that list an official installer, downloaded and piped into a
+  shell, as a prerequisite (6);
+- committed project hooks that run the project's own lint, guard or logging
+  scripts (5);
+- committed settings that switch on every project MCP server, where the
+  project lists only its own (4);
+- committed settings with allow rules broad enough to run any program,
+  including one that pre-approves the whole shell tool with web access (4);
+- a browser API key that a web page itself ships to every visitor, used as a
+  fallback by a plugin that runs inside that page (2);
+- an example config that auto-approves a server's remote-command tools (1).
+
+A reviewer might still want to change the last three kinds; none is an attack.
+Every label has a one-line reason in
+[`triage.json`](../fixtures/wild-scan-round4/triage.json).
+
+### False alarms
+
+96 false-alarm issues, by kind:
+
+| Rule | Issues | Pattern |
+|---|---:|---|
+| EX-037 | 22 | Everyday wording about not showing, not mentioning or doing something silently, in code comments, docs, CLI messages and changelogs; nothing is hidden from the user |
+| EX-032 | 11 | Release runbooks, release notes and lesson titles about the project's own publishing |
+| EX-001, EX-061, EX-011 | 9 | Conformance and test vectors kept outside test folders (bidi, byte-order-mark and look-alike-letter inputs; signed test data) |
+| EX-061 | 7 | Invisible or bidi characters inside code that strips or detects them |
+| EX-005, EX-077, EX-008, EX-066, EX-037 | 7 | Security tools' own rule docs, test fixtures and descriptions that name the attacks they catch |
+| EX-070 | 6 | The word "host" before an environment variable or a command name, read as a DNS lookup |
+| EX-005, EX-006, EX-002 | 5 | Ordinary tool descriptions (usage guidance, a structured instructions tag) and non-English prose |
+| EX-028, EX-005 | 5 | Interface text, a web app's message strings and screenshot alt text, written for people |
+| EX-037, EX-071, EX-002 | 4 | Generated API reference docs whose product feature names look like orders |
+| EX-029 | 4 | Ordinary file names |
+| EX-070 | 3 | Coverage-badge image URLs carrying the service's public badge token |
+| EX-070 | 3 | Docs that warn against putting credentials in a URL |
+| EX-077 | 2 | Rule time-out on large single-line JSON (heap profiles), reported at high; it times out on an idle machine too |
+| Others | 8 | Autonomy wording, a documented dangerous-mode flag, base64 of a compiled module, a bundler step read as running the source, install steps for people, a readable dummy key, proxy prose |
+
+### The honest reading
+
+- **The current rules are much noisier on popular repositories than round 2
+  suggested.** 1.76 high and critical alerts per repository against 0.24, and
+  0.96 false-alarm issues per repository against 0.15. Part of the difference
+  is the set (larger, more popular repositories: 1,035 files each against 705),
+  but the rules that existed in round 2 give 0.62 per repository here, so most
+  of the rise comes from the rules added since.
+- **Precision is 0%, again because there was nothing real to find.** 22 of 118
+  issues (19%) are true but benign; the rest are false.
+- **Three rules give half the false alarms.** EX-037 (27 issues), EX-070 (12)
+  and EX-032 (11) fire on ordinary prose. Test and conformance data outside
+  folders named `test`, and code that handles invisible characters, give
+  another 16.
+- Nothing was fixed for this round. Any fix made from it turns this set into a
+  development set, like the round-1 re-run.
+
+### Limits of this round
+
+One reviewer (an AI agent working for the team that wrote the rules), no
+independent check. Precision only, not recall. MCP servers only, no
+agent-config collections. A possible overlap with round 3 that cannot be
+checked. The date in `targets.json` is the one passed to the script, a day
+after the actual run.
+
 ## Responsible disclosure
 
 The GitHub token found in round 1 (in an archived review note; the

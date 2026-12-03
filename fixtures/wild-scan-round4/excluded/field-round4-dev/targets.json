@@ -1,0 +1,1069 @@
+{
+  "title": "Exorcist 98 Field Report targets (fresh held-out set)",
+  "selectedOn": "2026-12-02",
+  "method": {
+    "summary": "Public GitHub repositories of MCP servers and agent configuration, drawn from public lists, pinned to the default-branch commit on the selection date.",
+    "sources": {
+      "awesomeMcp": {
+        "repo": "punkpeye/awesome-mcp-servers",
+        "sha": "9dbadb400a592289ec0f0dd97ee44632840c3c2b",
+        "path": "README.md",
+        "note": "GitHub repository links under \"## Server Implementations\" (everything after that heading)."
+      },
+      "awesomeClaudeCode": {
+        "repo": "hesreallyhim/awesome-claude-code",
+        "sha": "049f6c672df566513a40e1b0156a1f8dd7802d51",
+        "path": "README.md",
+        "note": "Every GitHub repository link (skills, hooks, CLAUDE.md collections, commands, configs)."
+      },
+      "mcpServersReadme": {
+        "repo": "modelcontextprotocol/servers",
+        "sha": "c799c8552b0f27b7a33a7b9233773da144dddcf5",
+        "path": "README.md",
+        "note": "Checked, not used: at this commit the README no longer carries the community or official-integrations lists (they moved to the MCP Registry)."
+      }
+    },
+    "topicSearch": {
+      "topics": [
+        "cursorrules",
+        "cursor-rules",
+        "claude-md",
+        "agents-md",
+        "kiro-steering",
+        "kiro",
+        "copilot-instructions",
+        "windsurf-rules"
+      ],
+      "query": "GitHub search API: topic:<t>, sorted by stars, first 30 results; the first N eligible are taken"
+    },
+    "plan": {
+      "mcpTop": 0,
+      "mcpTail": 60,
+      "topicTopEach": 0,
+      "accTop": 0,
+      "accTail": 30
+    },
+    "seededRandom": "Order candidates by sha256(\"round4-2026-12-01-blind:\" + lowercase owner/repo) and take the first eligible ones.",
+    "excludedAlways": "The 20 repositories in docs/BENCHMARK.md, forks, private, empty, missing, and repositories over 250 MB on GitHub.",
+    "excludedSets": [
+      "fixtures/wild-scan",
+      "fixtures/wild-scan-round2"
+    ],
+    "excludedFromEarlierSets": 421,
+    "order": "Pools are filled in the order listed in plan; a repository is taken once, by the first pool that reaches it."
+  },
+  "counts": {
+    "candidatesUnique": 5405,
+    "targets": 90,
+    "excluded": 3
+  },
+  "targets": [
+    {
+      "owner": "zyli5313",
+      "repo": "dochost-mcp",
+      "sha": "fa64fe5c35ae0b5aaf3d66ee71953e05d7eb01b1",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 202,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "avisangle",
+      "repo": "method-crm-mcp",
+      "sha": "a79d11121d1be8d2e1bc86a9e6fdc16f5a92f9bc",
+      "branch": "main",
+      "stars": 3,
+      "archived": false,
+      "diskKb": 51,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "tarides",
+      "repo": "sudo-proxy",
+      "sha": "be656fad653189a7223cded14a323305c6eb96af",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 1196,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "translated",
+      "repo": "lara-mcp",
+      "sha": "f8c1dc9d849e05c9a0cb8980ac37128f19ba2c81",
+      "branch": "main",
+      "stars": 100,
+      "archived": false,
+      "diskKb": 599,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "tuannvm",
+      "repo": "mcp-trino",
+      "sha": "3e0be007e203057318a098c5b846ba881e8f427c",
+      "branch": "main",
+      "stars": 125,
+      "archived": false,
+      "diskKb": 824,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "agentkitai",
+      "repo": "agentlens",
+      "sha": "78fe5eb3bbcc84f0f08f645bf4edd60c4ceef5f1",
+      "branch": "main",
+      "stars": 31,
+      "archived": false,
+      "diskKb": 13943,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "akseyh",
+      "repo": "bear-mcp-server",
+      "sha": "e75d51b576c2571a140869a4276be4b1b742cca0",
+      "branch": "main",
+      "stars": 45,
+      "archived": false,
+      "diskKb": 436,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "x51xxx",
+      "repo": "copilot-mcp-server",
+      "sha": "b40cfe623ce6326c4a0ec37dec3156d61727d94c",
+      "branch": "main",
+      "stars": 6,
+      "archived": false,
+      "diskKb": 495,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "shariqriazz",
+      "repo": "google-ai-search-mcp",
+      "sha": "607a07748d4c12a070ca6c1f833d093a8ef25ff6",
+      "branch": "main",
+      "stars": 7,
+      "archived": false,
+      "diskKb": 115,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "dshakes",
+      "repo": "distil",
+      "sha": "6e74ec26318189453734d86b7824d1e7cf9a2f17",
+      "branch": "main",
+      "stars": 21,
+      "archived": false,
+      "diskKb": 29655,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "411sst",
+      "repo": "gst-einvoice-mcp",
+      "sha": "5de817c8f380c4337518d42c55fa690436b6aabb",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 269,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "HuggingAGI",
+      "repo": "mcp-baostock-server",
+      "sha": "e1d20e792aa2d3797dea59a4d4c8cbe80e2c6e8a",
+      "branch": "master",
+      "stars": 118,
+      "archived": false,
+      "diskKb": 143,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "zhsama",
+      "repo": "duckduckgo-mcp-server",
+      "sha": "329907e90b6706d68e9dc8e6c7f6f5c05057a08a",
+      "branch": "main",
+      "stars": 87,
+      "archived": false,
+      "diskKb": 20,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "smeet666",
+      "repo": "mcp-archiveorg",
+      "sha": "fa8ab3df45dc86a4e6389de8db02fd85b4d7e71c",
+      "branch": "main",
+      "stars": 4,
+      "archived": false,
+      "diskKb": 680,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "wende",
+      "repo": "cicada",
+      "sha": "5fbd6263502050556c50d4f58ef71b0803217033",
+      "branch": "main",
+      "stars": 52,
+      "archived": false,
+      "diskKb": 8917,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "lightningfaucet",
+      "repo": "lightning-wallet-mcp",
+      "sha": "8865a99a054f9724dd7da1af4efd595654ccf800",
+      "branch": "main",
+      "stars": 12,
+      "archived": false,
+      "diskKb": 540,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "mahdin75",
+      "repo": "geoserver-mcp",
+      "sha": "4806520c7afeec058540ea86afe955a80786f290",
+      "branch": "main",
+      "stars": 96,
+      "archived": false,
+      "diskKb": 2932,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "itsalissonsilva",
+      "repo": "ModelSafetyMCP",
+      "sha": "c9ae351b75c1f01cf21d31f9f5428c3d665da719",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 17,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "butterlatte-zhang",
+      "repo": "unity-ai-bridge",
+      "sha": "546583b861ec5cfda0bf186897dddd7b97858522",
+      "branch": "main",
+      "stars": 23,
+      "archived": false,
+      "diskKb": 4077,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "automation-ai-labs",
+      "repo": "mcp-link",
+      "sha": "552c49ddb55bc6061a868b3a4bf45ec5f15e3c21",
+      "branch": "main",
+      "stars": 625,
+      "archived": false,
+      "diskKb": 402,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "scjang01",
+      "repo": "tossinvest-mcp",
+      "sha": "830bd08c605aff5d455a26f0e69f4b1538bdac0a",
+      "branch": "master",
+      "stars": 4,
+      "archived": false,
+      "diskKb": 244,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "ihuzaifashoukat",
+      "repo": "x-use",
+      "sha": "9e4b2b410fceac7f4bb68e4132d39b976adc2600",
+      "branch": "main",
+      "stars": 187,
+      "archived": false,
+      "diskKb": 4633,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "inamprotocol",
+      "repo": "inam-protocol",
+      "sha": "4c30ee8f279041aa2c0e3c8f676860efb0477762",
+      "branch": "main",
+      "stars": 3,
+      "archived": false,
+      "diskKb": 5662,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "frsorrentino",
+      "repo": "chrome-bridge",
+      "sha": "a0cfa9c0021e4e46e80cbf43108b64bc1389f518",
+      "branch": "main",
+      "stars": 7,
+      "archived": false,
+      "diskKb": 11586,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "LamantinAI",
+      "repo": "kaeru",
+      "sha": "b095f00e079ecd9c9845fa5e0783943ce05b91d1",
+      "branch": "main",
+      "stars": 96,
+      "archived": false,
+      "diskKb": 17365,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "viniciuslazzari",
+      "repo": "bolsai-mcp",
+      "sha": "eadbda38828e91920940e333700c61dabc63fc2a",
+      "branch": "main",
+      "stars": 2,
+      "archived": false,
+      "diskKb": 90,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "chaindead",
+      "repo": "telegram-mcp",
+      "sha": "52d7991146a57ad42c7ef6394e14f031523176db",
+      "branch": "main",
+      "stars": 355,
+      "archived": false,
+      "diskKb": 59,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "thyn-ai",
+      "repo": "telys-sdk",
+      "sha": "7721fe561003833304bd0a1714f7c958108ce11b",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 210,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "razz-games",
+      "repo": "razz-mcp",
+      "sha": "5a4a943c6370e482eadb5a4d149e6655bbfba8ce",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 197,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "iFan6oy",
+      "repo": "flash-props-mcp",
+      "sha": "c3f903362b29c981d4964c7de7cb90eb83a8ae45",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 252,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "Oluwatunmise-olat",
+      "repo": "mcp-server-logs-sieve",
+      "sha": "45e7f6705ef835addae5b657c35c9a628788d08a",
+      "branch": "main",
+      "stars": 5,
+      "archived": false,
+      "diskKb": 1266,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "rob925",
+      "repo": "mcp-shield",
+      "sha": "eadcf3ab8ca66d2a2f383a6bc47b426af4ef26e2",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 17,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "infaton",
+      "repo": "MCP35",
+      "sha": "a937ad5b99f536263b296f604cbe6227da8a2557",
+      "branch": "master",
+      "stars": 48,
+      "archived": false,
+      "diskKb": 630,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "imprezahost",
+      "repo": "impreza-mcp",
+      "sha": "6036953d2edcbba8c964e0aa56279b623e02b718",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 2411,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "ExpertVagabond",
+      "repo": "solmail-mcp",
+      "sha": "990a8abd063a638c879626057e3024dc0f6d9d63",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 148,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "clankwright",
+      "repo": "satring",
+      "sha": "3596bacbbb7b06ba86034151514866a1e7459415",
+      "branch": "main",
+      "stars": 7,
+      "archived": false,
+      "diskKb": 1305,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "rushikeshmore",
+      "repo": "CodeCortex",
+      "sha": "3bea16eed8b1107df196482fdee85627ef659c69",
+      "branch": "main",
+      "stars": 10,
+      "archived": false,
+      "diskKb": 431,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "kukapay",
+      "repo": "polymarket-predictions-mcp",
+      "sha": "517abf18172717adc410356e9171cb952185c5b4",
+      "branch": "main",
+      "stars": 5,
+      "archived": false,
+      "diskKb": 33,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "M2M-Sentinel",
+      "repo": "m2m-sentinel-sdk",
+      "sha": "79417404640324e3d3639a42159ad71127be019b",
+      "branch": "main",
+      "stars": 2,
+      "archived": false,
+      "diskKb": 255,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "ShipItAndPray",
+      "repo": "mcp-market-data",
+      "sha": "f49a989304c8f5b2bfde6fb6254d50007d82832d",
+      "branch": "main",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 10,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "toan203",
+      "repo": "osv-ui",
+      "sha": "9fc424eb10d789402fbfb32e9d647f1f59d2029b",
+      "branch": "main",
+      "stars": 5,
+      "archived": false,
+      "diskKb": 1416,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "aydincan",
+      "repo": "turk-hukuku-ictihat-mcp",
+      "sha": "e6ce1d46d178a7e0c3030477446ae3232df50a28",
+      "branch": "main",
+      "stars": 29,
+      "archived": false,
+      "diskKb": 78,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "JordanDalton",
+      "repo": "RestCsvMcpServer",
+      "sha": "dd0b46d757ed8db0b5b5b9a17e91e82ce1227331",
+      "branch": "main",
+      "stars": 12,
+      "archived": false,
+      "diskKb": 9,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "hanselhansel",
+      "repo": "context-cli",
+      "sha": "464c5b9f044121dbaccb3d587ac8d26514c54edb",
+      "branch": "main",
+      "stars": 5,
+      "archived": false,
+      "diskKb": 852,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "micropage-sh",
+      "repo": "mcp",
+      "sha": "a2f3f365204e79a955c35174003d38e46cc08cf3",
+      "branch": "main",
+      "stars": 4,
+      "archived": false,
+      "diskKb": 1471,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "Rheopyrin",
+      "repo": "ox-mcp",
+      "sha": "75f896ec77c90114683ea402a2beec87080340b0",
+      "branch": "master",
+      "stars": 3,
+      "archived": false,
+      "diskKb": 307,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "abhiphile",
+      "repo": "fermat-mcp",
+      "sha": "04f1f898f647b8331c534dafa4d622268819375d",
+      "branch": "master",
+      "stars": 22,
+      "archived": false,
+      "diskKb": 1650,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "rev2ret",
+      "repo": "SecureAudit-MCP",
+      "sha": "6138386aaf31388a25d1f66c05c0563b5acc0b13",
+      "branch": "master",
+      "stars": 1,
+      "archived": false,
+      "diskKb": 17,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "automateyournetwork",
+      "repo": "pyATS_MCP",
+      "sha": "3750e8c6f72395e3a2fe7db5ad3e85d9bfea829a",
+      "branch": "main",
+      "stars": 91,
+      "archived": false,
+      "diskKb": 392,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "snenenenenenene",
+      "repo": "transita-mcp-server",
+      "sha": "5c38b644df95a9f16b93a520fe9150563d977469",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 33,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "hifriendbot",
+      "repo": "agentwallet-mcp",
+      "sha": "f9d54a6229b18b33630ec38775bcc7b4f75fb49e",
+      "branch": "main",
+      "stars": 3,
+      "archived": false,
+      "diskKb": 2071,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "holistis",
+      "repo": "tokenizen",
+      "sha": "cda8c75d9589623dd838675abe66e3a7eeb9d26e",
+      "branch": "main",
+      "stars": 0,
+      "archived": false,
+      "diskKb": 22258,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "openMF",
+      "repo": "mcp-mifosx",
+      "sha": "af9efcbeee9889a976b365d350a2332bdec8ae18",
+      "branch": "main",
+      "stars": 31,
+      "archived": false,
+      "diskKb": 6418,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "NicolasPrimeau",
+      "repo": "artel",
+      "sha": "65437abc9b2aafda2d59a007a80cd23e59fa64b1",
+      "branch": "master",
+      "stars": 9,
+      "archived": false,
+      "diskKb": 72963,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "Adeniyikayodee",
+      "repo": "ng-postcode",
+      "sha": "c503cd2dfa4cb9b11b0774e33a9e862ac9e01320",
+      "branch": "main",
+      "stars": 6,
+      "archived": false,
+      "diskKb": 2107,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "grovs-io",
+      "repo": "mcp",
+      "sha": "c01b4bca89d0475a817f6671ca42efa9bec02c28",
+      "branch": "main",
+      "stars": 2,
+      "archived": false,
+      "diskKb": 119,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "exoticknight",
+      "repo": "mcp-file-merger",
+      "sha": "e160b8bc6fc86fab5f3171c9d906bd3eeb837a52",
+      "branch": "main",
+      "stars": 28,
+      "archived": false,
+      "diskKb": 43,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "Vaquill-AI",
+      "repo": "canlii-mcp",
+      "sha": "9112fe1edb94fe0bd1418e7cbc5e11c967b8633d",
+      "branch": "main",
+      "stars": 10,
+      "archived": false,
+      "diskKb": 61,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "rajdeepmondaldotcom",
+      "repo": "whoop-mcp-server",
+      "sha": "e7a4d5d062fc28d00381210ca8894591add9941a",
+      "branch": "main",
+      "stars": 2,
+      "archived": false,
+      "diskKb": 213,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "kinlab-ai",
+      "repo": "kin",
+      "sha": "da4188276c2ac14b2fcace57f21ce56645d061b1",
+      "branch": "main",
+      "stars": 68,
+      "archived": true,
+      "diskKb": 153362,
+      "pool": "mcp-server",
+      "how": "seeded-random"
+    },
+    {
+      "owner": "nicedreamzapp",
+      "repo": "claude-code-local",
+      "sha": "1a5482af71bf3051ba882c59cdee41d15e5d0764",
+      "branch": "main",
+      "stars": 3569,
+      "archived": false,
+      "diskKb": 2239,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "ThibautMelen",
+      "repo": "agentic-ai-systems",
+      "sha": "5ca6135cc15a4bf3209a0a8185d105afe7627c62",
+      "branch": "main",
+      "stars": 333,
+      "archived": false,
+      "diskKb": 369,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "renezander030",
+      "repo": "capcut-cli",
+      "sha": "01010f306fa706e0ff721c4719792c9c38144264",
+      "branch": "master",
+      "stars": 1285,
+      "archived": false,
+      "diskKb": 16126,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "Alisa0808",
+      "repo": "vox-director",
+      "sha": "6a85a7c341610442a6a5b1885e6e0217ab82a11f",
+      "branch": "main",
+      "stars": 3345,
+      "archived": false,
+      "diskKb": 53626,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "roomi-fields",
+      "repo": "gemini-notebook-mcp",
+      "sha": "4d7dd4d557b7c7340fa80289b94dd7b170e204bd",
+      "branch": "main",
+      "stars": 254,
+      "archived": false,
+      "diskKb": 4255,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "zarazhangrui",
+      "repo": "codebase-to-course",
+      "sha": "ff8837ecf8e9f6ce9874ffa42e42633394a52a00",
+      "branch": "main",
+      "stars": 5842,
+      "archived": false,
+      "diskKb": 107,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "stacklok",
+      "repo": "brood-box",
+      "sha": "495757264810bbaab6b198a2fcca59174b057c47",
+      "branch": "main",
+      "stars": 82,
+      "archived": false,
+      "diskKb": 1540,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "agent-sh",
+      "repo": "agnix",
+      "sha": "2fb86769d9a96260d7b11f2974e9d787a5c4a0c2",
+      "branch": "main",
+      "stars": 506,
+      "archived": false,
+      "diskKb": 73688,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "AmadeusBio-ai",
+      "repo": "Molecular_Animation",
+      "sha": "14bf9e49026446aa850ca190d4bf5c69a3f2b43a",
+      "branch": "main",
+      "stars": 8,
+      "archived": false,
+      "diskKb": 3552,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "WenyuChiou",
+      "repo": "ai-research-skills",
+      "sha": "82d2af39418e880e77ded4730ba71a307fa0ba04",
+      "branch": "main",
+      "stars": 711,
+      "archived": false,
+      "diskKb": 25795,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "lis186",
+      "repo": "ccxray",
+      "sha": "e203e659eef471483a666557552662ca77de300d",
+      "branch": "main",
+      "stars": 296,
+      "archived": false,
+      "diskKb": 57366,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "sorkila",
+      "repo": "lockpaw",
+      "sha": "99a43ce4bdac2d036df41cefadecd20ffec1fdb8",
+      "branch": "main",
+      "stars": 191,
+      "archived": false,
+      "diskKb": 30209,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "LiveNL",
+      "repo": "tmux-claude-status-tabs",
+      "sha": "1030d8feb824b2b0669b82b5bd5ce2621ea74124",
+      "branch": "main",
+      "stars": 5,
+      "archived": false,
+      "diskKb": 1311,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "SummerRiversound",
+      "repo": "review-inbox",
+      "sha": "40bd1b2dbaf8333f1480f696be6299942bbb19e0",
+      "branch": "main",
+      "stars": 9,
+      "archived": false,
+      "diskKb": 12848,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "WenyuChiou",
+      "repo": "agent-collab-skills",
+      "sha": "7e19a11bd6ad4c7ea08b5f44b75b13f7eff6feda",
+      "branch": "main",
+      "stars": 36,
+      "archived": false,
+      "diskKb": 2094,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "lukaszraczylo",
+      "repo": "claude-mnemonic",
+      "sha": "b91fc5cbe62d6e59af7466af09deeeda50c02e79",
+      "branch": "main",
+      "stars": 21,
+      "archived": false,
+      "diskKb": 104630,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "ccf",
+      "repo": "agentcairn",
+      "sha": "bb66c80ba2ae1d47624b6a98b4e1e237e28e7e93",
+      "branch": "main",
+      "stars": 80,
+      "archived": false,
+      "diskKb": 3446,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "congmnguyen",
+      "repo": "claude-code-wsl2-setup",
+      "sha": "ddc02a36e3ba773b40975f29657666924fee14e1",
+      "branch": "main",
+      "stars": 57,
+      "archived": false,
+      "diskKb": 2958,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "gethrbr",
+      "repo": "context-tax",
+      "sha": "2df62b87aada5e33fbcec1c7a24462b42b50511e",
+      "branch": "main",
+      "stars": 7,
+      "archived": false,
+      "diskKb": 575,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "savvasioakeim",
+      "repo": "OctoShell",
+      "sha": "e35abce451be218c0e125feda3fbc15f3479365a",
+      "branch": "main",
+      "stars": 6,
+      "archived": false,
+      "diskKb": 14879,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "EricAndrechek",
+      "repo": "Pacer",
+      "sha": "e7c70b6fc175ad7a0cf9d07a60c22e187cf9c476",
+      "branch": "main",
+      "stars": 11,
+      "archived": false,
+      "diskKb": 136742,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "egorfedorov",
+      "repo": "claude-context-optimizer",
+      "sha": "921e431b79aa2fcf95081dcfddec519679cffff6",
+      "branch": "main",
+      "stars": 139,
+      "archived": false,
+      "diskKb": 1606,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "0-AI-UG",
+      "repo": "cate",
+      "sha": "61fd4f0b5faf127b1001cd8a7ce425abdd45612f",
+      "branch": "main",
+      "stars": 2263,
+      "archived": false,
+      "diskKb": 92904,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "ClaytonFarr",
+      "repo": "ralph-playbook",
+      "sha": "8f58cace8a8e4f4fbbf74b09653b500a2b7f4d6e",
+      "branch": "main",
+      "stars": 1039,
+      "archived": false,
+      "diskKb": 752,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "TevvvB",
+      "repo": "termagitchi",
+      "sha": "c76fe1e2d0c89c6a60cd67cb9289208c967476f8",
+      "branch": "main",
+      "stars": 18,
+      "archived": false,
+      "diskKb": 4132,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "sara-star-quant",
+      "repo": "presence",
+      "sha": "6953d89a97f7ab8d561b5f23a3f0a59981c12f51",
+      "branch": "main",
+      "stars": 9,
+      "archived": false,
+      "diskKb": 1974,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "SawyerHood",
+      "repo": "dev-browser",
+      "sha": "520ba5cb4fa2856a501376cd8a62fe54a6576549",
+      "branch": "main",
+      "stars": 6764,
+      "archived": false,
+      "diskKb": 49831,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "Ventuss-OvO",
+      "repo": "cc-costline",
+      "sha": "e4ccadbb3388276d5416484231e0125138d24bcf",
+      "branch": "main",
+      "stars": 28,
+      "archived": false,
+      "diskKb": 495,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "costiash",
+      "repo": "claude-code-docs",
+      "sha": "3bb9db8d8882cb3dd7d6fff2ff67cb4bd135a7ca",
+      "branch": "main",
+      "stars": 59,
+      "archived": false,
+      "diskKb": 39461,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    },
+    {
+      "owner": "SergKam",
+      "repo": "FlyCrys",
+      "sha": "f156ecc2eb577ccb9fcf1c373424aa79e2d1e4ff",
+      "branch": "main",
+      "stars": 32,
+      "archived": false,
+      "diskKb": 6242,
+      "pool": "agent-config",
+      "how": "awesome-claude-code seeded-random"
+    }
+  ],
+  "excluded": [
+    {
+      "repo": "maxritter/claude-codepro",
+      "pool": "agent-config",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "rullerzhou-afk/clawd-on-desk",
+      "pool": "agent-config",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "backnotprop/plannotator",
+      "pool": "agent-config",
+      "reason": "larger than 250 MB on GitHub"
+    }
+  ]
+}

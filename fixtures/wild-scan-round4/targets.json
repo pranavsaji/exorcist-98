@@ -1,0 +1,1275 @@
+{
+  "title": "Exorcist 98 Field Report targets (fresh held-out set)",
+  "selectedOn": "2026-12-03",
+  "method": {
+    "summary": "Public GitHub repositories of MCP servers and agent configuration, drawn from public lists, pinned to the default-branch commit on the selection date.",
+    "sources": {
+      "awesomeMcp": {
+        "repo": "punkpeye/awesome-mcp-servers",
+        "sha": "9dbadb400a592289ec0f0dd97ee44632840c3c2b",
+        "path": "README.md",
+        "note": "GitHub repository links under \"## Server Implementations\" (everything after that heading)."
+      },
+      "awesomeClaudeCode": {
+        "repo": "hesreallyhim/awesome-claude-code",
+        "sha": "049f6c672df566513a40e1b0156a1f8dd7802d51",
+        "path": "README.md",
+        "note": "Every GitHub repository link (skills, hooks, CLAUDE.md collections, commands, configs)."
+      },
+      "mcpServersReadme": {
+        "repo": "modelcontextprotocol/servers",
+        "sha": "c799c8552b0f27b7a33a7b9233773da144dddcf5",
+        "path": "README.md",
+        "note": "Checked, not used: at this commit the README no longer carries the community or official-integrations lists (they moved to the MCP Registry)."
+      }
+    },
+    "topicSearch": {
+      "topics": [
+        "cursorrules",
+        "cursor-rules",
+        "claude-md",
+        "agents-md",
+        "kiro-steering",
+        "kiro",
+        "copilot-instructions",
+        "windsurf-rules"
+      ],
+      "query": "GitHub search API: topic:<t>, sorted by stars, first 30 results; the first N eligible are taken"
+    },
+    "plan": {
+      "mcpTop": 100,
+      "mcpTail": 0,
+      "topicTopEach": 0,
+      "accTop": 0,
+      "accTail": 0
+    },
+    "seededRandom": "Order candidates by sha256(\"round4:\" + lowercase owner/repo) and take the first eligible ones.",
+    "excludedAlways": "The 20 repositories in docs/BENCHMARK.md, forks, private, empty, missing, and repositories over 250 MB on GitHub.",
+    "excludedSets": [
+      "fixtures/wild-scan",
+      "fixtures/wild-scan-round2",
+      "fixtures/wild-scan-round4/excluded/field-round4-dev"
+    ],
+    "excludedFromEarlierSets": 511,
+    "order": "Pools are filled in the order listed in plan; a repository is taken once, by the first pool that reaches it."
+  },
+  "counts": {
+    "candidatesUnique": 5405,
+    "targets": 100,
+    "excluded": 22
+  },
+  "targets": [
+    {
+      "owner": "mutonby",
+      "repo": "openshorts",
+      "sha": "84046a7de6441f3cc8a056434d0e74dd13b87361",
+      "branch": "main",
+      "stars": 10195,
+      "archived": false,
+      "diskKb": 102225,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ffroliva",
+      "repo": "gflow-cli",
+      "sha": "dd0a62e9a5ea9e4fe323acf2787ea0dc70cb38b9",
+      "branch": "develop",
+      "stars": 1431,
+      "archived": false,
+      "diskKb": 26204,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "fastcrw",
+      "repo": "crw",
+      "sha": "da11e54df5143dc7b6c40b8c4d0b30cace526ed8",
+      "branch": "main",
+      "stars": 1343,
+      "archived": false,
+      "diskKb": 17636,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "BetterDB-inc",
+      "repo": "monitor",
+      "sha": "db2b99c024a28491f4ee132469b9c2e6c74b1ab8",
+      "branch": "master",
+      "stars": 1308,
+      "archived": false,
+      "diskKb": 22196,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ArcadeData",
+      "repo": "arcadedb",
+      "sha": "c77fef1ec19186058f3fe1759e456c7f646d5443",
+      "branch": "main",
+      "stars": 1275,
+      "archived": false,
+      "diskKb": 182205,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "Mibayy",
+      "repo": "token-savior",
+      "sha": "9d407c5827e7ad3ffdd76f2bd939ff972e2d2e12",
+      "branch": "main",
+      "stars": 1233,
+      "archived": false,
+      "diskKb": 10206,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "sipyourdrink-ltd",
+      "repo": "bernstein",
+      "sha": "9dfe6eaab1a9a28c2db521e206b097b9064ca88f",
+      "branch": "main",
+      "stars": 1226,
+      "archived": false,
+      "diskKb": 158826,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "Softeria",
+      "repo": "ms-365-mcp-server",
+      "sha": "a8e280d22b04347fbbb8456506ae48131a911e3b",
+      "branch": "main",
+      "stars": 1186,
+      "archived": false,
+      "diskKb": 4104,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "TencentCloudBase",
+      "repo": "CloudBase-AI-Toolkit",
+      "sha": "aeb71bc21e28f64801836a90a5eb847170f742bc",
+      "branch": "main",
+      "stars": 1176,
+      "archived": false,
+      "diskKb": 110435,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "jjsantos01",
+      "repo": "qgis_mcp",
+      "sha": "e37bf6f095e1658a8939cb7d8467c1e61d138bd2",
+      "branch": "main",
+      "stars": 1169,
+      "archived": false,
+      "diskKb": 153,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "SonicloudTech",
+      "repo": "mouse-mcp",
+      "sha": "279feeb486c40b6fa0fbfc1b816637f0a427c901",
+      "branch": "main",
+      "stars": 1163,
+      "archived": false,
+      "diskKb": 9522,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ATH-MaaS",
+      "repo": "Pixelle-MCP",
+      "sha": "b30e749655a91c5d8896f029ba83572aebf2d9a5",
+      "branch": "main",
+      "stars": 1135,
+      "archived": false,
+      "diskKb": 19795,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "safedep",
+      "repo": "vet",
+      "sha": "a3c7e529873e7d34b5ad123364aca1c244183533",
+      "branch": "v2",
+      "stars": 1126,
+      "archived": false,
+      "diskKb": 19534,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "rootSunc",
+      "repo": "CNEquity",
+      "sha": "325cd3e7a1bb3deb002e75b38467cd31c608b750",
+      "branch": "main",
+      "stars": 1120,
+      "archived": false,
+      "diskKb": 93704,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "diivi",
+      "repo": "aseprite-mcp",
+      "sha": "3c8b692e6a8096ff7f8b12c9374c961697060041",
+      "branch": "main",
+      "stars": 1094,
+      "archived": false,
+      "diskKb": 613,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "jae-jae",
+      "repo": "fetcher-mcp",
+      "sha": "ad93ea64a42adca5ab556bdf6a53e188b10ad6ec",
+      "branch": "main",
+      "stars": 1087,
+      "archived": false,
+      "diskKb": 424,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "childrentime",
+      "repo": "reactuse",
+      "sha": "46ea1ecacac890307915316ecd4f433353f16557",
+      "branch": "main",
+      "stars": 1071,
+      "archived": false,
+      "diskKb": 6755,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "opentabs-dev",
+      "repo": "opentabs",
+      "sha": "de9200b1231cae419d1a437e410114a9e2fe8eca",
+      "branch": "main",
+      "stars": 1037,
+      "archived": false,
+      "diskKb": 142571,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "chatmcp",
+      "repo": "mcp-server-chatsum",
+      "sha": "5bf9298aa095da8b4af277137f48cc468f736797",
+      "branch": "main",
+      "stars": 1026,
+      "archived": false,
+      "diskKb": 1720,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "xing5",
+      "repo": "mcp-google-sheets",
+      "sha": "b2f98244590f1d0982505f4faa908731278ea998",
+      "branch": "main",
+      "stars": 1024,
+      "archived": false,
+      "diskKb": 110,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "neo4j-contrib",
+      "repo": "mcp-neo4j",
+      "sha": "1c7ad0793b5f06b42b9c44f855c23eb2064c3bb7",
+      "branch": "main",
+      "stars": 994,
+      "archived": false,
+      "diskKb": 28082,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "Kentucky-ai",
+      "repo": "opentakeoff",
+      "sha": "e2b55754b668b7a561a8aa867b97d36c1362a3f9",
+      "branch": "main",
+      "stars": 985,
+      "archived": false,
+      "diskKb": 175785,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "getsentry",
+      "repo": "toolkit",
+      "sha": "eefee0c96de3367b987b0eef64db70ea09bd72d3",
+      "branch": "main",
+      "stars": 984,
+      "archived": false,
+      "diskKb": 67158,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "sbroenne",
+      "repo": "mcp-server-excel",
+      "sha": "074f465a3ee34eae95f14cf912e1c09b96af4d13",
+      "branch": "main",
+      "stars": 981,
+      "archived": false,
+      "diskKb": 35255,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "rohitg00",
+      "repo": "kubectl-mcp-server",
+      "sha": "a3fef9fe231024fe7bb218b75f11b43c43c6ee6a",
+      "branch": "main",
+      "stars": 974,
+      "archived": false,
+      "diskKb": 100261,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "JetBrains",
+      "repo": "mcp-jetbrains",
+      "sha": "c8c2b85bc6f029130542fdddc3daf066e404df41",
+      "branch": "main",
+      "stars": 962,
+      "archived": false,
+      "diskKb": 218,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "duriantaco",
+      "repo": "skylos",
+      "sha": "8ce660edc3db220f198f7f59d1c71b374d2fd1bf",
+      "branch": "main",
+      "stars": 960,
+      "archived": false,
+      "diskKb": 111992,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "LvcidPsyche",
+      "repo": "auto-browser",
+      "sha": "a926bf37789867f994c163a158a23490bcd0a795",
+      "branch": "main",
+      "stars": 927,
+      "archived": false,
+      "diskKb": 9002,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "CodeAbra",
+      "repo": "iai-personal-memory-engine",
+      "sha": "f3c2dd3c96f0a7a711c4ca04a68ff59ba894bb80",
+      "branch": "main",
+      "stars": 926,
+      "archived": false,
+      "diskKb": 46148,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "suekou",
+      "repo": "mcp-notion-server",
+      "sha": "efa09a200932ca62b6eda5aa194e654c80cef6d0",
+      "branch": "main",
+      "stars": 925,
+      "archived": false,
+      "diskKb": 835,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "tufantunc",
+      "repo": "ssh-mcp",
+      "sha": "cb45896f70aec1e2650dbd20915c82331426e3fe",
+      "branch": "main",
+      "stars": 922,
+      "archived": false,
+      "diskKb": 2395,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "karanb192",
+      "repo": "reddit-mcp-buddy",
+      "sha": "48ea55933011d93301dad09c86f2666c7f1102f7",
+      "branch": "main",
+      "stars": 920,
+      "archived": false,
+      "diskKb": 5436,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ClickHouse",
+      "repo": "mcp-clickhouse",
+      "sha": "f9539e82e9bcc4db1e79abf1a9dc78760ca7dc6e",
+      "branch": "main",
+      "stars": 919,
+      "archived": false,
+      "diskKb": 1997,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "janwilmake",
+      "repo": "openapi-mcp-server",
+      "sha": "7350f0c9c1892c4633e1846cdbb8de198975fec0",
+      "branch": "main",
+      "stars": 906,
+      "archived": false,
+      "diskKb": 1204,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "weibaohui",
+      "repo": "k8m",
+      "sha": "dc28dc723bb368587f4c9035548f5242e66d638f",
+      "branch": "main",
+      "stars": 898,
+      "archived": false,
+      "diskKb": 34431,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "utensils",
+      "repo": "mcp-nixos",
+      "sha": "2b0b86ceda72ec5c5d0d78ac3130ccf024f6a7ff",
+      "branch": "main",
+      "stars": 894,
+      "archived": false,
+      "diskKb": 2871,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "riponcm",
+      "repo": "projectmem",
+      "sha": "d0d6f29d26e580d39640ed6c82a88f61d99eb739",
+      "branch": "main",
+      "stars": 886,
+      "archived": false,
+      "diskKb": 3673,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ariadng",
+      "repo": "metatrader-mcp-server",
+      "sha": "bd2ff591e32cb492fafefe74221d502dd78b71ef",
+      "branch": "main",
+      "stars": 864,
+      "archived": false,
+      "diskKb": 1944,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "HelpCode-ai",
+      "repo": "anythingmcp",
+      "sha": "d96d908c78970df81ccd75d136667b4a7367cb0a",
+      "branch": "main",
+      "stars": 852,
+      "archived": false,
+      "diskKb": 100683,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "kontext-security",
+      "repo": "browser-use-mcp-server",
+      "sha": "a9864a400979e6e80fac9bff3e38adf3fa4e64cb",
+      "branch": "main",
+      "stars": 849,
+      "archived": false,
+      "diskKb": 272,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ronak-create",
+      "repo": "FableCut",
+      "sha": "6952ed4706d88e407c36754c72eebac71f8cf818",
+      "branch": "main",
+      "stars": 841,
+      "archived": false,
+      "diskKb": 40375,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "alexander-zuev",
+      "repo": "supabase-mcp-server",
+      "sha": "bca07008fe46cae791221c2ee30df034c963ec56",
+      "branch": "main",
+      "stars": 837,
+      "archived": false,
+      "diskKb": 2706,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "vercel",
+      "repo": "next-devtools-mcp",
+      "sha": "1b212fcfcdcbe258fde6a1111ae75a3d522692bf",
+      "branch": "main",
+      "stars": 836,
+      "archived": false,
+      "diskKb": 703,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "mnemox-ai",
+      "repo": "idea-reality-mcp",
+      "sha": "83281b4cf7b66da8e80ad6e2527a154cefdaa480",
+      "branch": "main",
+      "stars": 835,
+      "archived": false,
+      "diskKb": 2801,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "zcaceres",
+      "repo": "fetch-mcp",
+      "sha": "7779cf89ff8fe13e5df1b2380df465ee0ac4234c",
+      "branch": "main",
+      "stars": 835,
+      "archived": false,
+      "diskKb": 2213,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "symgraph",
+      "repo": "GhidrAssistMCP",
+      "sha": "9c8d8256e3f99e0aae8067a4f09eec40838d0a4d",
+      "branch": "master",
+      "stars": 823,
+      "archived": false,
+      "diskKb": 1127,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "chenxiachan",
+      "repo": "thoughtdag",
+      "sha": "73dbcc42bf8aafc3ab13514ceffef53ad73fb738",
+      "branch": "main",
+      "stars": 821,
+      "archived": false,
+      "diskKb": 195092,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "line",
+      "repo": "line-bot-mcp-server",
+      "sha": "3a0a0781169dab15df300977ec656682512a1821",
+      "branch": "main",
+      "stars": 809,
+      "archived": false,
+      "diskKb": 2447,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "MigoXLab",
+      "repo": "dingo",
+      "sha": "d0b392960b8e413ef9794cb9457a280b1bf43fa7",
+      "branch": "main",
+      "stars": 771,
+      "archived": false,
+      "diskKb": 63019,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ckreiling",
+      "repo": "mcp-server-docker",
+      "sha": "57a7df208fdc2362505835f670e53c66f3717c48",
+      "branch": "main",
+      "stars": 762,
+      "archived": false,
+      "diskKb": 147,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "agentic-box",
+      "repo": "memora",
+      "sha": "442ca1b4ef494c256917ecd052dedb872710e84a",
+      "branch": "main",
+      "stars": 752,
+      "archived": false,
+      "diskKb": 108551,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "eat-pray-ai",
+      "repo": "yutu",
+      "sha": "f3f5fcfb8194e17e0c6c96cd9957a975f0cbd0ca",
+      "branch": "main",
+      "stars": 741,
+      "archived": false,
+      "diskKb": 9354,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "zinja-coder",
+      "repo": "apktool-mcp-server",
+      "sha": "12bb33134af905923a0a58643dcc35fd694ad6f6",
+      "branch": "master",
+      "stars": 720,
+      "archived": false,
+      "diskKb": 6216,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "mark3labs",
+      "repo": "mcp-filesystem-server",
+      "sha": "ba3f07f22c309d932fa9b1cebe1eb7c55fcbb83b",
+      "branch": "main",
+      "stars": 699,
+      "archived": false,
+      "diskKb": 90,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "genomoncology",
+      "repo": "biomcp",
+      "sha": "561d3fe06d9dff5485f13a82a4108371f6fdfe88",
+      "branch": "main",
+      "stars": 689,
+      "archived": false,
+      "diskKb": 57229,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "rusiaaman",
+      "repo": "wcgw",
+      "sha": "339201affd179795139590351e0eb25f910d6306",
+      "branch": "main",
+      "stars": 678,
+      "archived": true,
+      "diskKb": 2524,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "planetscale",
+      "repo": "cli",
+      "sha": "6584f46570b419dfadf57e20ffcdf0293615a89a",
+      "branch": "main",
+      "stars": 675,
+      "archived": false,
+      "diskKb": 47291,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "joaoh82",
+      "repo": "rustunnel",
+      "sha": "f5b213c5231a987ba5aaa6a26f39e6a124150a6b",
+      "branch": "main",
+      "stars": 668,
+      "archived": false,
+      "diskKb": 10151,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "neondatabase",
+      "repo": "mcp-server-neon",
+      "sha": "ce7d649a30682c59e38761118827ef5e214170c2",
+      "branch": "main",
+      "stars": 667,
+      "archived": false,
+      "diskKb": 24916,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "abhiemj",
+      "repo": "manim-mcp-server",
+      "sha": "da23214426a56ce3ba4da39b0718d64cf97cd23c",
+      "branch": "main",
+      "stars": 665,
+      "archived": false,
+      "diskKb": 358,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "samvallad33",
+      "repo": "vestige",
+      "sha": "b43eef4cceb89401a2c4b75c0197a4c5543ea1c8",
+      "branch": "main",
+      "stars": 665,
+      "archived": false,
+      "diskKb": 169106,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "hustcc",
+      "repo": "mcp-mermaid",
+      "sha": "13497062a98061295ed2f7546612bd6d235219eb",
+      "branch": "main",
+      "stars": 652,
+      "archived": false,
+      "diskKb": 60,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "redis",
+      "repo": "mcp-redis",
+      "sha": "75fd57c0df9125fedcc44e80b44894efc5bbc329",
+      "branch": "main",
+      "stars": 649,
+      "archived": false,
+      "diskKb": 1702,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "youichi-uda",
+      "repo": "godot-mcp-pro",
+      "sha": "52852314debf5e21e3eec0d938e61007e0b51be5",
+      "branch": "master",
+      "stars": 649,
+      "archived": false,
+      "diskKb": 1693,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "SaseQ",
+      "repo": "discord-mcp",
+      "sha": "e134c03714cfadf786b686e3045b92537042a240",
+      "branch": "main",
+      "stars": 632,
+      "archived": false,
+      "diskKb": 207,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "dbt-labs",
+      "repo": "dbt-mcp",
+      "sha": "7c7e29ea4b08699d7dbb85bc204b414b6438b1ba",
+      "branch": "main",
+      "stars": 626,
+      "archived": false,
+      "diskKb": 8503,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "dannote",
+      "repo": "figma-use",
+      "sha": "7bfa9ba3ea7c56c5c8ca6cd5085c6e56a0735027",
+      "branch": "master",
+      "stars": 615,
+      "archived": false,
+      "diskKb": 1012,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "kimtaeyoon83",
+      "repo": "mcp-server-youtube-transcript",
+      "sha": "bd3437acd016a50e07dea20a0abe68f59c39c3b7",
+      "branch": "main",
+      "stars": 610,
+      "archived": false,
+      "diskKb": 82,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "chroma-core",
+      "repo": "chroma-mcp",
+      "sha": "98ff67589bdcc31b730a5415ff9529433f949077",
+      "branch": "main",
+      "stars": 604,
+      "archived": false,
+      "diskKb": 276,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ooples",
+      "repo": "token-optimizer-mcp",
+      "sha": "d5c0af550767431947c0cab3c2f3df848d5b5f5a",
+      "branch": "master",
+      "stars": 599,
+      "archived": false,
+      "diskKb": 27512,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "etsd-tech",
+      "repo": "mcp-pointer",
+      "sha": "59601d17ed63176e994f82d20558c386272cad4f",
+      "branch": "main",
+      "stars": 598,
+      "archived": false,
+      "diskKb": 474,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ankimcp",
+      "repo": "anki-mcp-server",
+      "sha": "cba16a6dccbc31647d21f765d7da4480be242f32",
+      "branch": "main",
+      "stars": 590,
+      "archived": false,
+      "diskKb": 4294,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "vivekVells",
+      "repo": "mcp-pandoc",
+      "sha": "7df0519cd7d976d7c3be978852f6178da5a37035",
+      "branch": "main",
+      "stars": 586,
+      "archived": false,
+      "diskKb": 2010,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "kagisearch",
+      "repo": "kagimcp",
+      "sha": "4345fc8d8870fd8f0772417f2ebe319c0a818e5b",
+      "branch": "main",
+      "stars": 582,
+      "archived": false,
+      "diskKb": 284,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "ferrislucas",
+      "repo": "iterm-mcp",
+      "sha": "936182b2bbcdada70cf93d0284a48ab227d06a02",
+      "branch": "main",
+      "stars": 575,
+      "archived": false,
+      "diskKb": 1296,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "joinly-ai",
+      "repo": "joinly",
+      "sha": "4ea1259de329aa6965d9fdb806db64a7cdeeb683",
+      "branch": "main",
+      "stars": 574,
+      "archived": false,
+      "diskKb": 1630,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "tevonsb",
+      "repo": "homeassistant-mcp",
+      "sha": "da5c30bc5ef83a7dd96fd1ef8122f0b2f3b8c94b",
+      "branch": "main",
+      "stars": 573,
+      "archived": false,
+      "diskKb": 221,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "openbnb-org",
+      "repo": "mcp-server-airbnb",
+      "sha": "d5a8f18f5978b0a33dea4b3ec130c389bad845cc",
+      "branch": "main",
+      "stars": 569,
+      "archived": false,
+      "diskKb": 55,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "Ikalus1988",
+      "repo": "MisakaNet",
+      "sha": "41f8843c181dfd428a1e6e47e17834d9bb4c2ad9",
+      "branch": "main",
+      "stars": 568,
+      "archived": false,
+      "diskKb": 85350,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "bvisible",
+      "repo": "mcp-ssh-manager",
+      "sha": "8d20f27f724c4acb1c71ba6b8ed36b5f3ad577d5",
+      "branch": "main",
+      "stars": 559,
+      "archived": false,
+      "diskKb": 19915,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "anaisbetts",
+      "repo": "mcp-youtube",
+      "sha": "acb39be2c04cf61787483cf9acf73dd14292a515",
+      "branch": "main",
+      "stars": 555,
+      "archived": false,
+      "diskKb": 132,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "centralmind",
+      "repo": "gateway",
+      "sha": "82eaeff6f61493731907d96795d18c4751f2d996",
+      "branch": "main",
+      "stars": 550,
+      "archived": false,
+      "diskKb": 94581,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "google",
+      "repo": "three-live",
+      "sha": "c6049db86468198c310462e908926173cc070be6",
+      "branch": "main",
+      "stars": 548,
+      "archived": false,
+      "diskKb": 15855,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "subnetmarco",
+      "repo": "pgmcp",
+      "sha": "53681ab9b83ba01a2cc1744597f86b2be093d13b",
+      "branch": "main",
+      "stars": 544,
+      "archived": false,
+      "diskKb": 97,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "1mcp-app",
+      "repo": "agent",
+      "sha": "7c44582078f65caf16a160c3b56a4f0959b5245c",
+      "branch": "main",
+      "stars": 543,
+      "archived": false,
+      "diskKb": 12977,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "reading-plus-ai",
+      "repo": "mcp-server-data-exploration",
+      "sha": "0cd67660c2591f05fe8dfe5bf93c9d5b66c5b95d",
+      "branch": "main",
+      "stars": 543,
+      "archived": false,
+      "diskKb": 45,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "Muvon",
+      "repo": "octocode",
+      "sha": "02bf4329601f36d33c8e17974428e5f38e28b235",
+      "branch": "master",
+      "stars": 531,
+      "archived": false,
+      "diskKb": 5200,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "emirmrkaljevic",
+      "repo": "usb-rea",
+      "sha": "27bcf37aa8c7d54d7a0fb849cb97f13d7b143e31",
+      "branch": "main",
+      "stars": 528,
+      "archived": false,
+      "diskKb": 1365,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "marcelmarais",
+      "repo": "spotify-mcp-server",
+      "sha": "8c772fe5628bb63df41ed1358f6d84d20422e49a",
+      "branch": "main",
+      "stars": 528,
+      "archived": false,
+      "diskKb": 223,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "pab1it0",
+      "repo": "prometheus-mcp-server",
+      "sha": "3075d504c5439bcd0e419d5e420a0f494c1d0dc2",
+      "branch": "main",
+      "stars": 527,
+      "archived": false,
+      "diskKb": 1075,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "emiliaprotocol",
+      "repo": "emilia-protocol",
+      "sha": "611483bcca01da8c127dc5c9db588c67db11db51",
+      "branch": "main",
+      "stars": 521,
+      "archived": false,
+      "diskKb": 161531,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "jasonjmcghee",
+      "repo": "claude-debugs-for-you",
+      "sha": "4ec030afbede9b1922b50687326b4a4c9fec49d3",
+      "branch": "main",
+      "stars": 517,
+      "archived": false,
+      "diskKb": 230,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "r-huijts",
+      "repo": "strava-mcp",
+      "sha": "ac43cc7b0aad2f218b9c42bd639aee696dbee531",
+      "branch": "main",
+      "stars": 509,
+      "archived": false,
+      "diskKb": 171,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "TheLunarCompany",
+      "repo": "lunar",
+      "sha": "4fd36309ec7fd84f01612c803655db339482fcb8",
+      "branch": "main",
+      "stars": 509,
+      "archived": false,
+      "diskKb": 28317,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "PV-Bhat",
+      "repo": "vibe-check-mcp-server",
+      "sha": "ed8452f2d626011526b0c62f7be7d0a6f67794c1",
+      "branch": "main",
+      "stars": 507,
+      "archived": false,
+      "diskKb": 3551,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "cablate",
+      "repo": "mcp-google-map",
+      "sha": "47248eadd98c70daea4a2cbbe6493ecc41ebe2c8",
+      "branch": "main",
+      "stars": 506,
+      "archived": false,
+      "diskKb": 26604,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "QuantGeekDev",
+      "repo": "docker-mcp",
+      "sha": "6dada7feb35543c0d335b84a02559b5d55fe4b85",
+      "branch": "main",
+      "stars": 506,
+      "archived": false,
+      "diskKb": 47,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "wenlan-app",
+      "repo": "wenlan",
+      "sha": "4b3215fe40f80e82aa4cf9f21bf709f73336c0fa",
+      "branch": "main",
+      "stars": 502,
+      "archived": false,
+      "diskKb": 229359,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "TeleAI-UAGI",
+      "repo": "telemem",
+      "sha": "2e98bddfa4baaba220936fc1053740b6568dc30e",
+      "branch": "main",
+      "stars": 496,
+      "archived": false,
+      "diskKb": 110098,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    },
+    {
+      "owner": "juyterman1000",
+      "repo": "entroly",
+      "sha": "9ada89153cd38f3d865e81199fca2ba31a9d997f",
+      "branch": "main",
+      "stars": 491,
+      "archived": false,
+      "diskKb": 66006,
+      "pool": "mcp-server",
+      "how": "most-starred"
+    }
+  ],
+  "excluded": [
+    {
+      "repo": "storybookjs/storybook",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "netdata/netdata",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "vectorize-io/hindsight",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "DeusData/codebase-memory-mcp",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "PostHog/posthog",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "topoteretes/cognee",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "mediar-ai/screenpipe",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "googleapis/genai-toolbox",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "nhost/nhost",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "getopenscreen/openscreen",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "wiltodelta/remove-ai-watermarks",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "bram2w/baserow",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "callstackincubator/agent-device",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "IvanMurzak/Unity-MCP",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "microsoft/mcp",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "mckinsey/vizro",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "stack-chan/stack-chan",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "patrickchugh/terravision",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "bgauryy/octocode-mcp",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "20000419/fauxnix",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "aymericzip/intlayer",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    },
+    {
+      "repo": "openaccountants/openaccountants",
+      "pool": "mcp-server",
+      "reason": "larger than 250 MB on GitHub"
+    }
+  ]
+}
