@@ -33,7 +33,8 @@ describe('WF-2 the exorcist-cleaner agent', () => {
   it('WF-2.1 tools are read, write and the three exorcist tools, and nothing that runs a command', () => {
     const a = committedAgent();
     expect(a.name).toBe('exorcist-cleaner');
-    expect([...a.tools].sort()).toEqual(['@exorcist/explain_finding', '@exorcist/quarantine', '@exorcist/scan_repo', 'read', 'write']);
+    // No quarantine (security review of m22): it moves files.
+    expect([...a.tools].sort()).toEqual(['@exorcist/explain_finding', '@exorcist/scan_repo', 'read', 'write']);
     expect(a.tools.some((t) => /shell|bash|execute|web/i.test(t))).toBe(false);
     expect(a.includeMcpJson).toBe(false);
   });
@@ -57,6 +58,11 @@ describe('WF-2 the exorcist-cleaner agent', () => {
     for (const r of allow) for (const p of protectedPaths) expect(r.exclude ?? [], p).toContain(p);
   });
 
+  it('WF-2.2c CI workflows, git hooks and other agents\' settings cannot be written (security review of m22)', () => {
+    const deny = rulesOf(committedAgent(), 'fs_write', 'deny').flatMap((r) => r.match);
+    for (const p of ['.github/**', '**/.github/**', '.husky/**', '.vscode/**', '.claude/**', '.cursor/**', '.mcp.json', '**/.mcp.json']) expect(deny, p).toContain(p);
+  });
+
   it('WF-2.2b steering files may be cleaned: no write rule denies .kiro/steering', () => {
     const deny = rulesOf(committedAgent(), 'fs_write', 'deny').flatMap((r) => r.match);
     expect(deny.some((p) => p === '.kiro/**' || p.includes('steering'))).toBe(false);
@@ -68,7 +74,7 @@ describe('WF-2 the exorcist-cleaner agent', () => {
     const matches = reads.flatMap((r) => r.match);
     for (const p of ['.env', '.env.*', '.exorcist/**', '.kiro/settings/**']) expect(matches, p).toContain(p);
     const exorcistRule = reads.find((r) => r.match.includes('.exorcist/**'));
-    expect(exorcistRule?.exclude).toEqual(['.exorcist/verdict.json']);
+    expect(exorcistRule?.exclude).toEqual(['.exorcist/verdict.json', '.exorcist/verdict/**']);
   });
 
   it('WF-2.4 the prompt states the rules', () => {
@@ -117,7 +123,8 @@ describe('WF-3 the exorcise workflow', () => {
 
   it('WF-3.3 stops when the verdict the scan tool writes says CLEAN', () => {
     const r = (wf()['steps'] as Step[])[0] as Step;
-    expect(r['stopCondition']).toEqual({ fileCheck: { path: '.exorcist/verdict.json', jsonPath: '$.status', value: 'CLEAN' } });
+    // The target's own verdict, so a CLEAN scan of another folder cannot end the loop (security review of m22).
+    expect(r['stopCondition']).toEqual({ fileCheck: { path: '.exorcist/verdict/{{path}}/verdict.json', jsonPath: '$.status', value: 'CLEAN' } });
   });
 
   it('WF-3.4 the inner step names the cleaner agent, which exists, and a prompt with {{path}}', () => {

@@ -7,7 +7,7 @@ import { loadDefinitions, plainFor, plural, redactFinding, scanRepo, scanText } 
 import type { Finding, VirusDefinition } from '@exorcist-98/core';
 import { isWrapped, quarantineServer } from '@exorcist-98/shield';
 import type { McpConfig } from '@exorcist-98/shield';
-import { buildVerdict, writeVerdict } from './verdict.js';
+import { buildVerdict, clearFolderVerdict, writeVerdict } from './verdict.js';
 
 export type ToolText = { text: string; isError?: boolean };
 export type Ctx = {
@@ -265,10 +265,14 @@ export async function scanRepoTool(ctx: Ctx, a: { path: string; maxFindings?: nu
   const none = noProjectError(ctx, a.path, inside);
   if (none) return err(none);
   if (!inside.ok) return err(inside.error);
+  const isFile = statSync(inside.path).isFile();
+  const rel = relative(inside.base, inside.path) || '.';
+  // WF-1 (security review): a folder's old verdict goes first, before anything that can fail, so a scan that
+  // fails leaves no CLEAN behind.
+  if (!isFile) clearFolderVerdict(inside.base, rel);
   const defs = await loadDefs(ctx);
   if (!defs.ok) return err(defs.error);
 
-  const isFile = statSync(inside.path).isFile();
   const root = isFile ? dirname(inside.path) : inside.path;
   const only = isFile ? basename(inside.path) : null;
   const findings: Finding[] = [];
@@ -280,8 +284,8 @@ export async function scanRepoTool(ctx: Ctx, a: { path: string; maxFindings?: nu
   const limit = Math.min(Math.max(a.maxFindings ?? 25, 1), 100);
   const quotes = quotesWanted(ctx, a.includeQuotes);
   // WF-1: the verdict is the tool's, never the agent's. A failed write never hides the scan result.
-  const verdict = buildVerdict(findings, relative(inside.base, inside.path) || '.', ctx.version ?? 'unknown', new Date());
-  const problem = writeVerdict(inside.base, verdict);
+  const verdict = buildVerdict(findings, rel, ctx.version ?? 'unknown', new Date());
+  const problem = writeVerdict(inside.base, verdict, { folder: !isFile });
   const note = problem === null ? '' : `The verdict could not be written (${problem}), so a workflow cannot read this result from .exorcist/verdict.json.`;
   return { text: [summary(findings, files), quotes ? UNTRUSTED : '', describe(findings, limit, quotes), note].filter(Boolean).join('\n') };
 }

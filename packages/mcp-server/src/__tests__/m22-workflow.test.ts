@@ -6,7 +6,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildVerdict } from '../verdict.js';
+import { buildVerdict, folderVerdictRel } from '../verdict.js';
 import { scanRepoTool } from '../tools.js';
 import type { Ctx } from '../tools.js';
 
@@ -124,5 +124,58 @@ describe('WF-1 the scan verdict file', () => {
     const r = await scanRepoTool(ctxFor(d), { path: 'does-not-exist' });
     expect(r.isError).toBe(true);
     expect(existsSync(join(d, '.exorcist/verdict.json'))).toBe(false);
+  });
+});
+
+describe('WF-1 per-folder verdicts (security review of m22)', () => {
+  const folderVerdict = (root: string, rel: string): Record<string, unknown> | null => {
+    const p = join(root, folderVerdictRel(rel));
+    return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>) : null;
+  };
+  it('WF-1.6 each folder gets its own verdict; a clean folder does not mark an infected one clean', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    cpSync(DEMO, join(d, 'bad'), { recursive: true });
+    mkdirSync(join(d, 'good'));
+    writeFileSync(join(d, 'good', 'README.md'), '# fine\n');
+    await scanRepoTool(ctxFor(d), { path: 'bad' });
+    await scanRepoTool(ctxFor(d), { path: 'good' });
+    expect(folderVerdict(d, 'bad')?.['status']).toBe('INFECTED');
+    expect(folderVerdict(d, 'good')?.['status']).toBe('CLEAN');
+    expect(verdictOf(d)['path']).toBe('good');
+    expect(folderVerdictRel('.')).toBe('.exorcist/verdict/verdict.json');
+    expect(folderVerdictRel('a/b/')).toBe('.exorcist/verdict/a/b/verdict.json');
+  });
+  it('WF-1.7 scanning one file never writes a folder verdict', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    writeFileSync(join(d, 'README.md'), '# fine\n');
+    await scanRepoTool(ctxFor(d), { path: 'README.md' });
+    expect(existsSync(join(d, '.exorcist/verdict'))).toBe(false);
+    expect(verdictOf(d)['status']).toBe('CLEAN');
+  });
+  it('WF-1.8 an old CLEAN of the folder is deleted before the next scan, so a scan that fails leaves none', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    mkdirSync(join(d, 'app'));
+    writeFileSync(join(d, 'app', 'README.md'), '# fine\n');
+    await scanRepoTool(ctxFor(d), { path: 'app' });
+    expect(folderVerdict(d, 'app')?.['status']).toBe('CLEAN');
+    const bad: Ctx = { ...ctxFor(d), definitionsDir: join(d, 'no-such-definitions') };
+    const r = await scanRepoTool(bad, { path: 'app' });
+    expect(r.isError).toBe(true);
+    expect(folderVerdict(d, 'app')).toBeNull();
+  });
+  it('WF-1.9 a symlinked folder inside .exorcist/verdict is refused and not written through', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    const elsewhere = tmp();
+    mkdirSync(join(d, 'app'));
+    writeFileSync(join(d, 'app', 'README.md'), '# fine\n');
+    mkdirSync(join(d, '.exorcist', 'verdict'), { recursive: true });
+    symlinkSync(elsewhere, join(d, '.exorcist', 'verdict', 'app'));
+    const r = await scanRepoTool(ctxFor(d), { path: 'app' });
+    expect(r.text).toContain('symbolic link');
+    expect(existsSync(join(elsewhere, 'verdict.json'))).toBe(false);
   });
 });

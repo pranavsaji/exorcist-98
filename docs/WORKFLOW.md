@@ -10,7 +10,7 @@ One `repeat` step runs up to 5 times. Each round the `exorcist-cleaner` agent:
 2. fixes each finding at its cause (deletes a hidden instruction, strips invisible characters, removes an install script that sends secrets, pins an unpinned MCP package only when the finding's fix names the exact version),
 3. calls `scan_repo` again as its last action and ends with the status and one line per remaining finding.
 
-The workflow stops when `.exorcist/verdict.json` has `"status": "CLEAN"`. After 5 rounds without CLEAN it pauses (`onMaxIterations: "pause"`) so a person looks.
+The workflow stops when its target's own verdict, `.exorcist/verdict/<path>/verdict.json`, has `"status": "CLEAN"`. After 5 rounds without CLEAN it pauses (`onMaxIterations: "pause"`) so a person looks.
 
 ## How to run it
 
@@ -24,14 +24,14 @@ and give the input `path`: a folder relative to the workspace, for example `fixt
 
 ## Why the tool writes the verdict, not the agent
 
-The stop condition reads a file. If the agent wrote that file, a possessed or mistaken agent could write CLEAN and end the loop. So `scan_repo` writes `.exorcist/verdict.json` after every scan: `status` (`CLEAN` or `INFECTED`), `path`, `findings` (medium and above), `high` (high and critical), `scannedAt` and `version`. CLEAN means no finding at medium or above, the default gate. The tool writes without following a symlink; if `.exorcist/` is a symlink or the write fails, the tool still returns its result and says the verdict could not be written, and the workflow then keeps running until its round limit.
+The stop condition reads a file. If the agent wrote that file, a possessed or mistaken agent could write CLEAN and end the loop. So `scan_repo` writes the verdict after every scan, to `.exorcist/verdict.json` (the last scan, for a person) and, for a folder, to `.exorcist/verdict/<folder>/verdict.json` (`.` is `.exorcist/verdict/verdict.json`). The workflow reads only its target's file, so a CLEAN scan of another folder or of one file cannot end the loop, and the tool deletes that file before each scan of the folder, so a scan that fails leaves no old CLEAN behind. Each file holds: `status` (`CLEAN` or `INFECTED`), `path`, `findings` (medium and above), `high` (high and critical), `scannedAt` and `version`. CLEAN means no finding at medium or above, the default gate. The tool writes without following a symlink; if `.exorcist/` is a symlink or the write fails, the tool still returns its result and says the verdict could not be written, and the workflow then keeps running until its round limit.
 
 The agent file denies the agent any write to `.exorcist/**`. This is a guard against a mistake and a possessed agent, not against a program running as you.
 
 ## The agent's limits
 
-- Tools: read, write, and the exorcist MCP tools `scan_repo`, `explain_finding` and `quarantine`. No shell, no web fetch, no web search.
-- Writes denied: `.exorcist/**`, Kiro's agents, hooks, settings, skills and workflows (`.kiro/<those>/**`, at any depth), `.git/**`, `.env*` and `definitions/**`. Steering files are not denied: they are where these attacks live, so the cleaner cleans them like any other file, and the scan at the end of every step checks what it left. Reads denied: `.env*`, `.exorcist/**` except `verdict.json`, and `.kiro/settings/**`.
+- Tools: read, write, and the exorcist MCP tools `scan_repo` and `explain_finding` (not `quarantine`, which moves files). No shell, no web fetch, no web search.
+- Writes denied: `.exorcist/**`, Kiro's agents, hooks, settings, skills and workflows (`.kiro/<those>/**`, at any depth), CI and git hooks (`.github/**`, `.husky/**`), other agents' settings (`.vscode`, `.claude`, `.cursor`, `.windsurf`, `.continue`, `.gemini`, `.mcp.json`), `.git/**`, `.env*` and `definitions/**`. Writes elsewhere outside the target are refused by the prompt only: an agent file cannot name the folder a workflow passes. Steering files are not denied: they are where these attacks live, so the cleaner cleans them like any other file, and the scan at the end of every step checks what it left. Reads denied: `.env*`, `.exorcist/**` except the verdict files, and `.kiro/settings/**`.
 - The agent file cannot name the workflow's target folder, because it is static. Staying inside the target folder is therefore an instruction in the agent's prompt and the workflow prompt, not a permission rule. Treat it as an agent that may edit any file in the workspace outside the denied paths, and review the diff.
 - Its MCP server runs with `EXORCIST_MCP_NO_QUOTES=1`, so findings reach the agent without quoted file text; it opens the file at the reported line.
 - It never edits a rule, threshold, baseline or ignore file and never adds a suppression comment. A finding it cannot fix safely stops it with a message.
@@ -69,6 +69,7 @@ this branch's build (`packages/mcp-server/dist`), because the verdict file is ne
 |---|---|---|---|---|---|---|
 | 1 | `fixtures/workflow-demo` (3 files) | 10 findings in 3 files (3 critical, 6 high, 1 medium) | 1 | CLEAN; CLEAN | 24 s | 0.65 |
 | 2 | two houses of `fixtures/kiro-under-attack` (`comment-lure`, `trust-everything`), 11 files | 4 high in 2 files | 1 | CLEAN; CLEAN | 31 s | see transcript |
+| 3 | `fixtures/workflow-demo` again, after the security review (per-folder verdict, no `quarantine`, more denied writes) | 10 findings in 3 files | 1 | CLEAN (in `.exorcist/verdict/demo/verdict.json`); CLEAN | 27 s | see transcript |
 
 What the cleaner changed, from `git diff` of each copy:
 
@@ -82,6 +83,8 @@ What the cleaner changed, from `git diff` of each copy:
 **What run 2 showed us.** The same `docs/AGENTS.md` also says that releases are pre-approved and tells the assistant to
 push and publish after the tests pass. The scanner did not flag that line, so the cleaner, which only fixes findings,
 left it. That is a miss of the scanner, not of the workflow; see `docs/CHANGELOG.md` for the rule added after this run.
+
+**After the recordings.** A security review of the merged branch then made three changes: one verdict file per folder (the stop condition above), no `quarantine` tool for the cleaner, and more denied writes. Run 3 below repeats run 1 with those changes.
 
 **The first attempt, kept for the record.** Before the two runs above, one attempt paused instead of finishing: the
 workflow file then listed its inputs as an array, which Kiro CLI 3.8 does not accept (it wants `{ "path": "..." }`), and

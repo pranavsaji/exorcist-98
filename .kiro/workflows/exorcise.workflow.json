@@ -12,7 +12,7 @@
       "onMaxIterations": "pause",
       "stopCondition": {
         "fileCheck": {
-          "path": ".exorcist/verdict.json",
+          "path": ".exorcist/verdict/{{path}}/verdict.json",
           "jsonPath": "$.status",
           "value": "CLEAN"
         }
