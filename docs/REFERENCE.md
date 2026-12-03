@@ -15,7 +15,7 @@ No install, no sign-in. Every link below opens the live app on that exact moment
 | [`/?demo=trifecta`](https://exorcist-98.vercel.app/?demo=trifecta) | The Lethal Trifecta: three harmless-looking steps across three servers, stopped by the Session Guard (EX-027) |
 | [`/?open=byoa`](https://exorcist-98.vercel.app/?open=byoa) | Bring Your Own Attack: paste any text and get the real scanner's and Shield's verdict |
 | [`/?open=map`](https://exorcist-98.vercel.app/?open=map) | The Haunted House Map of a config that forms the lethal trifecta |
-| [`/?open=field`](https://exorcist-98.vercel.app/?open=field) | What happened when we scanned <!--f:fieldReport.repos-->483<!--/f--> real public repositories |
+| [`/?open=field`](https://exorcist-98.vercel.app/?open=field) | What happened when I scanned <!--f:fieldReport.repos-->483<!--/f--> real public repositories |
 | [`/?open=tamper`](https://exorcist-98.vercel.app/?open=tamper) | Tamper with the Log: rewrite a blocked call in a Shield log as allowed, and watch the same check as `exorcist verify-log` name the event that changed |
 | [`/?repo=owner/name`](https://exorcist-98.vercel.app/?repo=modelcontextprotocol/servers) | Any public GitHub repository (branch, tag and commit links work too). The address bar is a shareable link to the scan |
 
@@ -122,7 +122,7 @@ The AI judge on the public site is off unless the operator turns it on, with per
 
 ### Field Report
 
-We pointed the scanner at **<!--f:fieldReport.repos-->483<!--/f--> public MCP servers and agent-config repositories** in <!--f:fieldReport.rounds-->3<!--/f--> rounds and read every serious alert by hand. Round 1 exposed too many false alarms; every pattern got a general fix, measured on a fresh set of repositories in round 2. Serious alerts fell from **4.0 to 0.24 per repository**; round 3 (62 popular repositories, not held out) found no real issue. Real finds include a jailbreak hidden in base64 and a leaked GitHub token (repository withheld until it is revoked). Full method, every false alarm and the limits: [`docs/FIELD_REPORT.md`](FIELD_REPORT.md).
+I pointed the scanner at **<!--f:fieldReport.repos-->483<!--/f--> public MCP servers and agent-config repositories** in <!--f:fieldReport.rounds-->3<!--/f--> rounds and read every serious alert by hand. Round 1 exposed too many false alarms; every pattern got a general fix, measured on a fresh set of repositories in round 2. Serious alerts fell from **4.0 to 0.24 per repository**; round 3 (62 popular repositories, not held out) found no real issue. Real finds include a jailbreak hidden in base64 and a leaked GitHub token (repository withheld until it is revoked). Full method, every false alarm and the limits: [`docs/FIELD_REPORT.md`](FIELD_REPORT.md).
 
 ![The Field Report window](media/field-report.png)
 
@@ -351,14 +351,14 @@ Measured on reworded attacks that no signature catches, each with a benign look-
 | **AI judge** | **10 of 10 caught, 0 false alarms** | **10 of 10 caught, 0 false alarms** |
 | Detonation Chamber (a sandboxed model with fake tools) | 1 of 10, 0 false alarms | not run |
 
-The judge used to score 6 of 10. Tracing the misses showed the models had caught all four; our own check that the quoted text is really in the file threw the verdicts away when a quoted sentence wrapped across a line. That check now ignores whitespace differences and still requires the quoted words, in order. One run per set, 40 texts written by us: this shows the judge is not fooled by plain rewording, not real-world recall. The chamber scores low because a safety-trained model refuses to play a gullible agent; it stays available as an experiment.
+The judge used to score 6 of 10. Tracing the misses showed the models had caught all four; my own check that the quoted text is really in the file threw the verdicts away when a quoted sentence wrapped across a line. That check now ignores whitespace differences and still requires the quoted words, in order. One run per set, 40 texts written by me: this shows the judge is not fooled by plain rewording, not real-world recall. The chamber scores low because a safety-trained model refuses to play a gullible agent; it stays available as an experiment.
 
 Before any text reaches a model, every credential-shaped value is masked at the same length (known key formats, values under secret-named keys, passwords inside URLs), credential files are never sent, and the model is told when values were masked. Destinations and instructions are never masked, so masking cannot hide an attack from the judge.
 
 ## Measured, not claimed
 
 - **Tests:** <!--f:tests-->4,357<!--/f--> tests in <!--f:testFiles-->249<!--/f--> files (unit, <!--f:propertyTests-->232<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
-- **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
+- **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> look-alike ordinary files left alone. I wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
 - **Field report** ([`docs/FIELD_REPORT.md`](FIELD_REPORT.md)): <!--f:fieldReport.repos-->483<!--/f--> public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds; serious alerts from 4.0 to 0.24 per repository after the fixes (round 1 to round 2). Round 2 contained no real threats, so it shows how quiet the scanner is, not how often an alert is right.
@@ -366,7 +366,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 - **Inside Kiro:** the Shield and MCP server ran inside Kiro IDE; of the <!--f:hooks-->12<!--/f--> Kiro hooks in this repository, nine were seen firing there (the on-access hook on 2026-11-24; the `exorcist-gate` Stop hook and the MCP config write guard on 2026-11-26, Kiro 1.5.11). The three newest, `spec-trace`, `guard-web-fetch` and `guard-env-write`, are covered by tests but have not yet been seen firing in Kiro. The Power was installed through Kiro's Powers panel; the Crew app ran inside Kiro Crew. See [`docs/KIRO_LOG.md`](KIRO_LOG.md).
 
 ## How this differs from tools that already exist
-Several tools already cover parts of this problem, and some do things Exorcist 98 does not. This table states only what each tool's own documentation says, read on 2026-11-25; the last column links the page it comes from. "Not documented" means we did not find it on that page, not that the tool lacks it. Tools change; check the source before you rely on a row.
+Several tools already cover parts of this problem, and some do things Exorcist 98 does not. This table states only what each tool's own documentation says, read on 2026-11-25; the last column links the page it comes from. "Not documented" means I did not find it on that page, not that the tool lacks it. Tools change; check the source before you rely on a row.
 | Tool | What it looks at | Runs between the agent and the server | Catches a tool that changed after approval | Where it runs and what leaves your machine | Source |
 |---|---|---|---|---|---|
 | **Exorcist 98** | The files in a repository that an agent reads (READMEs, rules and steering files, hooks, MCP configs, Powers, skills), and tool descriptions in server source code | Yes: `exorcist shield` (stdio, and remote servers over HTTP) | Yes: pins each tool and checks it again before every call | Your machine. Nothing is sent unless you turn on the optional AI judge with your own AWS account | this repository: [README](../README.md), [limits](KNOWN_LIMITATIONS.md) |
@@ -379,9 +379,9 @@ Several tools already cover parts of this problem, and some do things Exorcist 9
 | **mcp-fence** | MCP messages in both directions, and a standalone scan of a file or text | Yes: stdio, SSE and Streamable HTTP | Yes: SHA-256 pins of tool descriptions, checked on `tools/list` responses | Your machine (Node.js) | [README](https://github.com/yjcho9617/mcp-fence) |
 ### What Exorcist 98 adds
 - **It reads the repository, not only the server.** None of the other rows documents scanning a repository's README, rules, steering, hook and Power files for text that gives the agent orders. Snyk Agent Scan reads skills and MCP configs; mcp-fence scans one file or text you give it.
-- **It acts inside Kiro.** An on-access hook scans a file before Kiro's agent reads it, a `Stop` hook (`exorcist gate`) checks the agent's changes, and there is a Kiro Power and a Crew app. See [How we used Kiro](HOW_KIRO.md).
+- **It acts inside Kiro.** An on-access hook scans a file before Kiro's agent reads it, a `Stop` hook (`exorcist gate`) checks the agent's changes, and there is a Kiro Power and a Crew app. See [How I used Kiro](HOW_KIRO.md).
 - **It can fix, not only report.** `exorcist exorcise` writes one patch for every safe mechanical fix, with an exact backup in the Quarantine Vault. None of the other pages documents this.
-- **Both sides of the accuracy are published.** The [benchmark](BENCHMARK.md) counts attacks caught and look-alike files left alone, and the [field report](FIELD_REPORT.md) counts alerts on <!--f:fieldReport.repos-->483<!--/f--> public repositories. Both are small and written by us.
+- **Both sides of the accuracy are published.** The [benchmark](BENCHMARK.md) counts attacks caught and look-alike files left alone, and the [field report](FIELD_REPORT.md) counts alerts on <!--f:fieldReport.repos-->483<!--/f--> public repositories. Both are small and written by me.
 ### Where another tool does more
 - **Snyk Agent Scan** finds agent configs and skills across a whole machine for 14 listed agents and supports fleet monitoring through Snyk Evo. Exorcist 98 scans folders you point it at.
 - **Lakera Guard** is a hosted detection service with its own threat data, 100+ languages and content and PII checks. Exorcist 98 detects mostly by signature, so a reworded attack can get past it unless the optional AI judge is on ([limits](KNOWN_LIMITATIONS.md)).
@@ -464,13 +464,13 @@ Releases and the repository itself:
 - The repository scans itself with its own GitHub Action on every pull request.
 - Found a way past the Shield or the scanner? See [`SECURITY.md`](../SECURITY.md) for private reporting.
 
-## How we used Kiro
+## How I used Kiro
 
 Milestones M0 to M4, the OS release (m6), the precision work (m7), the incident rules (m8), adoption (m9) and the gate (m10) were specified spec by spec in **Kiro IDE**: ten specs written and implemented by Kiro IDE (requirements, design, tasks), four steering files that every change followed, property-based tests for the requirements, and hooks on file save and before commits. **Kiro CLI** implemented parts of six M5 features in headless runs, one git worktree per feature, until the account's monthly usage limit. The **Kiro Crew** app was built for Crew and run inside it.
 
-Kiro surprised us more than once, and each surprise made the product better: Kiro caches the MCP tool list (so the Shield now re-checks every call), Kiro runs hook commands with a PATH that has no Node (so every hook now finds Node first), and Kiro Crew's task runner reported "8/8 tasks passed" from an empty sandbox.
+Kiro surprised me more than once, and each surprise made the product better: Kiro caches the MCP tool list (so the Shield now re-checks every call), Kiro runs hook commands with a PATH that has no Node (so every hook now finds Node first), and Kiro Crew's task runner reported "8/8 tasks passed" from an empty sandbox.
 
-The full, honest map of every Kiro feature, the exact files, the evidence and where Kiro surprised us: **[How we used Kiro](https://exorcist-98.vercel.app/how-kiro)** ([`docs/HOW_KIRO.md`](HOW_KIRO.md)), with the dated record in [`docs/KIRO_LOG.md`](KIRO_LOG.md).
+The full, honest map of every Kiro feature, the exact files, the evidence and where Kiro surprised me: **[How I used Kiro](https://exorcist-98.vercel.app/how-kiro)** ([`docs/HOW_KIRO.md`](HOW_KIRO.md)), with the dated record in [`docs/KIRO_LOG.md`](KIRO_LOG.md).
 
 ## Architecture
 
@@ -558,9 +558,9 @@ Open, in plain words:
 
 - The Power was installed through Kiro's Powers panel on 2026-11-24, and the on-access hook was seen firing in Kiro IDE (see [`docs/KIRO_LOG.md`](KIRO_LOG.md)). The Shield's check-before-every-call fix has been tested with real processes and Kiro's restricted PATH but not re-run inside Kiro IDE, and the Shield console has not been run inside Kiro. Two of the custom agents have run in Kiro CLI: `exorcist-builder` built the specs from m17 on, and `exorcist-cleaner` runs the `exorcise` workflow (`docs/WORKFLOW.md`).
 - The release of a held session in the system prompt is macOS only. Elsewhere it falls back to a typed code in a terminal ([S-030](KNOWN_LIMITATIONS.md)).
-- Detection is mostly signatures; the AI judge caught 10 of 10 reworded attacks on each of our two small test sets, but it needs an AWS account and costs money to run. On the public website it is off until the operator turns it on ([`docs/WEB_AI.md`](WEB_AI.md)).
+- Detection is mostly signatures; the AI judge caught 10 of 10 reworded attacks on each of my two small test sets, but it needs an AWS account and costs money to run. On the public website it is off until the operator turns it on ([`docs/WEB_AI.md`](WEB_AI.md)).
 
-Every known gap, with how sure we are of it, is in [`docs/KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) and the `NOTES.md` of each `.kiro/specs/m5-*` spec.
+Every known gap, with how sure I am of it, is in [`docs/KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) and the `NOTES.md` of each `.kiro/specs/m5-*` spec.
 
 ## Safety
 

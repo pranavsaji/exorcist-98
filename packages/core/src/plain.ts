@@ -299,6 +299,33 @@ export function plainFor(ruleId: string, fallbackTitle: string): PlainEntry {
   );
 }
 
+/** Spans the scanner itself writes for a check it could not make. Exact matches only: a span is text from the
+ * scanned file, so an attacker could write these words inside a longer span. Mirrors `timeoutSpan` and
+ * `scanDynamicToolDescriptions`; plain-notices.test.ts pins both. Kept here, not imported, because this file must
+ * stay browser-safe (the signature engine imports node:vm). */
+const NOT_CHECKED_SPANS = new Set(['tool description built at run time: not checked', 'tool field description built at run time: not checked']);
+const isTimeoutSpan = (ruleId: string, span: string): boolean => span === `${ruleId} ran out of time on this file`;
+
+const NOT_CHECKED: PlainEntry = {
+  headline: 'The scan could not check this tool description: it is built when the server runs',
+  attack:
+    'This is not a detection. The description is a variable, a constant from another file, a call or a template, so the words your agent will be told exist only when the server runs, and a scan of the file cannot read them. Write it as one plain string, or run the server behind the Shield, which checks the real text the server sends and withholds a poisoned tool.',
+};
+const TIMED_OUT: PlainEntry = {
+  headline: 'A check ran out of time on this file, so it is reported instead of passed',
+  attack:
+    'This is not a detection. One rule could not finish in its time limit, usually on a very large file or a busy machine. Exorcist 98 reports that rather than calling the file clean. Scan it again, or read the lines yourself.',
+};
+
+/** The plain-language text for one finding: the rule's entry, unless the finding is the scanner saying it could not
+ * check something, which gets its own words so that it never reads like an attack. Severity is not changed. */
+export function plainForFinding(f: { ruleId: string; title: string; span?: string; source?: string }): PlainEntry {
+  const span = typeof f.span === 'string' ? f.span : '';
+  if (f.source !== 'heuristic' && f.ruleId === 'EX-005' && NOT_CHECKED_SPANS.has(span)) return NOT_CHECKED;
+  if (f.source !== 'heuristic' && isTimeoutSpan(f.ruleId, span)) return TIMED_OUT;
+  return plainFor(f.ruleId, f.title);
+}
+
 export function hasPlainEntry(ruleId: string): boolean {
   return ruleId in ENTRIES;
 }

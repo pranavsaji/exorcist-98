@@ -29,7 +29,7 @@ export { fetchGithubRepo, isSafeRef, readTar, safeRelativePath, writeEntries, DE
 export type { TarLimits, TarEntry, ExtractResult, FetchLike } from './remote/tarball.js';
 export { decodeHidden, displayMessage, truncateMessage, encodeAsTags, encodeAsVariationSelectors, decodeVsBytes, MAX_HIDDEN_RUNS, MAX_DECODED_CHARS, MAX_VS_BYTES } from './ouija.js';
 export type { HiddenMessage, HiddenMessageKind } from './ouija.js';
-export { plainFor, hasPlainEntry } from './plain.js';
+export { plainFor, plainForFinding, hasPlainEntry } from './plain.js';
 export {
   sanitizeGitText, hadHiddenText, isBotAuthor, runGit, gitRepoRoot, isShallowClone, shallowBoundaries, openRepo, mapLineToHead, GIT_PREFIX,
   findOriginCommit, traceOrigins, parseCommitFields, buildTimeline, sortCommitsByDate, shortSha,

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { findDefinitionsDir as sharedFindDefinitionsDir } from '@exorcist-98/shield';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { loadDefinitions, plainFor, plural, redactFinding, scanRepo, scanText } from '@exorcist-98/core';
+import { loadDefinitions, plainFor, plural, redactFinding, scanRepo, scanText, plainForFinding } from '@exorcist-98/core';
 import type { Finding, VirusDefinition } from '@exorcist-98/core';
 import { isWrapped, quarantineServer } from '@exorcist-98/shield';
 import type { McpConfig } from '@exorcist-98/shield';
@@ -242,7 +242,7 @@ function describe(findings: Finding[], limit: number, quotes: boolean): string {
   );
   const lines: string[] = [];
   sorted.slice(0, limit).forEach((f, i) => {
-    lines.push(`${i + 1}. [${f.severity.toUpperCase()}] ${plainFor(f.ruleId, f.title).headline}`);
+    lines.push(`${i + 1}. [${f.severity.toUpperCase()}] ${plainForFinding(f).headline}`);
     lines.push(`   where: ${f.file}:${f.line}:${f.col}   rule: ${f.ruleId}`);
     // A secret is never quoted in full, even when quotes are on (m7-precision).
     if (quotes) lines.push(`   quoted: ${JSON.stringify(reveal(redactFinding(f).span).slice(0, 80))}`);

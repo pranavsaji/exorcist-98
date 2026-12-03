@@ -214,7 +214,7 @@ describe('FF-3 how this differs from tools that already exist', () => {
   it('FF-3.3 a feature that is not confirmed says "not documented", and no cell is empty or a guess', () => {
     expect(sec).toContain('Not documented');
     for (const r of tableRows) for (const c of cells(r)) { expect(c.length).toBeGreaterThan(0); expect(c).not.toMatch(/\?|TBD|probably|maybe|unknown/i); }
-    expect(sec).toContain('"Not documented" means we did not find it');
+    expect(sec).toContain('"Not documented" means I did not find it');
   });
 
   it('FF-3.4 it says what Exorcist 98 adds and where another tool does more', () => {

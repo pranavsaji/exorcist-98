@@ -1,4 +1,4 @@
-import { plainFor } from '../plain.js';
+import { plainForFinding } from '../plain.js';
 import { plural } from '../plural.js';
 import { verdictForFindings } from '../verdict.js';
 import type { Finding, ScanStats, Severity } from '../types.js';
@@ -36,7 +36,7 @@ export function toMarkdown(findings: Finding[], stats: ScanStats, limit = 50): s
   );
   for (const f of sorted.slice(0, limit)) {
     lines.push(
-      `| ${f.severity.toUpperCase()} | ${cell(plainFor(f.ruleId, f.title).headline)} | \`${cell(f.file)}:${f.line}\` | ${f.ruleId} |`,
+      `| ${f.severity.toUpperCase()} | ${cell(plainForFinding(f).headline)} | \`${cell(f.file)}:${f.line}\` | ${f.ruleId} |`,
     );
   }
   if (sorted.length > limit) lines.push('', `Showing the first ${limit} of ${sorted.length}. See the SARIF report for the rest.`);

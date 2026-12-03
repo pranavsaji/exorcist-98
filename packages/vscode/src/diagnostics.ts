@@ -5,7 +5,7 @@
  *
  * Pure: no `vscode` import.
  */
-import { displayMessage, plainFor } from '@exorcist-98/core';
+import { displayMessage, plainForFinding } from '@exorcist-98/core';
 import type { Finding, Severity } from '@exorcist-98/core';
 import type { HiddenRun } from './hidden.js';
 
@@ -99,7 +99,7 @@ function safe(s: string): string {
 
 /** The diagnostic text: plain-language headline, the rule title, any decoded message, and the fix. */
 export function diagnosticMessage(f: Finding): string {
-  const plain = plainFor(f.ruleId, f.title);
+  const plain = plainForFinding(f);
   const lines = [safe(plain.headline === f.title ? f.title : `${plain.headline} (${f.title})`)];
   if (f.decoded) {
     const d = f.decoded.length > MAX_MESSAGE_DECODED ? `${f.decoded.slice(0, MAX_MESSAGE_DECODED - 1)}…` : f.decoded;

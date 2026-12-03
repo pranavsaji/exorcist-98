@@ -1,4 +1,4 @@
-import { plainFor } from './plain';
+import { plainForFinding } from './plain';
 import { SEVERITY_INFO } from './severity';
 import { revealName } from './snippet';
 import type { HauntedMapMsg, PatchEvent, ScanEventMsg, Snippet, WebFinding, WebScanStats } from './protocol';
@@ -111,7 +111,7 @@ export function scanReducer(state: ScanState, action: ScanAction): ScanState {
         case 'finding': {
           const f = ev.finding;
           const entry: FindingEntry = { id: state.nextId, finding: f, snippet: ev.snippet };
-          const headline = plainFor(f.ruleId, f.title).headline;
+          const headline = plainForFinding(f).headline;
           const text = `[${SEVERITY_INFO[f.severity].label}] ${f.ruleId} ${revealName(f.file)}:${f.line}  ${headline}`;
           const logged = addLog({ ...state, nextId: state.nextId + 1 }, 'threat', text);
           return {

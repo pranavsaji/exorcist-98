@@ -15,7 +15,7 @@ type Place = { mode: 'side'; left: number; top: number; tail: number } | { mode:
 
 const WIDTH = 270;
 
-/** Our own lantern-carrying ghost, drawn on a 16 px grid (decorative). */
+/** My own lantern-carrying ghost, drawn on a 16 px grid (decorative). */
 export function LanternGhost({ size = 56 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" focusable="false" className="guide-art">

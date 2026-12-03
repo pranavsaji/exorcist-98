@@ -1,6 +1,6 @@
 import { SeverityBadge } from './SeverityBadge';
 import { displayMessage } from '@exorcist-98/core/browser';
-import { plainFor } from '@/lib/plain';
+import { plainForFinding } from '@/lib/plain';
 import { revealName } from '@/lib/snippet';
 import type { FindingEntry } from '@/lib/scan-state';
 
@@ -84,7 +84,7 @@ export function FindingDetail({ entry }: { entry: FindingEntry | null }) {
     return <p className="m-0 p-2 text-sm">Pick a threat from the results list to see where it is and how to fix it.</p>;
   }
   const { finding: f, snippet } = entry;
-  const plain = plainFor(f.ruleId, f.title);
+  const plain = plainForFinding(f);
 
   return (
     <article className="flex flex-col gap-3 text-sm">

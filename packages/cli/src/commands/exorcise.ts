@@ -1,8 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
-import {
-  FIXABLE_RULES, exorciseRepo, isFixableRule, loadDefinitions, plainFor, registryLookup, rescanTexts, scanRepo, toUnifiedDiff,
-} from '@exorcist-98/core';
+import { FIXABLE_RULES, exorciseRepo, isFixableRule, loadDefinitions, registryLookup, rescanTexts, scanRepo, toUnifiedDiff, plainForFinding } from '@exorcist-98/core';
 import type { FileExorcism, Finding, VersionLookup, VirusDefinition } from '@exorcist-98/core';
 import { backupAndRewrite, vaultPath } from '@exorcist-98/shield';
 import { isIgnored, readIgnoreFile } from './scan.js';
@@ -62,7 +60,7 @@ function noteLines(results: readonly FileExorcism[]): string[] {
 }
 
 function humanLines(findings: readonly Finding[], max = 25): string[] {
-  const out = findings.slice(0, max).map((f) => `  ${f.severity.toUpperCase().padEnd(8)} ${where(f)}  ${plainFor(f.ruleId, f.title).headline} (${f.ruleId})`);
+  const out = findings.slice(0, max).map((f) => `  ${f.severity.toUpperCase().padEnd(8)} ${where(f)}  ${plainForFinding(f).headline} (${f.ruleId})`);
   if (findings.length > max) out.push(`  ... and ${findings.length - max} more (run "exorcist scan" for the full list)`);
   return out;
 }

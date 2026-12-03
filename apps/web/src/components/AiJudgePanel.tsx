@@ -65,7 +65,7 @@ export function AiJudgePanel({ placement, text }: { placement: string; text: str
       {!status.enabled ? (
         <p className="m-0">
           Off on this public site, because every check costs money. Patterns miss attacks written in ordinary
-          words; the AI judge reads meaning instead, and caught 10 of 10 such attacks in each of our two test sets
+          words; the AI judge reads meaning instead, and caught 10 of 10 such attacks in each of my two test sets
           with 0 false alarms. Run <code>exorcist scan --ai</code> with your own AWS account to use it.
         </p>
       ) : (
@@ -73,7 +73,7 @@ export function AiJudgePanel({ placement, text }: { placement: string; text: str
           <p className="m-0">
             Patterns miss attacks written in ordinary words. The AI judge (Claude on Amazon Bedrock) reads meaning
             instead. Asking it sends this text, with anything that looks like a credential masked, to Amazon
-            Bedrock; we do not store it.
+            Bedrock; I do not store it.
           </p>
           {tooLong ? (
             <p className="m-0 mt-1">The AI judge reads at most {status.maxChars.toLocaleString('en-US')} characters. Shorten the text to ask it.</p>

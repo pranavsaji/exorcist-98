@@ -1,7 +1,7 @@
 import { plural, verdictFor } from '@exorcist-98/core/browser';
 import { ShapeIcon } from './Icons';
 import { SeverityBadge } from './SeverityBadge';
-import { plainFor } from '@/lib/plain';
+import { plainForFinding } from '@/lib/plain';
 import { revealName } from '@/lib/snippet';
 import { SEVERITY_INFO, SEVERITY_ORDER, overallLevel, sortFindings } from '@/lib/severity';
 import type { FindingEntry } from '@/lib/scan-state';
@@ -94,7 +94,7 @@ export function ResultsSummary({ findings, filesScanned, onSelect }: Props) {
               <li key={e.id}>
                 <button type="button" className="summary-threat" onClick={() => onSelect(e.id)}>
                   <SeverityBadge severity={e.finding.severity} />
-                  <span className="summary-threat-text">{plainFor(e.finding.ruleId, e.finding.title).headline}</span>
+                  <span className="summary-threat-text">{plainForFinding(e.finding).headline}</span>
                   <span className="summary-threat-where">{revealName(e.finding.file)}:{e.finding.line}</span>
                 </button>
               </li>

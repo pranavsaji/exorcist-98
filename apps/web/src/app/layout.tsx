@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     // The boot script may set data-boot on <html> before React hydrates.
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* A fixed string from our own code (no user input): decides before first paint whether to show the boot screen. */}
+        {/* A fixed string from my own code (no user input): decides before first paint whether to show the boot screen. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </head>
       <body>{children}</body>

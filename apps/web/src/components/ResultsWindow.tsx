@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { HauntedHouseMap } from './HauntedHouseMap';
 import { SeverityBadge } from './SeverityBadge';
-import { plainFor } from '@/lib/plain';
+import { plainForFinding } from '@/lib/plain';
 import { SEVERITY_ORDER, sortFindings } from '@/lib/severity';
 import { revealName } from '@/lib/snippet';
 import { nextRowIndex, rowWindow, scrollTopFor } from '@/lib/virtual';
@@ -134,7 +134,7 @@ function ThreatList({ findings, selectedId, onSelect, scanDone = false }: Props)
         onKeyDown={onKeyDown}
       >
         {sorted.slice(start, end).map((e, i) => {
-          const plain = plainFor(e.finding.ruleId, e.finding.title);
+          const plain = plainForFinding(e.finding);
           const selected = e.id === selectedId;
           return (
             <li

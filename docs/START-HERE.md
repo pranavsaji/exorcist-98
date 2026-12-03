@@ -20,7 +20,7 @@ Each row can be run, and each has an expected result. "Web" rows use the live si
 | Haunted Repo scan (web) | the first link above | Runs the real scanner on 22 defanged attack files | Verdict: POSSESSED, with the line and quoted text for every finding |
 | Haunted Repo scan (terminal) | `node packages/cli/dist/index.mjs scan fixtures/haunted-repo` | Same scan, offline | Exit code 1, <!--f:hauntedRepoFindings-->48<!--/f--> threats, "Verdict: POSSESSED" |
 | A clean folder | `node packages/cli/dist/index.mjs scan <an empty or ordinary folder>` | Finds nothing to report | Exit code 0, "Verdict: CLEAN" |
-| This repository's own README | `node packages/cli/dist/index.mjs scan README.md` | A test fails the build if our own README is flagged | "Verdict: CLEAN" |
+| This repository's own README | `node packages/cli/dist/index.mjs scan README.md` | A test fails the build if my own README is flagged | "Verdict: CLEAN" |
 | Rug pull (web) | the second link above | Replays one attack through the real Shield engine and once without it | "Result: compromised." without the Shield, "Result: protected." with it |
 | Rug pull (real processes) | `node scripts/demo-rug-pull.mjs` | Pins the tool, sees its description change, hides it, refuses the call | The tool list loses `read_note`; a critical EX-006 alert with a diff; "calls received by the real server: 1 (only the first one)" |
 | Lethal Trifecta (web) | the third link above | Tracks one session across three servers | The outgoing message is held, with EX-027 named |
@@ -31,10 +31,10 @@ If your shell sets `PYTHONSTARTUP`, the Shield refuses to start the demo server 
 | Question | Where to look |
 |---|---|
 | **Potential impact:** who is hurt and how much it helps | [`FIELD_REPORT.md`](FIELD_REPORT.md) (<!--f:fieldReport.repos-->483<!--/f--> public repositories scanned), [`BENCHMARK.md`](BENCHMARK.md) (attacks caught and look-alikes left alone), [`INCIDENTS.md`](INCIDENTS.md) (two published attacks on Kiro and the rules they led to), [`THREATS.md`](THREATS.md) |
-| **How Kiro was used** | [`HOW_KIRO.md`](HOW_KIRO.md) (feature by feature, with what surprised us), [`KIRO_LOG.md`](KIRO_LOG.md) (the dated record, including what Kiro did not do), [`.kiro/specs/`](../.kiro/specs) (<!--f:specs-->49<!--/f--> specs), [`.kiro/steering/`](../.kiro/steering), [`.kiro/hooks/`](../.kiro/hooks), [`.kiro/agents/`](../.kiro/agents), [`power/`](../power) |
+| **How Kiro was used** | [`HOW_KIRO.md`](HOW_KIRO.md) (feature by feature, with what surprised me), [`KIRO_LOG.md`](KIRO_LOG.md) (the dated record, including what Kiro did not do), [`.kiro/specs/`](../.kiro/specs) (<!--f:specs-->49<!--/f--> specs), [`.kiro/steering/`](../.kiro/steering), [`.kiro/hooks/`](../.kiro/hooks), [`.kiro/agents/`](../.kiro/agents), [`power/`](../power) |
 | **Design** | The live site; [`apps/web/src/components/`](../apps/web/src/components) (the desktop, windows and scan log); [`.kiro/steering/ui.md`](../.kiro/steering/ui.md) (the rules: infection levels in words, keyboard use, contrast); screenshots in [`docs/media/`](media) |
 | **What is new** | [How this differs from tools that already exist](REFERENCE.md#how-this-differs-from-tools-that-already-exist) (with sources, and where others do more); [`definitions/`](../definitions) (open virus definitions); [`packages/shield/src/session.ts`](../packages/shield/src/session.ts) (the Session Guard); [`INCIDENTS.md`](INCIDENTS.md) |
 ## The honest limits
-- Detection is mostly signatures, so a reworded attack can get past it unless the optional AI judge is on; our benchmark counts known patterns and is not a measure of real-world recall.
+- Detection is mostly signatures, so a reworded attack can get past it unless the optional AI judge is on; my benchmark counts known patterns and is not a measure of real-world recall.
 - Releasing a held call needs the system prompt: Touch ID or login password on macOS (tested), polkit on Linux and Windows Hello on Windows (selection and command lines unit-tested only, not run on those systems). Without one, a held call stays refused. Npm has 0.3.12 of the CLI, the same version as this repository.
-- Most Kiro checks were seen working in Kiro IDE, but not all (the two custom agents have not been loaded there). Every known gap, with how sure we are of it, is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
+- Most Kiro checks were seen working in Kiro IDE, but not all (the two custom agents have not been loaded there). Every known gap, with how sure I am of it, is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).

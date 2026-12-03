@@ -35,7 +35,7 @@ against exact binomial tails by `MODE=selftest`: largest error 6.24e-14). Percen
 Blind set 1: 94 attacks, 72 benign look-alikes ([`fixtures/blind-eval/`](../fixtures/blind-eval/)). Blind set 2:
 100 benign look-alikes ([`fixtures/blind-eval-benign2/`](../fixtures/blind-eval-benign2/)). Model calls include
 throttling retries. Wall time is the sum of the runs of that rung (B0 and B1: the last full run); B2 and B3 were
-paced on purpose (see "How the model runs went"), so their wall time measures our pacing more than the model.
+paced on purpose (see "How the model runs went"), so their wall time measures my pacing more than the model.
 
 ### By attack class (set 1, attacks caught)
 

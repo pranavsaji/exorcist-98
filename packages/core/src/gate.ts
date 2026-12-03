@@ -9,7 +9,7 @@
 import { classifyFile } from './walker.js';
 import { scanText } from './scanner/scan-text.js';
 import { isTimeoutFinding } from './scanner/signature-engine.js';
-import { plainFor } from './plain.js';
+import { plainForFinding } from './plain.js';
 import { redactFinding } from './redact-secrets.js';
 import { displayMessage } from './ouija.js';
 import type { VirusDefinition } from './definitions/schema.js';
@@ -87,7 +87,7 @@ export function renderGate(findings: readonly SignatureFinding[]): string {
   const lines = [`Exorcist 98 gate: this change adds ${sorted.length} possessed ${sorted.length === 1 ? 'thing' : 'things'} to files your AI agent obeys.`];
   for (const raw of sorted) {
     const f = redactFinding(raw);
-    lines.push(`  ${f.severity.toUpperCase().padEnd(8)} ${displayMessage(f.file)}:${f.line}  ${plainFor(f.ruleId, f.title).headline} (${f.ruleId})`);
+    lines.push(`  ${f.severity.toUpperCase().padEnd(8)} ${displayMessage(f.file)}:${f.line}  ${plainForFinding(f).headline} (${f.ruleId})`);
     lines.push(`           found: ${clip(displayMessage(f.span), 100)}`);
     lines.push(`           fix:   ${clip(f.fix.replace(/\s+/g, ' ').trim(), 160)}`);
   }

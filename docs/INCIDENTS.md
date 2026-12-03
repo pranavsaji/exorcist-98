@@ -116,10 +116,10 @@ instructions, and says Kiro 0.1.42 (released August 1, 2025) asks for human
 confirmation for these actions in Supervised mode. The bulletin gives no CVE.
 Source: <https://aws.amazon.com/security/security-bulletins/AWS-2025-019/>
 
-**What we checked and did not use.** An earlier note pointed at Kiro GitHub
-issue 7733. We looked it up: it is a closed feature request from April 2026 about
+**What I checked and did not use.** An earlier note pointed at Kiro GitHub
+issue 7733. I looked it up: it is a closed feature request from April 2026 about
 regular expressions for trusted commands. It does not describe this incident, so
-it is not cited. We did not find a Kiro changelog page for 0.1.42 that we could
+it is not cited. I did not find a Kiro changelog page for 0.1.42 that I could
 read, so the fix version rests on the post and the AWS bulletin above.
 
 **What stops a copy.** This is the same idea as Incident 1, aimed at a different
@@ -192,7 +192,7 @@ the Shield layer. It does not run the hook and does not show Kiro's fix.
   (`finds exactly the expected (rule, file, line) set`) passes without edits to
   the snapshot, so the new rules add no finding there.
 - **Benchmark.** Six new cases (three attacks, three look-alikes). The corpus is
-  now 24 attacks and 24 look-alikes, all caught or left alone. We wrote it, so it
+  now 24 attacks and 24 look-alikes, all caught or left alone. I wrote it, so it
   shows coverage of known patterns, not real-world recall.
 - **Hook and init.** `.kiro/hooks/mcp-config-write-guard.json`, and
   `exorcist init --kiro` writes `exorcist-mcp-write-guard.json` (written disabled

@@ -17,7 +17,7 @@ export function FieldReport() {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="m-0">
-        We scanned <strong>{fmt(repos)} public MCP servers and agent-config repos</strong> ({fmt(files)} files) in{' '}
+        I scanned <strong>{fmt(repos)} public MCP servers and agent-config repos</strong> ({fmt(files)} files) in{' '}
         {facts.fieldReport.rounds} rounds, and read every serious alert by hand. The numbers below come from the first two
         rounds, each on its own set of repositories.
       </p>
@@ -49,7 +49,7 @@ export function FieldReport() {
         </li>
         <li>
           <strong>A GitHub access token</strong> (EX-011) quoted in full in an old review note. The repository is
-          withheld until the maintainer has revoked it; we never used the token.
+          withheld until the maintainer has revoked it; I never used the token.
         </li>
       </ol>
 

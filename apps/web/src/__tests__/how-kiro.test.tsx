@@ -42,7 +42,7 @@ describe('docs/HOW_KIRO.md and the /how-kiro page', () => {
     const text = pageText();
     const headings = [
       HOW_KIRO_TITLE, 'Kiro features at a glance', ...SURFACES.map((s) => s.title), USER_SETUP.title,
-      'Where Kiro surprised us', ...SURPRISES.map((s) => s.title), 'Steering files', 'Check it yourself',
+      'Where Kiro surprised me', ...SURPRISES.map((s) => s.title), 'Steering files', 'Check it yourself',
     ];
     for (const h of headings) {
       expect(MD, `Markdown heading: ${h}`).toMatch(new RegExp(`^#{1,3} ${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
@@ -62,7 +62,7 @@ describe('docs/HOW_KIRO.md and the /how-kiro page', () => {
       'ends its turn when the model narrates',
       'Kiro did not write them',
       'Kiro CLI stopped there',
-      'not yet recorded firing inside Kiro',
+      'Seen firing live in Kiro IDE 1.5.11 on 2026-11-26',
       'the rug pull was repeated inside Kiro',
     ];
     for (const c of claims) {

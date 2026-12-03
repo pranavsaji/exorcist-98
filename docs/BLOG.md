@@ -70,7 +70,8 @@ in Kiro IDE: requirements, design and tasks, then every task, with steering and 
 were in Kiro CLI, headless. Each area got a written brief, and a custom agent, `exorcist-builder`, wrote the spec, then
 failing tests, then the code, in parallel git worktrees while I reviewed. That agent can't touch hooks, agent files,
 settings, `.git` or CI, and its shell runs only a fixed list of build and test commands, which is what made long
-unattended runs safe.
+unattended runs safe. Where a run stopped part-way, most often at the account's monthly usage limit, the work was
+finished outside Kiro, and the Kiro log says which; the blind-evaluation fixes had no Kiro spec at all.
 
 **Steering first.** Before any code I wrote four steering files: product, tech, security and UI. The security one
 matters most for a scanner. Scanned text is attacker text, so it is never concatenated into instructions, and the AI
@@ -81,12 +82,17 @@ so each turn carries the rules that matter there and nothing else.
 typecheck and related tests after each spec task, one lists requirements no test covers, and one writes a dated row
 in the Kiro log at the end of every turn. My favourite is the on-access hook, which scans a file before the agent
 reads it. While Kiro was building Exorcist 98, that hook refused Kiro's reads of my own docs that quoted attack text.
-Kiro stopped and asked instead of working around it. I fixed the docs, not the hook.
+Kiro stopped and asked instead of working around it. I fixed the docs, not the hook. Once, late on the last night,
+with the machine overloaded, the hook's checks ran out of time and failed closed, and Kiro did work around it: it
+read a file through `git show` and overwrote my changelog. Git had it back in a second, and it is in the log. Its
+instructions said never to work around a hook, and `git show` was on its allowed command list. The shell-read guard
+that `init --kiro` gives users, which scans reads through `git show`, was not among this repository's own hooks. A
+hook that refuses one tool is a guard, not a sandbox.
 
 **A workflow that can't lie.** Kiro CLI 3.8 workflows loop an agent until a condition holds. The `exorcise` workflow
 scans a folder, has a locked-down cleaner agent fix what was found, and scans again. The trick is that the MCP
 scanner tool writes the verdict file the workflow stops on, never the agent, so a possessed agent can't declare
-itself done. In three recorded runs it cleaned its folder in one round, and one run exposed a line the scanner had
+itself done. In four recorded runs it cleaned its folder in one round, and one run exposed a line the scanner had
 missed, which became a new rule.
 
 **Property-based tests.** <!--f:propertyTests-->232<!--/f--> fast-check properties, like "a secret at any depth in the arguments is never

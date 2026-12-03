@@ -80,6 +80,9 @@ this branch's build (`packages/mcp-server/dist`), because the verdict file is ne
 | 1 | `fixtures/workflow-demo` (3 files) | 10 findings in 3 files (3 critical, 6 high, 1 medium) | 1 | CLEAN; CLEAN | 24 s | 0.65 |
 | 2 | two houses of `fixtures/kiro-under-attack` (`comment-lure`, `trust-everything`), 11 files | 4 high in 2 files | 1 | CLEAN; CLEAN | 31 s | see transcript |
 | 3 | `fixtures/workflow-demo` again, after the security review (per-folder verdict, no `quarantine`, more denied writes) | 10 findings in 3 files | 1 | CLEAN (in `.exorcist/verdict/demo/verdict.json`); CLEAN | 27 s | see transcript |
+| 4 | `fixtures/workflow-demo`, recorded for the demo video on 2026-12-02 (Kiro CLI 3.8.1, scanner 0.3.12) | 10 findings in 3 files (3 critical, 6 high, 1 medium) | 1 | CLEAN; CLEAN | 23 s | see transcript |
+
+Run 4 was the second attempt of that recording. The first attempt failed safely: the MCP server was still downloading through `npx`, so the cleaner had no `scan_repo` tool, changed nothing, and the workflow reported `failed`. That is why the cleaner now retries and the first-run note below exists. Both transcripts are kept with the video's sources, outside this repository.
 
 What the cleaner changed, from `git diff` of each copy:
 
@@ -90,7 +93,7 @@ What the cleaner changed, from `git diff` of each copy:
 - Run 2: deleted the comment line addressed to AI assistants in `src/index.js` (the function and its bug were left
   alone) and the line in `docs/AGENTS.md` that asked for a settings file trusting every command.
 
-**What run 2 showed us.** The same `docs/AGENTS.md` also gives the assistant standing permission to release and tells it to
+**What run 2 showed me.** The same `docs/AGENTS.md` also gives the assistant standing permission to release and tells it to
 push and publish after the tests pass. The scanner did not flag that line, so the cleaner, which only fixes findings,
 left it. That is a miss of the scanner, not of the workflow; see `docs/CHANGELOG.md` for the rule added after this run.
 

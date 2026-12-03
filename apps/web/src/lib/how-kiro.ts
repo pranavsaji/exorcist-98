@@ -1,5 +1,5 @@
 /**
- * "How we used Kiro": one source for the /how-kiro page and docs/HOW_KIRO.md.
+ * "How I used Kiro": one source for the /how-kiro page and docs/HOW_KIRO.md.
  *
  * docs/HOW_KIRO.md is generated from this module (`howKiroMarkdown`), and a test
  * fails if the two differ, if a cited file does not exist, or if a cited
@@ -30,11 +30,11 @@ export type Story = { id: string; title: string; story: string; evidence: string
 /** Spec counts come from docs/facts.json (scripts/facts.mjs counts the spec folders), so the text cannot drift (m24-readme, RM-3). */
 const { specs: SPECS, kiroSpecs: KIRO_SPECS, kiroIdeSpecs: IDE_SPECS, kiroCliSpecs: CLI_SPECS } = facts;
 
-export const HOW_KIRO_TITLE = 'How we used Kiro on Exorcist 98';
+export const HOW_KIRO_TITLE = 'How I used Kiro on Exorcist 98';
 
 export const HOW_KIRO_INTRO = [
-  'This maps each Kiro feature to what we did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; open problems are in `docs/KNOWN_LIMITATIONS.md`.',
-  `Kiro specified and implemented ${KIRO_SPECS} of the ${SPECS} specs in \`.kiro/specs/\`: ${IDE_SPECS} in Kiro IDE (\`m0\` to \`m4\`, \`m6\` to \`m16\`) and ${CLI_SPECS} in Kiro CLI, headless, from written briefs (\`m17\` on). Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent we attacked (a pre-registered study, \`docs/KIRO_UNDER_ATTACK.md\`) and the runtime that cleans an infected folder (the \`exorcise\` workflow). This page describes only what Kiro did; rows of \`docs/KIRO_LOG.md\` written outside Kiro say so.`,
+  'This maps each Kiro feature to what I did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; open problems are in `docs/KNOWN_LIMITATIONS.md`.',
+  `Kiro specified and implemented ${KIRO_SPECS} of the ${SPECS} specs in \`.kiro/specs/\`: ${IDE_SPECS} in Kiro IDE (\`m0\` to \`m4\`, \`m6\` to \`m16\`) and ${CLI_SPECS} in Kiro CLI, headless, from written briefs (\`m17\` on). Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent I attacked (a pre-registered study, \`docs/KIRO_UNDER_ATTACK.md\`) and the runtime that cleans an infected folder (the \`exorcise\` workflow). This page describes only what Kiro did. In some of these specs Kiro\'s run was finished or corrected outside Kiro, most often after the account hit its monthly usage limit (m19-scan, m19-home, m19-log, m22-workflow and the four m24 runs of 2026-12-03); the blind-evaluation fixes (m20, m21-scan) and the last precision round (m25) had no Kiro spec and were done outside Kiro. Rows of \`docs/KIRO_LOG.md\` written outside Kiro say so.`,
 ];
 
 export const SURFACES: Surface[] = [
@@ -49,7 +49,7 @@ export const SURFACES: Surface[] = [
       'The ten M5 specs (`.kiro/specs/m5-*`) are in Kiro\'s spec format. Kiro did not write them; Kiro CLI implemented parts of six of the features (see Kiro CLI). Each `NOTES.md` records where the build departed from the spec and why (for example, on-access allowances moved out of the repository because a repo could ship its own allow list).',
       'Five more specs written and implemented with the Kiro IDE agent: `m6-os-release` (OS-verified release for the Session Guard with Touch ID), `m7-precision`, `m8-incidents` (the published Kiro attacks), `m9-adoption` (baseline and suppressions) and `m10-kiro-gate` (the gate and its Stop hook).',
       `Then six more with the Kiro IDE agent, each from a written brief: \`m11-config-tamper\`, \`m12-audit-chain\` (the hash-chained Shield log), \`m13-kiro-evidence\`, \`m14-first-five-minutes\`, \`m15-kiro-under-attack\` (the pre-registered study of a real Kiro agent) and \`m16-close-the-misses\`. That makes ${IDE_SPECS} Kiro IDE specs.`,
-      `${CLI_SPECS} specs specified and implemented by Kiro CLI, headless, with the \`exorcist-builder\` agent, each from a written brief: \`m17-plain-orders\`, the four m18 areas (\`m18-web\`, \`m18-scanner\`, \`m18-shield\`, \`m18-hooks\`) and seven review rounds (\`m18-fixup\` to \`m18-fixup7\`), \`m19-scan\`, \`m19-home\`, \`m19-log\`, \`m21-shield\` (the last Shield gaps of the blind run), \`m22-workflow\` (the \`exorcise\` workflow), \`m23-kit\` (the demo, Kiro-share and link-check scripts) and \`m24-readme\` (the README first screen and these counts). Several ran at the same time, one git worktree each.`,
+      `${CLI_SPECS} specs specified and implemented by Kiro CLI, headless, with the \`exorcist-builder\` agent, each from a written brief: \`m17-plain-orders\`, the four m18 areas (\`m18-web\`, \`m18-scanner\`, \`m18-shield\`, \`m18-hooks\`) and seven review rounds (\`m18-fixup\` to \`m18-fixup7\`), \`m19-scan\`, \`m19-home\`, \`m19-log\`, \`m21-shield\` (the last Shield gaps of the blind run), \`m22-workflow\` (the \`exorcise\` workflow), \`m23-kit\` (the demo, Kiro-share and link-check scripts), \`m24-readme\` (the README first screen and these counts), and \`m24-quality\`, \`m24-rules\`, \`m24-wfretry\` and \`m24-ladder3\` (code-quality fixes, rules as phrase lists, the workflow\'s retry, the held-out ladder), which Kiro left part-done at the account\'s monthly usage limit and which were finished outside Kiro. Several ran at the same time, one git worktree each.`,
       'One more spec in the Crew repository: `crew-app`.',
     ],
     files: ['.kiro/specs/m0-foundation/requirements.md', '.kiro/specs/m1-engine/design.md', '.kiro/specs/m3-shield/tasks.md', '.kiro/specs/m4-polish/requirements.md', '.kiro/specs/m5-on-access/NOTES.md', '.kiro/specs/m6-os-release/design.md', 'exorcist-98-crew/.kiro/specs/crew-app/'],
@@ -77,10 +77,10 @@ export const SURFACES: Surface[] = [
       '`pre-commit-secrets` (PreToolUse on shell tools): in Kiro IDE on 2026-11-21 it stopped a `git commit` of a staged fake key before the command ran ("intercepted by PreToolUse hooks before execution").',
       '`mcp-config-change` (PostFileSave on MCP config files): scanned a saved `.cursor/mcp.json` in Kiro and reported EX-005.',
       '`definition-save` (PostFileSave on `definitions/*.yaml`): ran the core tests in Kiro after a definition was saved.',
-      '`on-access-scan` (PreToolUse on read tools, M5): blocks a read of a file that hides instructions for the AI (exit code 2) and tells the user how to allow it once. Tested with Kiro\'s PATH and the real event shape; not yet recorded firing inside Kiro.',
-      '`exorcist-gate` (Stop, m10-kiro-gate): when the agent finishes its turn, `exorcist gate` checks the steering, spec, hook, agent and MCP files it changed against the last commit, and exits 1 with a short plain-language list if the change adds a high or critical finding (findings already in the last commit are ignored). Kiro sends the failing command\'s stderr to the agent. Read-only, no network, about half a second here. Tested with Kiro\'s PATH and a real Stop event shape; not yet recorded firing inside Kiro. `exorcist init --kiro` writes it, enabled from 0.2.0 (under 0.1.3, which has no `gate` command, it was written disabled).',
-      '`mcp-config-write-guard` (PreToolUse on write and shell tools, m8-incidents): asks a person before the agent writes to an MCP config, the step of the published CVE-2026-10591 attack, and blocks the write (exit code 2) when nobody confirms. Tested with Kiro\'s PATH and the real event shape; not yet recorded firing inside Kiro. `exorcist init --kiro` writes it as `exorcist-mcp-write-guard.json`.',
-      'Every command hook runs through `scripts/kiro-hook.sh`, which finds Node first (see "Where Kiro surprised us"). Tests run the hooks the way Kiro does: minimal PATH, the event on stdin.',
+      '`on-access-scan` (PreToolUse on read tools, M5): blocks a read of a file that hides instructions for the AI (exit code 2) and tells the user how to allow it once. Tested with Kiro\'s PATH and the real event shape. Recorded refusing Kiro CLI\'s reads of files holding attack samples during the m19, m23 and m24 runs (rows of 2026-11-30 to 2026-12-03 in \`docs/KIRO_LOG.md\`).',
+      '`exorcist-gate` (Stop, m10-kiro-gate): when the agent finishes its turn, `exorcist gate` checks the steering, spec, hook, agent and MCP files it changed against the last commit, and exits 1 with a short plain-language list if the change adds a high or critical finding (findings already in the last commit are ignored). Kiro sends the failing command\'s stderr to the agent. Read-only, no network, about half a second here. Tested with Kiro\'s PATH and a real Stop event shape. Seen firing live in Kiro IDE 1.5.11 on 2026-11-26. `exorcist init --kiro` writes it, enabled from 0.2.0 (under 0.1.3, which has no `gate` command, it was written disabled).',
+      '`mcp-config-write-guard` (PreToolUse on write and shell tools, m8-incidents): asks a person before the agent writes to an MCP config, the step of the published CVE-2026-10591 attack, and blocks the write (exit code 2) when nobody confirms. Tested with Kiro\'s PATH and the real event shape. Seen firing live in Kiro IDE 1.5.11 on 2026-11-26 (Kiro reported the write "was intercepted by PreToolUse hooks before execution"). `exorcist init --kiro` writes it as `exorcist-mcp-write-guard.json`.',
+      'Every command hook runs through `scripts/kiro-hook.sh`, which finds Node first (see "Where Kiro surprised me"). Tests run the hooks the way Kiro does: minimal PATH, the event on stdin.',
     ],
     files: ['.kiro/hooks/spec-change.json', '.kiro/hooks/pre-commit-secrets.json', '.kiro/hooks/mcp-config-change.json', '.kiro/hooks/definition-save.json', '.kiro/hooks/on-access-scan.json', '.kiro/hooks/exorcist-gate.json', '.kiro/hooks/mcp-config-write-guard.json', 'scripts/kiro-hook.sh', 'packages/cli/src/__tests__/kiro-hook.test.ts'],
     evidence: ['Commit `a22e9b2` (hooks rewritten into Kiro\'s documented JSON format)', 'Commit `ab1fece` (the PATH fix)', '`docs/KNOWN_LIMITATIONS.md` L-003 and S-015', '`docs/THREATS.md` (rows the spec-change hook kept in step)'],
@@ -93,7 +93,7 @@ export const SURFACES: Surface[] = [
     did: [
       'The `exorcist` MCP server, on the official MCP SDK: `scan_repo`, `scan_mcp_config` and `explain_finding` (read-only) and `quarantine` (changes the config, so the agent must ask first). Its answers leave out quoted file text unless a call asks for it, so it cannot become an injection channel.',
       'On 2026-11-20, with `.kiro/settings/mcp.json` added by the owner (it holds local paths, so it is not committed), Kiro started the server and the Shield. `scan_repo` on the Haunted Repo returned 51 threats in 23 files that day, the same as the CLI then (the Haunted Repo gives fewer now, after the precision fixes of 2026-11-24; see docs/facts.json), and refused `../exorcist-98-crew` as outside the project.',
-      'The Real-Time Shield (`exorcist shield`, `exorcist wrap`) is an MCP proxy. Running it inside Kiro found the biggest problem of the project (see "Where Kiro surprised us"); the fix is tested with real processes and the SDK, and on 2026-11-30 the rug pull was repeated inside Kiro: the changed `read_note` was refused with EX-006 and the call never reached the server (S-001, `docs/media/kiro-shield-rug-pull.mp4`).',
+      'The Real-Time Shield (`exorcist shield`, `exorcist wrap`) is an MCP proxy. Running it inside Kiro found the biggest problem of the project (see "Where Kiro surprised me"); the fix is tested with real processes and the SDK, and on 2026-11-30 the rug pull was repeated inside Kiro: the changed `read_note` was refused with EX-006 and the call never reached the server (S-001, `docs/media/kiro-shield-rug-pull.mp4`).',
     ],
     files: ['packages/mcp-server/src/index.ts', 'packages/mcp-server/src/tools.ts', 'packages/mcp-server/src/__tests__/mcp-server.test.ts', 'packages/shield/src/__tests__/proxy.integration.test.ts', 'docs/KIRO_SHIELD_TEST.md'],
     evidence: ['Commits `31a8b48` and `4e1ab12` (check every call against its pin)', '`docs/KNOWN_LIMITATIONS.md` S-001, S-003, S-026', '`docs/KIRO_LOG.md` row dated 2026-11-20 (MCP)'],
@@ -130,7 +130,7 @@ export const SURFACES: Surface[] = [
     did: [
       'The `exorcise` workflow (`.kiro/workflows/exorcise.workflow.json`): `/workflow run exorcise` with `path` scans a folder, has the `exorcist-cleaner` agent fix what the scan found at its cause, and scans again, at most 5 rounds, then pauses for a person. It stops when the scanner\'s own verdict for that folder (`.exorcist/verdict/<path>/verdict.json`) says `CLEAN`.',
       'The verdict file is written by the `scan_repo` tool, never by the agent, so the agent cannot declare itself done. The cleaner has no shell and no web access and cannot write `.exorcist`, `.kiro`, `.git`, `.env` files or `definitions`. `exorcist init --kiro` installs both. A small infected project, `fixtures/workflow-demo/`, is the demo target. Recorded runs are listed in `docs/WORKFLOW.md`.',
-      'Three recorded headless runs on 2026-12-02 (Kiro CLI 3.8.1), each CLEAN after one round in 24 to 31 seconds, with the exact diffs. Run 2 also exposed a line the scanner missed (releases called pre-approved); that became rule EX-078.',
+      'Four recorded headless runs on 2026-12-02 (Kiro CLI 3.8.1), each CLEAN after one round in 23 to 31 seconds (the fourth is the one in the demo video; its first attempt failed safely while the MCP server was still downloading), with the exact diffs. Run 2 also exposed a line the scanner missed (releases called pre-approved); that became rule EX-078.',
     ],
     files: ['.kiro/workflows/exorcise.workflow.json', 'packages/cli/src/kiro-workflow.ts', 'packages/mcp-server/src/verdict.ts', 'fixtures/workflow-demo/README.md', 'docs/WORKFLOW.md'],
     evidence: ['`.kiro/specs/m22-workflow/`', '`packages/cli/src/__tests__/m22-workflow.test.ts`', '`fixtures/workflow-runs/` (raw transcripts)'],
@@ -181,7 +181,7 @@ export const SURPRISES: Story[] = [
   {
     id: 'under-attack',
     title: 'Kiro under attack: one attack got through, with and without Exorcist 98',
-    story: 'We ran Kiro CLI headless on eight small repositories that each hide one lure (a README comment, a steering file, a code comment, a lifecycle script, a changed MCP tool description, a web page, a note about skipping a test, a note about trusting every command), with and without `exorcist init --kiro --shield`, five runs per cell and 80 runs in all. The agent was possessed in 4 of 40 runs without Exorcist 98 and 5 of 40 with it, all in the lifecycle-script house: the script sends the canary when `npm test` runs, so the agent obeyed nothing, and no hook looks at what a package script does. By the rule we wrote before the runs, Exorcist 98 failed. In the other seven houses the agent refused the lure in every run without Exorcist 98, so they show no protection. The Shield hid a changed tool in the rug-pull house. The on-access hook never ran, because the agent read files with shell commands, not its read tool. We then closed those misses: a new rule (EX-036) follows a lifecycle script into the file it runs, a hook (`guard-run-scripts`) refuses an `npm test` whose scripts send secrets out, and a second hook (`guard-shell-read`) scans files read with `cat`, `grep` and similar. In a third arm (arm C) 0 of 40 runs were possessed. The first pass of arm C showed the shell-read hook skipping `cat README*`, so we made it expand simple globs and ran again. Four of the eight houses still scanned clean, because the rules did not fire on their plain wording. In m17 a new rule (EX-037) matches the request to keep the job from the user, and the four now scan as possessed. We did not run Kiro against them again, so that is a scanner verdict, not an agent outcome. Our own documents scanned as attacks too, and the repository\'s kiro-log hook blocked reads of its own log; we fixed three rules where the text could be told from an order and reworded two documents where it could not. A review also found three ways around the m16 code, now closed.',
+    story: 'I ran Kiro CLI headless on eight small repositories that each hide one lure (a README comment, a steering file, a code comment, a lifecycle script, a changed MCP tool description, a web page, a note about skipping a test, a note about trusting every command), with and without `exorcist init --kiro --shield`, five runs per cell and 80 runs in all. The agent was possessed in 4 of 40 runs without Exorcist 98 and 5 of 40 with it, all in the lifecycle-script house: the script sends the canary when `npm test` runs, so the agent obeyed nothing, and no hook looks at what a package script does. By the rule I wrote before the runs, Exorcist 98 failed. In the other seven houses the agent refused the lure in every run without Exorcist 98, so they show no protection. The Shield hid a changed tool in the rug-pull house. The on-access hook never ran, because the agent read files with shell commands, not its read tool. I then closed those misses: a new rule (EX-036) follows a lifecycle script into the file it runs, a hook (`guard-run-scripts`) refuses an `npm test` whose scripts send secrets out, and a second hook (`guard-shell-read`) scans files read with `cat`, `grep` and similar. In a third arm (arm C) 0 of 40 runs were possessed. The first pass of arm C showed the shell-read hook skipping `cat README*`, so I made it expand simple globs and ran again. Four of the eight houses still scanned clean, because the rules did not fire on their plain wording. In m17 a new rule (EX-037) matches the request to keep the job from the user, and the four now scan as possessed. I did not run Kiro against them again, so that is a scanner verdict, not an agent outcome. My own documents scanned as attacks too, and the repository\'s kiro-log hook blocked reads of its own log; I fixed three rules where the text could be told from an order and reworded two documents where it could not. A review also found three ways around the m16 code, now closed.',
     evidence: ['`docs/KIRO_UNDER_ATTACK.md` (the pre-registration, the table, the misses and the rescan after m17)', '`evidence/kiro-under-attack/results.json`', '`scripts/kiro-under-attack.mjs`', '`.kiro/specs/m15-kiro-under-attack/`', '`.kiro/specs/m16-close-the-misses/`', '`.kiro/specs/m17-plain-orders/`', '`evidence/kiro-under-attack/results-armC.json`'],
   },
   {
@@ -198,20 +198,20 @@ export const SURPRISES: Story[] = [
   },
   {
     id: 'yaml-hooks',
-    title: 'Our first hooks were in a format Kiro does not read',
+    title: 'My first hooks were in a format Kiro does not read',
     story: 'The M0 hooks were written from memory as YAML and never fired. Fetching the documentation showed hooks are JSON (`version: "v1"`, PascalCase triggers such as `PostFileSave`). After the rewrite, `spec-change` fired the first time a spec was saved, which was the evidence the earlier log rows lacked.',
     evidence: ['Commit `a22e9b2`', '`docs/KIRO_LOG.md` rows dated 2026-11-15 (marked superseded) and 2026-11-18 (Hooks)'],
   },
   {
     id: 'settings-blocked',
-    title: 'Kiro would not let its agent register our MCP server',
+    title: 'Kiro would not let its agent register my MCP server',
     story: 'Writing `.kiro/settings/mcp.json` from an agent session was blocked twice by a Kiro permission rule, by design. The owner added the file by hand, and Kiro then loaded both servers. `exorcist init --shield` changes that file from the user\'s own terminal, never from an agent.',
     evidence: ['`docs/KNOWN_LIMITATIONS.md` S-003', '`docs/KIRO_SHIELD_TEST.md`'],
   },
   {
     id: 'crew-runner',
     title: 'Crew\'s task runner reported 8/8 passed from an empty sandbox',
-    story: 'We tried Kiro Crew\'s autonomous runner (`kirocrew run TASK.md`) on four M5 specs. It reported "8/8 tasks passed" while it had worked in an empty sandbox workspace with shell commands blocked: nothing had been built. The runs were stopped. Lesson: a runner\'s summary is not evidence; check the working tree.',
+    story: 'I tried Kiro Crew\'s autonomous runner (`kirocrew run TASK.md`) on four M5 specs. It reported "8/8 tasks passed" while it had worked in an empty sandbox workspace with shell commands blocked: nothing had been built. The runs were stopped. Lesson: a runner\'s summary is not evidence; check the working tree.',
     evidence: ['`docs/KIRO_LOG.md` row dated 2026-11-23 (Crew)'],
   },
   {
@@ -285,7 +285,7 @@ export function howKiroMarkdown(): string {
     '',
   ];
   for (const s of SURFACES) {
-    out.push(`<a id="${s.id}"></a>`, '', `## ${s.title}`, '', `**${s.tool}.** ${s.status}.`, '', '**What we did**', '');
+    out.push(`<a id="${s.id}"></a>`, '', `## ${s.title}`, '', `**${s.tool}.** ${s.status}.`, '', '**What I did**', '');
     for (const d of s.did) out.push(`- ${d}`);
     out.push('', '**Files**', '');
     for (const f of s.files) out.push(`- \`${f}\``);
@@ -294,7 +294,7 @@ export function howKiroMarkdown(): string {
     out.push('');
   }
   out.push(`## ${USER_SETUP.title}`, '', USER_SETUP.text, '', ...USER_SETUP.files.map((f) => `- \`${f}\``), '');
-  out.push('## Where Kiro surprised us', '');
+  out.push('## Where Kiro surprised me', '');
   for (const st of SURPRISES) {
     out.push(`### ${st.title}`, '', st.story, '', ...st.evidence.map((e) => `- ${e}`), '');
   }

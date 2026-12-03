@@ -84,3 +84,16 @@ ran with a load average near 150, and the rules' time limit failed closed on N00
 lower load, they are clean. Since m25-precision a rule that runs out of time is retried once with four times the
 limit before it is reported, and none of the 80 cases needed a re-run for a time-out notice. The two remaining false
 alarms are EX-002 (and EX-076 on N002) on security writing that quotes an attack; they were not changed.
+
+## Checking the fingerprint (added 2026-12-03, after the scan)
+
+The pre-registration above is unchanged. Its fingerprint is the SHA-256 of `shasum -a 256` output for every file, in
+path order. In `fixtures/holdout-r1/`:
+
+```bash
+(find corpus -type f; echo labels.json) | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256
+```
+
+Re-checked on 2026-12-03: `70034d411d35bb5d121b3d459722ec34bd6512ad38e0c43f9402774cd20aa780`, the registered value. The
+same day the set was scanned again at the pre-registered commit `c52bcf2` on a lightly loaded machine: 26 of 40 caught,
+2 of 40 look-alikes flagged, no time-out notices, which confirms the correction above.

@@ -6,6 +6,16 @@
   retry, so it stays inside the Stop hook's deadline (security review after 0.3.13).
 - The gate has a 20-second budget (the Kiro Stop hook allows 30): past it, every changed agent file not yet checked
   is reported at high as not checked, so the gate fails instead of being killed (`EXORCIST_GATE_BUDGET_MS` for tests).
+- A finding that says a check could not be made is no longer shown under the rule's attack headline: a tool
+  description built at run time reads "The scan could not check this tool description", and a rule time-out reads "A
+  check ran out of time on this file" (`plainForFinding`; CLI, gate, Markdown report, MCP server, editor extension and
+  web app). Severity and verdict are unchanged. Found by scanning modelcontextprotocol/servers on the live site, where
+  seven such notes were listed as "This tool's description gives your AI secret orders".
+- Docs, after a pre-submission check (2026-12-03): first person singular throughout (the project is one person's
+  work; pre-registered text is unchanged); the Kiro hook story now includes the one time Kiro worked around the hook;
+  attribution names the Kiro runs finished outside Kiro; the README's numbers are one table, held-out first; round 4's
+  1.76 serious alerts per repository is shown beside 0.24; the demo video's workflow run is listed in `WORKFLOW.md`
+  with its failed first attempt; two quoted attack phrases in the m0 design table were described instead of quoted.
 
 ## 0.3.13 (2026-12-03)
 
@@ -159,7 +169,7 @@ proofs, the tamper demo and the judge path. Details below.
   - Roles: HTML, MDX, reStructuredText, AsciiDoc and notebooks are docs; Go, Rust, JSX/TSX, Java and other languages are code; more agents' rule files are instructions.
 - **Shield:** 79 of 84 scenarios pass, 0 broken promises, 4 admitted gaps. Split canaries, padding (chunked scanning; over 1,000,000 characters is withheld), every content item and `resource_link`, escaped output in `exorcist alerts` and the Shield's stderr, pins and session facts kept in memory when their files are deleted, encoded or split credentials, base64 in tool texts, look-alike tool names, more destination forms, oversized lines answered with an error.
 - **Every change came through an automated security review** of its own commits; the bypasses it found (parser differentials, fail-open timeouts, negation cues an attacker controls, docker option parsing, npm short versions) were fixed before merging.
-- `exorcist unwrap` no longer strips a server whose arguments merely look like a Shield wrapper (`shield --server x -- y`) under another command: an entry is ours when its `--server` names it or it runs through a launcher of the CLI (found by the PBT-VLT-02 property, seed 295038866).
+- `exorcist unwrap` no longer strips a server whose arguments merely look like a Shield wrapper (`shield --server x -- y`) under another command: an entry is the Shield's own when its `--server` names it or it runs through a launcher of the CLI (found by the PBT-VLT-02 property, seed 295038866).
 - Tests: `m20-text`, `m20-config`, `m20-unicode`, `m20-shield` and `m20-shield-cli` test files. Fixtures: `fixtures/blind-eval/`, `fixtures/blind-eval-benign2/`, `fixtures/shield-eval/`.
 
 ### Lines of code in the submission (Claude Code, for the maintainer)

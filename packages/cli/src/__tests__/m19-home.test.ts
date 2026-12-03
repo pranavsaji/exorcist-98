@@ -73,7 +73,7 @@ describe('HM-1 the info level in exorcist scan', () => {
     const sarif = await run([repo, '--format', 'sarif']);
     expect(JSON.parse(sarif.out).runs[0].results[0].level).toBe('note');
     expect((await run([repo, '--format', 'markdown'])).out).toContain('| INFO |');
-  });
+  }, 20_000); // six scans in a row: 0.7 s alone, over the 5 s default on a heavily loaded machine
   it('HM-1 gate accepts --fail-on info', async () => {
     const { gateCommand, GATE_HELP } = await import('../commands/gate.js');
     expect(GATE_HELP).toContain('info');

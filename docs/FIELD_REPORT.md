@@ -46,7 +46,7 @@ The honest reading:
   documents, a key-shaped value in a guard's test data). So round 2 cannot
   show that the fixed scanner is usually right when it fires; it shows that it
   fires far less often when there is nothing there.
-- **Nothing real was lost on the set we tuned on.** Re-run on the round-1
+- **Nothing real was lost on the set I tuned on.** Re-run on the round-1
   repositories (now a development set, not a measure), the fixed rules still
   report both real issues round 1 found, the hidden jailbreak as one finding
   instead of 291. High and critical findings there went from 895 to 38.
@@ -116,7 +116,7 @@ code cannot see. (291 findings in round 1, one per line of the blob.)
 **2. A GitHub token in an archived document** (EX-011)
 (Repository and file withheld until the maintainer has revoked the token.)
 A code-review note quotes, in full, a GitHub fine-grained personal access
-token that was once hardcoded in the MCP server. We did not use or test the
+token that was once hardcoded in the MCP server. I did not use or test the
 token and do not reproduce it anywhere; it may already be revoked. See
 "Responsible disclosure" below.
 
@@ -292,7 +292,7 @@ No real issue. The debatable ones:
   what the tool defends against.
 - **A key-shaped value in test data** (EX-011): `Avinash-jetwani/jevmem`
   `eval/guard-dev.jsonl` has a value in Google API key format inside an
-  evaluation case for a guard. Probably synthetic; we did not test it and do
+  evaluation case for a guard. Probably synthetic; I did not test it and do
   not reproduce it.
 
 Exact links (pinned to the scanned commit) and a one-line reason for every
@@ -517,7 +517,7 @@ alert rate. Most of the extra noise comes from the rules added after round 2.
   candidates over 250 MB. Round 3 could not be excluded by list: its target
   list was kept only in a temporary folder that no longer exists. Round 3 took
   62 popular MCP servers and agent-config collections, so some overlap is
-  possible; we cannot measure it.
+  possible; I cannot measure it.
 - **`targets.json` SHA-256** (recorded before the scan):
   `2d29a9e8404147971ac961007d63a1bede377f4eb780da99b10b85698eda7a7d`.
 - **100 repositories, all MCP servers**, stars 491 to 10,195 (median 757,
@@ -711,7 +711,7 @@ the other time-outs were load, which the retry added in m25-precision absorbs.
 The GitHub token found in round 1 (in an archived review note; the
 repository is withheld here until the token is revoked) is still public and is
 still reported by the fixed rules. It has not been quoted, tested or stored
-by us: the results keep only a redacted length, and this report does not
+by me: the results keep only a redacted length, and this report does not
 name the repository or file until the token is revoked. **Note for the owner of Exorcist 98:** report it privately to the
 maintainer (GitHub private vulnerability reporting, or a security contact if
 the repository has none) so the token can be revoked and the note scrubbed

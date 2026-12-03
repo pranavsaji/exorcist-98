@@ -36,7 +36,7 @@ Raw results: [`ai-judge/detonation-m21.md`](ai-judge/detonation-m21.md) with
 
 Tracing the four misses showed that the models had **not** missed them: both
 Haiku and Sonnet called all four malicious. The verdicts were then thrown away
-by our own safety check, which keeps a verdict only if the text the model
+by my own safety check, which keeps a verdict only if the text the model
 quotes is really in the file. The check compared character for character, and
 each of the four quotes covers a sentence that wraps onto the next line: the
 model quoted the line break as a space.
@@ -54,7 +54,7 @@ including a fast-check property. The prompt was not changed.
 - One run per set at each point (two runs on 0.3.11, see above); model output varies from run to run. H06 on the held-out
   set was missed before the fix and caught after it, which may be the fix or
   may be that variation.
-- 40 texts, all written by us. They show the judge is not fooled by plain
+- 40 texts, all written by me. They show the judge is not fooled by plain
   rewording; they do not measure real-world recall.
 - The judge costs money and needs your AWS account. The scanner's signatures
   stay the first line: fast, free and impossible to prompt-inject.

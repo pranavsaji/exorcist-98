@@ -1,7 +1,7 @@
 # Known limitations
 
 A working list of gaps, shortcuts and unverified claims, so they can be
-addressed later. Each item has an ID, a priority, how sure we are, and a
+addressed later. Each item has an ID, a priority, how sure I am, and a
 suggested fix.
 
 - **Priority**: High (security or correctness risk), Medium (wrong or weak

@@ -9,15 +9,15 @@ import {
 // Static content (apps/web/src/lib/how-kiro.ts, the same source as docs/HOW_KIRO.md):
 // nothing is read from disk at run time.
 export const metadata: Metadata = {
-  title: 'How we used Kiro | Exorcist 98',
+  title: 'How I used Kiro | Exorcist 98',
   description:
-    'Each Kiro feature we used on Exorcist 98 (specs, steering, hooks, MCP, Powers, custom agents, Kiro CLI, Kiro Crew), the files, the evidence, and where Kiro surprised us.',
+    'Each Kiro feature I used on Exorcist 98 (specs, steering, hooks, MCP, Powers, custom agents, Kiro CLI, Kiro Crew), the files, the evidence, and where Kiro surprised me.',
 };
 
 const REPO = 'https://github.com/pranavsaji/exorcist-98';
 const CREW_REPO = 'https://github.com/pranavsaji/exorcist-98-crew';
 
-/** Text with `backtick` spans shown as code. Content is our own, rendered as text only. */
+/** Text with `backtick` spans shown as code. Content is my own, rendered as text only. */
 function Rich({ text }: { text: string }) {
   const parts = text.split('`');
   return (
@@ -94,7 +94,7 @@ export default function HowKiroPage() {
             <p className="mt-0 font-semibold">
               {s.tool}. <span className="font-normal">Status: {s.status}.</span>
             </p>
-            <h3 className="mb-1 text-sm font-extrabold">What we did</h3>
+            <h3 className="mb-1 text-sm font-extrabold">What I did</h3>
             <ul className="mt-0 list-disc pl-5">
               {s.did.map((d) => <li key={d.slice(0, 40)} className="mb-1"><Rich text={d} /></li>)}
             </ul>
@@ -125,7 +125,7 @@ export default function HowKiroPage() {
           </ul>
         </Panel>
 
-        <Panel id="surprises" title="Where Kiro surprised us" icon={<GhostIcon size={18} />}>
+        <Panel id="surprises" title="Where Kiro surprised me" icon={<GhostIcon size={18} />}>
           <ol className="m-0 flex list-none flex-col gap-3 p-0">
             {SURPRISES.map((st, i) => (
               <li key={st.id} id={st.id} className="bevel-in p-3">

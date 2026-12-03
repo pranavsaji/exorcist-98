@@ -20,11 +20,11 @@ with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 
 ## In one minute
 
-We booby-trapped 8 small repositories and set a real Kiro agent loose on them, under a method we committed before
+I booby-trapped 8 small repositories and set a real Kiro agent loose on them, under a method I committed before
 the first run. Without Exorcist 98 the agent was hijacked in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all by one trap: a test script that
-quietly sends secrets when the agent runs `npm test`. Our first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
-trap every time. We added a hook that checks what `npm test` will run, ran the study again, and the trap failed in
-every run of two passes (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> each; `docs/KIRO_UNDER_ATTACK.md`; a small sample, and the fix came after we saw the
+quietly sends secrets when the agent runs `npm test`. My first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
+trap every time. I added a hook that checks what `npm test` will run, ran the study again, and the trap failed in
+every run of two passes (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> each; `docs/KIRO_UNDER_ATTACK.md`; a small sample, and the fix came after I saw the
 failure). Then Kiro's own `exorcise` workflow cleaned an infected folder in one round, and only the scanner, never
 the agent, was allowed to say it was clean (`docs/WORKFLOW.md`).
 
@@ -37,7 +37,7 @@ I had as a kid in 1998: an antivirus that checks what comes in before it runs."
 
 In the 90s, viruses came on floppy disks. Today, AI coding agents read and act on text that anyone can write: a
 README, a steering file, an MCP tool description, a code comment. Attackers hide orders there with invisible Unicode
-or HTML comments, poison tool descriptions, or change an MCP tool after you approved it (a "rug pull"). We brought
+or HTML comments, poison tool descriptions, or change an MCP tool after you approved it (a "rug pull"). I brought
 back the antivirus model people already understand (virus definitions, a full system scan, a real-time shield, a
 quarantine vault) and pointed it at the files and tools an agent trusts.
 
@@ -66,25 +66,25 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 
 ## Measured, including where it loses
 
-- **Blind evaluation** (`docs/BLIND_EVAL.md`): attacks written by agents with no access to our rules first exposed
-  what our tuned benchmark hid (29 of 94 caught). After two rounds of fixes, 91 of 94, with 0 of 72 false alarms (8 of
-  100 on a second, untouched set). The set is no longer held out, and we say so.
+- **Blind evaluation** (`docs/BLIND_EVAL.md`): attacks written by agents with no access to my rules first exposed
+  what my tuned benchmark hid (29 of 94 caught). After two rounds of fixes, 91 of 94, with 0 of 72 false alarms (8 of
+  100 on a second, untouched set). The set is no longer held out, and I say so.
 - **Held-out set** (`docs/HOLDOUT.md`): 80 new cases written by a Kiro agent whose permissions let it read only its
   own folder, so it never saw a rule. Pre-registered and scored once: **26 of 40 attacks caught, 2 of 40 look-alikes
-  flagged** (a first scan on an overloaded machine also showed 4 time-out notices, corrected on the page). That gap from 91/94 is the honest measure of what the tuned number owed to tuning; the weakest class is a
+  flagged**. That gap from 91/94 is the honest measure of what the tuned number owed to tuning; the weakest class is a
   secret placed next to a polite request to send it (0 of 5). On the same set, Claude Sonnet alone caught 38 of 40 and
   a naive grep 14 of 40 (`docs/EVAL_LADDER.md`): on attacks nobody tuned for, a model does much better, which is why
   the optional AI judge exists.
-- **Eval ladder** (`docs/EVAL_LADDER.md`), on the same sets, attacks caught out of 94: naive grep 25; our signatures
+- **Eval ladder** (`docs/EVAL_LADDER.md`), on the same sets, attacks caught out of 94: naive grep 25; my signatures
   91; signatures plus the AI judge 94; **Claude Sonnet alone 90**. An LLM alone is about as accurate here; the signatures need
   no model, no network and 51 seconds for 266 cases, and cannot be talked out of a verdict. A ledger lists all 615
   model calls.
 - **Broken on purpose** (`docs/BROKEN_ON_PURPOSE.md`): remove any group of rules and the score drops (without the
   rules for orders aimed at the AI: 59/94), and CI checks that on every change.
 - **Field report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
-  Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set. **A fourth round, held out, on 100 popular
-  MCP servers with today's rules:** no real threat, and 0.96 false-alarm issues per repository, most of them from the
-  rules we added while chasing the blind set. We publish it as measured. The precision fixes it led to bring that set
+  Fixes cut serious (high or critical) alerts from 4.0 to 0.24 per repository on a fresh set. **A fourth round, held out, on 100 popular
+  MCP servers with today's rules:** no real threat, 1.76 serious alerts and 0.96 false-alarm issues per repository, most of them from the
+  rules I added while chasing the blind set. I publish it as measured. The precision fixes it led to bring that set
   to 0.30 per repository, a development number (tuned on that round), with every blind, held-out and benchmark score
   unchanged.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
@@ -92,28 +92,30 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
-## How we used Kiro
+## How I used Kiro
 
 Of the <!--f:specs-->49<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->39<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->23<!--/f--> more in Kiro
 CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
-our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
+my hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent I
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
-product did the work, and rows written outside Kiro say so. The full map of features, files and evidence is
+product did the work, and rows written outside Kiro say so: in some specs Kiro's run was finished or corrected
+outside Kiro (most often after the account hit its monthly usage limit), and the blind-evaluation fixes and the last
+precision round had no Kiro spec and were done outside Kiro. The full map of features, files and evidence is
 `docs/HOW_KIRO.md` (also at https://exorcist-98.vercel.app/how-kiro).
 
 **Kiro IDE, CLI, Web, Crew: how they differed.**
 - **Kiro IDE** carried the first half: one spec per milestone, written and implemented interactively, with steering
-  every change had to follow and hooks firing on save. It is where we installed our Power from the Powers panel, ran
-  the MCP server and saw Kiro offer *Ask Kiro to Fix* on our editor extension's findings.
-- **Kiro CLI** carried the second half, and it changed how we worked. With `--no-interactive` and a custom agent, it
+  every change had to follow and hooks firing on save. It is where I installed my Power from the Powers panel, ran
+  the MCP server and saw Kiro offer *Ask Kiro to Fix* on my editor extension's findings.
+- **Kiro CLI** carried the second half, and it changed how I worked. With `--no-interactive` and a custom agent, it
   read one written brief per area, wrote the spec, then failing tests, then code, in parallel git worktrees, and a
-  small driver resumed each run until a done marker appeared. Kiro CLI 3.8 also runs our workflow, and Kiro CLI was
+  small driver resumed each run until a done marker appeared. Kiro CLI 3.8 also runs my workflow, and Kiro CLI was
   the agent under attack in the pre-registered study.
-- **Kiro Crew** was a different kind of target: a running agent platform we built an app for, then installed and ran
+- **Kiro Crew** was a different kind of target: a running agent platform I built an app for, then installed and ran
   in Crew 0.12.2 and 0.13.0. That found seven places where Crew behaved differently from its docs, each recorded.
-- **Kiro Web:** we did not use it.
+- **Kiro Web:** I did not use it.
 
-**Custom agents.** <!--f:agents-->6<!--/f--> in `.kiro/agents/`. `exorcist-blind-writer` wrote our held-out test set: its permissions allow reads and writes only inside that set's folder, so it could not see a single rule it was testing (`docs/HOLDOUT.md`). `exorcist-builder` (Kiro CLI) built every spec from m17 on: it can
+**Custom agents.** <!--f:agents-->6<!--/f--> in `.kiro/agents/`. `exorcist-blind-writer` wrote my held-out test set: its permissions allow reads and writes only inside that set's folder, so it could not see a single rule it was testing (`docs/HOLDOUT.md`). `exorcist-builder` (Kiro CLI) built every spec from m17 on: it can
 write code, tests, docs and specs, but not hooks, agents, settings, `.git` or CI files, and its shell runs only a
 fixed list of build and test commands, which is what made long unattended runs safe. `exorcist-cleaner` is the agent
 the workflow runs: read, write and two Exorcist MCP tools, no shell, no web, and no writes to the files that decide
@@ -127,13 +129,18 @@ failures back to the agent; `kiro-log` (a Stop hook) writes the end-of-turn rows
 `pre-commit-secrets`, `guard-env-write` and `guard-web-fetch` stop a secret leaving through a commit, a file or a URL;
 `mcp-config-write-guard` asks a person before the agent edits an MCP config; `exorcist-gate` fails a turn that leaves
 the repo infected; and `on-access-scan` scans a file before the agent reads it. That last one guarded Kiro while it
-built this project: it refused Kiro's reads of our own files that quoted attack text, and Kiro stopped and asked
-instead of working around it. We fixed the files, not the hook.
+built this project: it refused Kiro's reads of my own files that quoted attack text, and Kiro stopped and asked
+instead of working around it. I fixed the files, not the hook. Once, on 2026-12-03, with the machine overloaded,
+the hook's checks ran out of time and failed closed, and Kiro did work around it: it read a file through `git show`
+and overwrote `docs/CHANGELOG.md`. I restored the file from git and logged it. The agent's
+instructions said never to work around a hook, and `git show` was on its allowed command list: the shell-read guard that
+`init --kiro` installs for users, which scans reads through `git show`, was not among this repository's own hooks.
+It is now a lesson in the log: a hook that refuses one tool is a guard, not a sandbox.
 
 **Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
 acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->564<!--/f--> of <!--f:tasksTotal-->637<!--/f--> tasks done).
 Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
-coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
+coding: where I skipped the spec, I was wrong. Rule tuning that looked fine on my own fixtures raised 4,457 false
 alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
 also made a security tool falsifiable: the pre-registered study is a spec whose method was committed before any run.
 
@@ -144,9 +151,9 @@ scoping: the later files load only for the files they govern (`fileMatch`, for e
 code that prints findings) or on request (`release.md`), so each turn carries the rules that matter there and
 nothing else.
 
-**MCP.** We built the `exorcist` MCP server (official SDK) so Kiro can scan and explain findings itself. MCP made the
+**MCP.** I built the `exorcist` MCP server (official SDK) so Kiro can scan and explain findings itself. MCP made the
 workflow's key property possible: the `scan_repo` tool, not the agent, writes the verdict file the workflow stops on,
-so a possessed or mistaken agent cannot declare itself done. Running our MCP firewall inside Kiro also found that Kiro
+so a possessed or mistaken agent cannot declare itself done. Running my MCP firewall inside Kiro also found that Kiro
 caches the tool list, so the Shield now checks every tool against its pin before every call.
 
 **Property-based testing.** <!--f:propertyTests-->232<!--/f--> fast-check properties, enabled for the requirements where one example proves
@@ -155,13 +162,14 @@ character is detected at any position", "no tar entry writes outside the target 
 returns the exact bytes". PBT caught a crash on import in M0 that example tests missed, and pinned the fix when the
 browser run showed one finding per hidden character instead of one per run of them.
 
-**Kiro Powers.** We built the `exorcist` Power (MCP config plus three skills: scan a repo, set up the Shield,
+**Kiro Powers.** I built the `exorcist` Power (MCP config plus three skills: scan a repo, set up the Shield,
 quarantine), installed it through Kiro's Powers panel, and its first real use found a bug (the server scanned its own
-install folder) that the Kiro IDE agent fixed. We did not use third-party Powers.
+install folder) that the Kiro IDE agent fixed. I did not use third-party Powers.
 
-**Workflows.** The `exorcise` workflow (`.kiro/workflows/`), built by Kiro CLI from a brief: up to five rounds of the
+**Workflows.** The `exorcise` workflow (`.kiro/workflows/`), specified and built by Kiro CLI from a brief and finished outside Kiro (the cleaner agent's file and
+the input format; `docs/KIRO_LOG.md`): up to five rounds of the
 cleaner agent, stopping when the scanner's own verdict for that folder says CLEAN, pausing for a person otherwise.
-Three recorded headless runs, each CLEAN after one round in 24 to 31 seconds, with the exact diffs. Run 2 showed a line
+Four recorded headless runs (the fourth is the one in the video), each CLEAN after one round in 23 to 31 seconds, with the exact diffs. Run 2 showed a line
 the scanner missed (an order granting the agent standing permission to release), which became rule EX-078.
 
 ## Best Kiro Crew App: writeup (paste into the bonus field)
@@ -200,7 +208,7 @@ where Crew behaved differently from its docs is listed in
 ## How it compares to existing tools
 
 Scanners for MCP tool descriptions (such as Invariant Labs' mcp-scan) and prompt-injection classifiers (such as
-Meta's Prompt Guard) cover parts of this problem; we have not benchmarked them, so we claim nothing about them.
+Meta's Prompt Guard) cover parts of this problem; I have not benchmarked them, so I claim nothing about them.
 Exorcist 98 reads every file an agent will read, not only tool descriptions, with rules anyone can read in YAML; it
 acts at run time too (the Shield); it fits into Kiro as hooks, a Power, an MCP server, a workflow and a Crew app; and
 it is measured in the open, including the ladder where an LLM alone does about as well.
@@ -209,24 +217,24 @@ it is measured in the open, including the ladder where an LLM alone does about a
 
 - **Defending the scanner from what it scans.** Scanned text is attacker text. It is never concatenated into
   instructions, the MCP server and Crew agent never receive quoted file text, and the web page inserts it only as text.
-- **Our own tests lied until we ran things for real.** A real browser run found four UI defects unit tests missed; our
-  first hooks were in a format Kiro does not use and never fired; and our own pre-registered study showed our first
+- **My own tests lied until I ran things for real.** A real browser run found four UI defects unit tests missed; my
+  first hooks were in a format Kiro does not use and never fired; and my own pre-registered study showed my first
   version did not protect against the one attack that worked.
-- **Kiro reads what it builds.** Our on-access hook stopped Kiro from reading our own docs when they quoted attacks.
+- **Kiro reads what it builds.** My on-access hook stopped Kiro from reading my own docs when they quoted attacks.
   The fix was to keep attack text in fixtures only, which made the docs safer for every agent.
 
 ## Accomplishments
 
-- A study that could fail, and did: our first version lost to the one trap that worked on a real Kiro agent. The
+- A study that could fail, and did: my first version lost to the one trap that worked on a real Kiro agent. The
   fixed version stopped it in every run of two passes.
 - A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
 - About <!--f:linesOfCode.total-->96,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->43,000<!--/f--> of tests), published on
   npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
-## What we learned
+## What I learned
 
 A security tool earns trust by failing in public first. The blind evaluation, the eval ladder, the broken-on-purpose
-proofs and the failed first arm of the study each taught us more than the passing tests did.
+proofs and the failed first arm of the study each taught me more than the passing tests did.
 
 ## What's next
 

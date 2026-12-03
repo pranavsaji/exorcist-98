@@ -1,6 +1,6 @@
 # Safeguards broken on purpose (m22, 2026-12-02)
 
-Written by Claude Code for the maintainer. Evidence that the checks behind our numbers can fail: each
+Written by Claude Code for the maintainer. Evidence that the checks behind my numbers can fail: each
 safeguard below was switched off on purpose, and the score or a named test fell. A harness that cannot fail
 proves nothing.
 

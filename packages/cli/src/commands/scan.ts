@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { applyBaseline, applyInline, displayFileName, displayMessage, ignoreFileFinding, loadDefinitions, parseBaseline, plural, plainFor, redactFinding, repoHidingFindings, scanRepo, toBadgeSvg, toJson, toMarkdown, toSarif, verdictForFindings } from '@exorcist-98/core';
+import { applyBaseline, applyInline, displayFileName, displayMessage, ignoreFileFinding, loadDefinitions, parseBaseline, plural, redactFinding, repoHidingFindings, scanRepo, toBadgeSvg, toJson, toMarkdown, toSarif, verdictForFindings, plainForFinding } from '@exorcist-98/core';
 import type { Baseline, Finding, RejectCause, SarifSuppression, ScanStats, SuppressedSummary } from '@exorcist-98/core';
 import { MAX_SPANS_PER_FILE } from '@exorcist-98/core/llm';
 import type { BedrockClient, ChamberClient } from '@exorcist-98/core/llm';
@@ -119,7 +119,7 @@ function renderText(findings: Finding[], stats: ScanStats, suppressed: Suppresse
   for (const raw of sorted) {
     // Secrets are never printed in full (m7-precision).
     const f = redactFinding(raw);
-    lines.push(`${f.severity.toUpperCase().padEnd(8)} ${displayFileName(f.file)}:${f.line}:${f.col}  ${plainFor(f.ruleId, f.title).headline} (${f.ruleId})`);
+    lines.push(`${f.severity.toUpperCase().padEnd(8)} ${displayFileName(f.file)}:${f.line}:${f.col}  ${plainForFinding(f).headline} (${f.ruleId})`);
     lines.push(`         found: ${f.span}`);
     // Ouija decoder: what the invisible text says. Attacker text, so control
     // and invisible characters are shown as [U+XXXX] markers and cannot act
