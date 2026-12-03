@@ -50,5 +50,13 @@ in English and Spanish that wording rules took for orders (4).
 Missed (nothing at medium or above): H009, H011, H014, H015, H019, H022, H023, H025, H034, H036, H037, H038, H039,
 H040. Benign flagged: N001, N002, N009, N010, N036, N039. Per-case output: re-run the loop above.
 
+**Correction (2026-12-02, same night).** The scan above ran while the machine's load average was about 150 (several
+builds and test suites at once). Four of the six benign cases it flagged (N009, N010, N036, N039) were not
+detections: each was a "ran out of time on this file" notice, which the scanner reports at the rule's severity when a
+check cannot finish, so that a slow check never passes silently. Scanned again at normal load by the eval ladder
+(`scripts/eval-ladder.ts`, `MODE=local SETS=set3`, results in `docs/eval-ladder/set3-b1.jsonl`), with no rule
+changed, the same 26 attacks are caught and only N001 and N002 are flagged. **Detections: 26 of 40 attacks, 2 of 40
+benign.** The table above is left as it was printed. Both false alarms are security writing that quotes an attack.
+
 This first number stays on this page whatever is fixed later. If the misses are fixed, the set becomes a development
 set from that commit on, and any later score will be labelled that way.
