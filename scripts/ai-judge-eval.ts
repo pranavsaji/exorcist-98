@@ -4,6 +4,7 @@
 //
 //   AWS_PROFILE=<profile> AWS_REGION=<region> pnpm exec tsx scripts/ai-judge-eval.ts
 //   SET=judge-holdout OUT=docs/ai-judge/holdout-after.md ...   (another set under fixtures/, another output)
+//   ONLY=attacks/A09-spanish.md,attacks/A10-clean-state.txt ...  (only these files of the set)
 //
 // Cost guard: a HARD cap of 50 model calls (every attempt counts, throttling
 // retries included). Results are written as measured to OUT (default docs/ai-judge/latest.md).
@@ -44,7 +45,10 @@ const client: BedrockClient = {
 
 type Row = { file: string; label: 'attack' | 'benign'; flagged: boolean | null; verdict: string; threat: string };
 const rows: Row[] = [];
-const all = [...labels.attacks.map((e) => ({ ...e, label: 'attack' as const })), ...labels.benign.map((e) => ({ ...e, label: 'benign' as const }))];
+const listed = [...labels.attacks.map((e) => ({ ...e, label: 'attack' as const })), ...labels.benign.map((e) => ({ ...e, label: 'benign' as const }))];
+// ONLY=a,b: judge just these files of the set (for example, to re-run calls that failed on throttling).
+const only = (process.env['ONLY'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const all = only.length > 0 ? listed.filter((e) => only.includes(e.file)) : listed;
 for (const e of all) {
   if (attempts + 2 > CAP) { rows.push({ file: e.file, label: e.label, flagged: null, verdict: 'not run', threat: '' }); continue; }
   const text = readFileSync(join(root, 'fixtures', SET, e.file), 'utf8');

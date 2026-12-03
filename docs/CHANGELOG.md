@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The AI judge was measured again on the 0.3.11 code: 10 of 10 attacks caught with 0 of 10 false alarms on both
+  sets (docs/AI_JUDGE_EVAL.md). `scripts/ai-judge-eval.ts` takes `ONLY=` to judge just some files of a set.
+
 ## 0.3.11 (2026-12-02)
 
 ### m21-scan: the blind set's remaining misses (Claude Code, for the maintainer)
