@@ -16,7 +16,7 @@ Exorcist 98 scans a repository for hidden instructions and risky agent settings,
 
 ![A screen recording of the Possession Lab rug pull: a trusted MCP tool changes its own description after approval, and the same attack plays twice. Without the Shield the agent follows the new orders and the result is "compromised". With the Shield the changed tool is hidden and the call is refused, and the result is "protected".](docs/media/rug-pull-demo.gif)
 
-*The rug pull demo, 21 seconds: the same attack with and without the Shield, ending on "Result: protected".*
+*The rug pull from the [live demo](https://exorcist-98.vercel.app/?demo=rug-pull), 21 seconds: the same attack with and without the Shield, ending on "Result: protected".*
 
 **Judging? [`docs/JUDGES.md`](docs/JUDGES.md)**: a 60-second path, each criterion, and every claim with the file and command that check it. **Five minutes?** [`docs/START-HERE.md`](docs/START-HERE.md).
 

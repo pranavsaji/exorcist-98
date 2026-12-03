@@ -46,11 +46,15 @@ const anchors = (md: string): Set<string> => new Set([...md.matchAll(/^#{1,6}\s+
 /** The first lines of the README that hold something, in order. */
 const readmeLines = README.split('\n');
 const pitchAt = readmeLines.findIndex((l) => l.startsWith('**The 90s antivirus'));
-const nonEmptyAfter = (n: number): string[] => readmeLines.slice(pitchAt + 1).filter((l) => l.trim() !== '').slice(0, n);
+// m24-readme (RM-1) moved the recording below the problem, the install lines and the demo links; these tests follow it.
+const gifAt = readmeLines.findIndex((l) => l.startsWith('![') && l.includes('(docs/media/rug-pull-demo.gif)'));
+const nonEmptyAfter = (n: number): string[] => readmeLines.slice(gifAt).filter((l) => l.trim() !== '').slice(0, n);
 
 describe('FF-1 the README opens with a moving picture', () => {
-  it('FF-1.1 the recording is the first thing under the one-line pitch', () => {
+  it('FF-1.1 the recording is on the first screen, after the one-line pitch (m24-readme order)', () => {
     expect(pitchAt).toBeGreaterThan(0);
+    expect(gifAt).toBeGreaterThan(pitchAt);
+    expect(gifAt).toBeLessThan(40);
     expect(nonEmptyAfter(1)[0]).toMatch(/^!\[[^\]]+\]\(docs\/media\/rug-pull-demo\.gif\)$/);
   });
 
@@ -98,7 +102,7 @@ describe('FF-1 the README opens with a moving picture', () => {
 describe('FF-2 docs/START-HERE.md', () => {
   it('FF-2.1 the page exists and the README links it from its top', () => {
     expect(START.startsWith('# Start here')).toBe(true);
-    const top = readmeLines.slice(0, 14).join('\n');
+    const top = readmeLines.slice(0, 40).join('\n');
     expect(top).toContain('(docs/START-HERE.md)');
   });
 
@@ -236,7 +240,7 @@ describe('FF-3 how this differs from tools that already exist', () => {
 
 describe('FF-5 finish', () => {
   it('FF-5.1 docs/KIRO_LOG.md has a row for this work by the Kiro IDE agent', () => {
-    const rows = read('docs/KIRO_LOG.md').split('\n').filter((l) => l.includes('m14-first-five-minutes'));
+    const rows = read('docs/KIRO_LOG.md').split('\n').filter((l) => l.startsWith('| ') && l.includes('m14-first-five-minutes'));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain('Kiro IDE agent');
     expect(rows[0]).toContain('TASK-judges.md');
