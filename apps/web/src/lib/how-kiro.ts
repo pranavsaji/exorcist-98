@@ -114,12 +114,12 @@ export const SURFACES: Surface[] = [
     id: 'agents',
     title: 'Custom agents',
     tool: 'Kiro CLI and Kiro Crew',
-    status: `Five Kiro agents, two run for real (exorcist-builder built ${CLI_SPECS} specs; exorcist-cleaner runs the workflow), plus one Crew agent`,
+    status: `Six Kiro agents, three run for real (exorcist-builder built ${CLI_SPECS} specs; exorcist-cleaner runs the workflow; exorcist-blind-writer wrote the held-out set), plus one Crew agent`,
     did: [
       'In `.kiro/agents/`: `exorcist-reviewer` (only the three read-only Exorcist tools, from its own `exorcist` MCP server) `exorcist-red-team` (writes defanged samples only under `fixtures/benchmark/`, runs one test command) and `exorcist-builder` (ran the m17 brief headless in Kiro CLI: writes code and docs but not hooks, agents, settings, `.git` or `.github`, and its shell runs only a fixed list of build, test and read commands; it then built every spec from `m17` on headless) and `exorcist-cleaner` (the agent the `exorcise` workflow runs: read, write and two Exorcist MCP tools, no shell or web, writes to agent, CI and git settings denied in any letter case; run three times by Kiro CLI, see `docs/WORKFLOW.md`). Checked field by field against kiro.dev/docs/custom-agents/configuration-reference; the reviewer had no MCP server of its own, so on a clone its tools did not exist, and now has one. To start one: trust the workspace in Kiro IDE and pick it in the agent picker of the chat header, or in Kiro CLI run `kiro-cli chat --agent exorcist-reviewer` (or `/agent swap` in a session). Use `exorcist-red-team` the same way.',
       'In the Crew app: the `exorcist-sentry` agent, with one read-only MCP tool (`patrol_status`) that returns levels, counts and file:line but never quoted text. Seen in Crew chat reporting the Haunted Repo correctly with none of the 26 quoted spans in its reply, and running unattended from an agent cron.',
     ],
-    files: ['.kiro/agents/exorcist-reviewer.json', '.kiro/agents/exorcist-red-team.json', '.kiro/agents/exorcist-builder.json', '.kiro/agents/exorcist-cleaner.json', 'exorcist-98-crew/agents/exorcist-sentry.json'],
+    files: ['.kiro/agents/exorcist-reviewer.json', '.kiro/agents/exorcist-red-team.json', '.kiro/agents/exorcist-builder.json', '.kiro/agents/exorcist-cleaner.json', '.kiro/agents/exorcist-blind-writer.json', 'exorcist-98-crew/agents/exorcist-sentry.json'],
     evidence: ['`docs/KIRO_LOG.md` rows dated 2026-11-19 (Crew)'],
   },
   {

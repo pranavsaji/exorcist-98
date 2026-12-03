@@ -15,7 +15,7 @@ Kiro specified and implemented 35 of the 45 specs in `.kiro/specs/`: 16 in Kiro 
 | [Hooks](#hooks) | Kiro IDE | Used to build it; shipped to users by exorcist init |
 | [MCP](#mcp) | Kiro IDE | Run inside Kiro; shipped to users |
 | [Powers](#powers) | Kiro Powers | Built, published, and installed through Kiro's Powers panel |
-| [Custom agents](#agents) | Kiro CLI and Kiro Crew | Five Kiro agents, two run for real (exorcist-builder built 19 specs; exorcist-cleaner runs the workflow), plus one Crew agent |
+| [Custom agents](#agents) | Kiro CLI and Kiro Crew | Six Kiro agents, three run for real (exorcist-builder built 19 specs; exorcist-cleaner runs the workflow; exorcist-blind-writer wrote the held-out set), plus one Crew agent |
 | [Workflows](#workflows) | Kiro CLI 3.8 | Built by Kiro CLI, then run by Kiro CLI three times: each run cleaned its folder in one round |
 | [Kiro CLI](#cli) | Kiro CLI 3.5 to 3.8, headless | Specified and implemented 19 specs from written briefs, ran the attack study and runs the workflow |
 | [Kiro Crew](#crew) | Kiro Crew 0.12.2 and 0.13.0 | Built for it and run inside it |
@@ -163,7 +163,7 @@ Kiro specified and implemented 35 of the 45 specs in `.kiro/specs/`: 16 in Kiro 
 
 ## Custom agents
 
-**Kiro CLI and Kiro Crew.** Five Kiro agents, two run for real (exorcist-builder built 19 specs; exorcist-cleaner runs the workflow), plus one Crew agent.
+**Kiro CLI and Kiro Crew.** Six Kiro agents, three run for real (exorcist-builder built 19 specs; exorcist-cleaner runs the workflow; exorcist-blind-writer wrote the held-out set), plus one Crew agent.
 
 **What we did**
 
@@ -176,6 +176,7 @@ Kiro specified and implemented 35 of the 45 specs in `.kiro/specs/`: 16 in Kiro 
 - `.kiro/agents/exorcist-red-team.json`
 - `.kiro/agents/exorcist-builder.json`
 - `.kiro/agents/exorcist-cleaner.json`
+- `.kiro/agents/exorcist-blind-writer.json`
 - `exorcist-98-crew/agents/exorcist-sentry.json`
 
 **Evidence**

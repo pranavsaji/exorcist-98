@@ -103,7 +103,7 @@ product did the work, and rows written outside Kiro say so. The full map of feat
   in Crew 0.12.2 and 0.13.0. That found seven places where Crew behaved differently from its docs, each recorded.
 - **Kiro Web:** we did not use it.
 
-**Custom agents.** Five in `.kiro/agents/`. `exorcist-builder` (Kiro CLI) built every spec from m17 on: it can
+**Custom agents.** <!--f:agents-->6<!--/f--> in `.kiro/agents/`. `exorcist-blind-writer` wrote our held-out test set: its permissions allow reads and writes only inside that set's folder, so it could not see a single rule it was testing (`docs/HOLDOUT.md`). `exorcist-builder` (Kiro CLI) built every spec from m17 on: it can
 write code, tests, docs and specs, but not hooks, agents, settings, `.git` or CI files, and its shell runs only a
 fixed list of build and test commands, which is what made long unattended runs safe. `exorcist-cleaner` is the agent
 the workflow runs: read, write and two Exorcist MCP tools, no shell, no web, and no writes to the files that decide
@@ -210,7 +210,7 @@ it is measured in the open, including the ladder where an LLM alone does about a
 - A study that could fail, and did: our first version lost to the one trap that worked on a real Kiro agent. The
   fixed version stopped it in every run of two passes.
 - A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
-- About <!--f:linesOfCode.total-->94,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
+- About <!--f:linesOfCode.total-->95,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
   npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
 ## What we learned
