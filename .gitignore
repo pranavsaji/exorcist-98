@@ -150,6 +150,7 @@ vite.config.ts.timestamp-*
 
 # e2e output
 e2e-output/
+a11y-output/
 
 # CLI build output
 packages/cli/definitions/

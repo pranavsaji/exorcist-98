@@ -90,3 +90,14 @@ export function ShapeIcon({ shape, size = 12 }: { shape: Shape; size?: number })
     </svg>
   );
 }
+
+/** A check, a cross or a dash: the shape of a pass, a fail or "not checked", so colour is never the only signal. */
+export function MarkIcon({ mark, size = 12 }: { mark: 'check' | 'cross' | 'dash'; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-mark={mark}>
+      {mark === 'check' && <path d="M2 8.5l4 4L14 3.5" fill="none" stroke="currentColor" strokeWidth="2.8" />}
+      {mark === 'cross' && <path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="2.8" />}
+      {mark === 'dash' && <path d="M3 8h10" fill="none" stroke="currentColor" strokeWidth="2.8" />}
+    </svg>
+  );
+}

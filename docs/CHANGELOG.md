@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Web: a **Tamper with the Log** window (`/?open=tamper`, Start menu, first screen). A short Shield session log
+  (an allowed call, a poisoned tool withheld, a secret-carrying call held, a call blocked) with each event's hash and
+  previous hash; Verify chain, Rewrite an event (the blocked call becomes allowed) and Reset. It runs the Shield's own
+  `verifyChain` from `chain-core.ts` in the browser, so it fails at exactly the rewritten event, as `exorcist verify-log`
+  would. A **Judging? Start here (60 seconds)** panel on the first screen links the Haunted Repo scan, the rug pull
+  blocked by the Shield, the tamper demo and the evidence docs. `pnpm a11y` (scripts/a11y-check.mjs) runs axe on the
+  home page, the judge path, the tamper demo and the encyclopedia at 1366 and 390 px wide and fails on any violation or
+  sideways scroll.
 - The AI judge was measured again on the 0.3.11 code: 10 of 10 attacks caught with 0 of 10 false alarms on both
   sets (docs/AI_JUDGE_EVAL.md). `scripts/ai-judge-eval.ts` takes `ONLY=` to judge just some files of a set.
 

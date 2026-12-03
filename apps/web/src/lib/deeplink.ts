@@ -8,15 +8,16 @@ import { parseGithubUrl } from './github';
  *   /?repo=owner/name[/tree/ref]   scan that public GitHub repository
  *   /?demo=haunted                 scan the Haunted Repo
  *   /?demo=<scenario>              open the Possession Lab and play that attack
- *   /?open=byoa|field|map          open Bring Your Own Attack, the Field Report,
- *                                  or the Haunted House Map (after a Haunted Repo scan)
+ *   /?open=byoa|field|map|tamper   open Bring Your Own Attack, the Field Report,
+ *                                  the Haunted House Map (after a Haunted Repo scan)
+ *                                  or the Tamper with the Log window
  */
 
 /** The Possession Lab scenarios a link may name (same ids as the Shield simulator). */
 export const LAB_SCENARIOS = ['rug-pull', 'poisoned-tool', 'secret-leak', 'unknown-host', 'poisoned-result', 'canary', 'trifecta', 'hidden-web-text', 'settings-tamper'] as const;
 export type LabScenario = (typeof LAB_SCENARIOS)[number];
 
-export const OPEN_TARGETS = ['byoa', 'field', 'map'] as const;
+export const OPEN_TARGETS = ['byoa', 'field', 'map', 'tamper'] as const;
 export type OpenTarget = (typeof OPEN_TARGETS)[number];
 
 export type DeepLink =

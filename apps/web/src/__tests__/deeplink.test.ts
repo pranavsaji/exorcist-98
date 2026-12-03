@@ -31,7 +31,7 @@ describe('deep links', () => {
   });
 
   it('?open= opens a window; unknown targets and repeated keys are ignored', () => {
-    for (const t of ['byoa', 'field', 'map'] as const) expect(parseDeepLink(`?open=${t}`)).toEqual({ kind: 'open', target: t });
+    for (const t of ['byoa', 'field', 'map', 'tamper'] as const) expect(parseDeepLink(`?open=${t}`)).toEqual({ kind: 'open', target: t });
     expect(parseDeepLink('?open=about')).toBeNull();
     expect(parseDeepLink('?open=byoa&open=field')).toBeNull();
     expect(parseDeepLink('?demo=haunted&demo=rug-pull')).toBeNull();

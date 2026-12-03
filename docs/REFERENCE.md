@@ -16,6 +16,7 @@ No install, no sign-in. Every link below opens the live app on that exact moment
 | [`/?open=byoa`](https://exorcist-98.vercel.app/?open=byoa) | Bring Your Own Attack: paste any text and get the real scanner's and Shield's verdict |
 | [`/?open=map`](https://exorcist-98.vercel.app/?open=map) | The Haunted House Map of a config that forms the lethal trifecta |
 | [`/?open=field`](https://exorcist-98.vercel.app/?open=field) | What happened when we scanned <!--f:fieldReport.repos-->483<!--/f--> real public repositories |
+| [`/?open=tamper`](https://exorcist-98.vercel.app/?open=tamper) | Tamper with the Log: rewrite a blocked call in a Shield log as allowed, and watch the same check as `exorcist verify-log` name the event that changed |
 | [`/?repo=owner/name`](https://exorcist-98.vercel.app/?repo=modelcontextprotocol/servers) | Any public GitHub repository (branch, tag and commit links work too). The address bar is a shareable link to the scan |
 
 Private project? Upload a .zip (up to 4 MB). It is unpacked only for the scan and deleted straight after.

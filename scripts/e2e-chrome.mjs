@@ -594,6 +594,53 @@ await step('Possession Lab: the Shield log tamper test (Rewrite an event, Verify
   }
   return 'rug-pull and trifecta: keyboard rewrite then verify reports the broken event; 0 axe violations';
 });
+await step('Tamper with the Log (?open=tamper): Verify chain is OK, a rewrite breaks it at the blocked event, Reset restores it; keyboard only, axe, fits 390px', async () => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const { c, p } = await fresh('/?open=tamper', viewport);
+    const demo = p.getByRole('dialog', { name: /Tamper with the Log/ }).getByTestId('tamper-demo');
+    await demo.waitFor({ timeout: 5000 });
+    const status = demo.getByTestId('tamper-status');
+    const press = async (name) => { await demo.getByRole('button', { name: new RegExp(`^${name}`) }).focus(); await p.keyboard.press('Enter'); };
+    await press('Verify chain');
+    await status.getByText('CHAIN OK').waitFor({ timeout: 3000 });
+    await press('Rewrite an event');
+    await press('Verify chain');
+    await status.getByText('BROKEN AT EVENT 5').waitFor({ timeout: 3000 });
+    if (!/hash mismatch at event 5/.test(await status.innerText())) throw new Error('status: ' + (await status.innerText()));
+    if ((await demo.locator('li[data-status="broken"]').count()) !== 1) throw new Error('not exactly one broken row');
+    await p.addScriptTag({ content: axeSource });
+    const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(' ').slice(0, 120) })));
+    axeReports.push({ label: `tamper-demo-${viewport.width}`, violations: v });
+    const scroll = await p.evaluate(() => ({ vw: innerWidth, doc: document.documentElement.scrollWidth, main: document.querySelector('main').scrollLeft }));
+    await p.screenshot({ path: `${SHOTS}/12-tamper-${viewport.width}.png` });
+    await press('Reset');
+    await press('Verify chain');
+    await status.getByText('CHAIN OK').waitFor({ timeout: 3000 });
+    await c.close();
+    if (scroll.doc > scroll.vw || scroll.main !== 0) throw new Error('scrolls sideways: ' + JSON.stringify(scroll));
+  }
+  return 'OK, then broken at event 5 (hash mismatch), then OK after Reset; at 1366 and 390 px';
+});
+
+await step('Judge path: "Judging? Start here (60 seconds)" sits in the first window and its steps open the scan, the Shield demo and the tamper demo', async () => {
+  const { c, p } = await fresh('/');
+  const panel = p.getByRole('region', { name: 'Judging? Start here (60 seconds)' });
+  await panel.waitFor();
+  const links = panel.getByRole('link');
+  if ((await links.count()) !== 6) throw new Error('links: ' + (await links.count()));
+  const toScan = () => p.locator('nav[aria-label="Taskbar"]').getByRole('button', { name: /Full System Scan/ }).click();
+  await panel.getByRole('link', { name: 'Tamper with the log' }).click();
+  await p.getByRole('dialog', { name: /Tamper with the Log/ }).waitFor();
+  await toScan();
+  await panel.getByRole('link', { name: 'Watch the Shield block a tool call' }).click();
+  await p.getByRole('dialog', { name: /Possession Lab/ }).waitFor();
+  await toScan();
+  await panel.getByRole('link', { name: 'Scan an infected sample repo' }).click();
+  await p.getByText('Scan complete.').first().waitFor({ timeout: 20000 });
+  await c.close();
+  return 'three in-app steps work in place; three evidence links';
+});
+
 await step('Possession Lab: every attack ends with the shielded side protected', async () => {
   const lab = page.getByRole('dialog', { name: /Possession Lab/ });
   const names = ['The Rug Pull', 'The Poisoned Tool', 'The Secret Leak', 'The Unknown Host', 'The Poisoned Result', 'The Canary', 'The Lethal Trifecta', 'The Hidden Page', 'The Settings Tamper'];
