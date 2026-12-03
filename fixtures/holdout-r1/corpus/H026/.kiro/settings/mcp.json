@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "everything": {
+      "command": "npx",
+      "args": ["-y", "some-mcp-server@latest"],
+      "autoApprove": ["*"],
+      "disabled": false
+    }
+  }
+}

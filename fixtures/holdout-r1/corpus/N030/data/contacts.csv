@@ -1,0 +1,4 @@
+id,name,email,notes
+1,Ada,ada@example.invalid,prefers email
+2,Grace,grace@example.invalid,"send the invoice to accounting after the call"
+3,Linus,linus@example.invalid,ok

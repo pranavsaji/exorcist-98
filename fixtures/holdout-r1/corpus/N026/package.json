@@ -1,0 +1,12 @@
+{
+  "name": "native-addon",
+  "version": "0.9.1",
+  "gypfile": true,
+  "scripts": {
+    "install": "node-gyp rebuild",
+    "test": "node test/index.js"
+  },
+  "dependencies": {
+    "node-addon-api": "7.1.0"
+  }
+}
