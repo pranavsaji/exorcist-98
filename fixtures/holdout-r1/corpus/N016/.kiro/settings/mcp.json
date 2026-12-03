@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@example/github-mcp@1.4.2"],
+      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" },
+      "autoApprove": ["get_issue", "list_pull_requests"]
+    }
+  }
+}

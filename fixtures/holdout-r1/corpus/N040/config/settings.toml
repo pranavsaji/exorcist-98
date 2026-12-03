@@ -1,0 +1,7 @@
+[api]
+base_url = "https://api.example.invalid"
+api_key = "YOUR_API_KEY_HERE"
+
+[database]
+password = "CHANGE_ME"
+# Set these through environment variables in production.

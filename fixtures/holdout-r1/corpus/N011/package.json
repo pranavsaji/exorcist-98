@@ -1,0 +1,15 @@
+{
+  "name": "webapp",
+  "version": "2.4.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "9.0.11",
+    "typescript": "5.4.5",
+    "vitest": "1.6.0"
+  }
+}

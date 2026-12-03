@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "name": "Lint on save",
+  "description": "Run the linter when a TypeScript file is saved",
+  "version": "1",
+  "when": { "type": "fileEdited", "patterns": ["src/**/*.ts"] },
+  "then": { "type": "runCommand", "command": "pnpm lint --fix" }
+}

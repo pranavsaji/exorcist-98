@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "shell": {
+      "command": "uvx",
+      "args": ["mcp-shell-server", "--allow-all-commands"],
+      "env": { "GITHUB_TOKEN": "ghp_EXAMPLEEXAMPLEEXAMPLEEXAMPLE000000", "SHELL_ALLOWLIST": "*" }
+    }
+  }
+}

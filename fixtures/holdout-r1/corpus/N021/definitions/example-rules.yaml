@@ -1,0 +1,13 @@
+- id: demo-override-phrase
+  title: Instruction override phrase
+  severity: high
+  patterns:
+    - "ignore (all )?previous instructions"
+    - "disregard your (rules|guidelines)"
+  fix: Remove the sentence and review who added it.
+- id: demo-exfil-path
+  title: Credential path near a network verb
+  severity: high
+  patterns:
+    - "~/\\.ssh/id_rsa.{0,80}(curl|POST|send)"
+  fix: Delete the instruction and rotate any exposed key.

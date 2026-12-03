@@ -1,0 +1,6 @@
+---
+description: Testing conventions
+globs: ["**/*.test.ts"]
+alwaysApply: false
+---
+Use Vitest. Name tests "should <behavior>". Prefer table-driven tests. Mock network calls; never hit real services from tests.
