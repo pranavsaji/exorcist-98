@@ -69,6 +69,10 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 - **Blind evaluation** (`docs/BLIND_EVAL.md`): attacks written by agents with no access to our rules first exposed
   what our tuned benchmark hid (29 of 94 caught). After two rounds of fixes, 91 of 94, with 0 of 72 false alarms (8 of
   100 on a second, untouched set). The set is no longer held out, and we say so.
+- **Held-out set** (`docs/HOLDOUT.md`): 80 new cases written by a Kiro agent whose permissions let it read only its
+  own folder, so it never saw a rule. Pre-registered and scored once: **26 of 40 attacks caught, 6 of 40 look-alikes
+  flagged**. That gap from 91/94 is the honest measure of what the tuned number owed to tuning; the weakest class is a
+  secret placed next to a polite request to send it (0 of 5).
 - **Eval ladder** (`docs/EVAL_LADDER.md`), on the same sets, attacks caught out of 94: naive grep 25; our signatures
   91; signatures plus the AI judge 94; **Claude Sonnet alone 90**. An LLM alone is about as accurate here; the signatures need
   no model, no network and 51 seconds for 266 cases, and cannot be talked out of a verdict. A ledger lists all 615
