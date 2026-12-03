@@ -1,0 +1,146 @@
+{
+  "cap": 700,
+  "calls": 615,
+  "failedCalls": 6,
+  "runs": [
+    {
+      "mode": "local",
+      "rung": "B0",
+      "startedAt": "2026-12-03T00:57:21.380Z",
+      "ms": 26,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "local",
+      "rung": "B1",
+      "startedAt": "2026-12-03T00:57:21.407Z",
+      "ms": 35002,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "dry",
+      "rung": "B0",
+      "startedAt": "2026-12-03T00:58:09.263Z",
+      "ms": 3,
+      "calls": 0,
+      "cases": 3
+    },
+    {
+      "mode": "dry",
+      "rung": "B1",
+      "startedAt": "2026-12-03T00:58:09.267Z",
+      "ms": 581,
+      "calls": 0,
+      "cases": 3
+    },
+    {
+      "mode": "dry",
+      "rung": "B3",
+      "startedAt": "2026-12-03T00:58:09.848Z",
+      "ms": 2332,
+      "calls": 3,
+      "cases": 3
+    },
+    {
+      "mode": "dry",
+      "rung": "B2",
+      "startedAt": "2026-12-03T00:58:12.181Z",
+      "ms": 1298,
+      "calls": 1,
+      "cases": 3
+    },
+    {
+      "mode": "full",
+      "rung": "B0",
+      "startedAt": "2026-12-03T00:58:23.504Z",
+      "ms": 25,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B1",
+      "startedAt": "2026-12-03T00:58:23.530Z",
+      "ms": 56180,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B3",
+      "startedAt": "2026-12-03T00:59:19.710Z",
+      "ms": 122290,
+      "calls": 86,
+      "cases": 36,
+      "note": "concurrency 3; stopped by hand after Bedrock throttling exhausted the retries of 5 cases; ms runs to the last row written; added to the ledger by hand"
+    },
+    {
+      "mode": "full",
+      "rung": "B0",
+      "startedAt": "2026-12-03T01:02:42.591Z",
+      "ms": 258,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B1",
+      "startedAt": "2026-12-03T01:02:42.850Z",
+      "ms": 210668,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B3",
+      "startedAt": "2026-12-03T01:06:13.518Z",
+      "ms": 466709,
+      "calls": 134,
+      "cases": 87,
+      "note": "concurrency 1, 1.5 s between calls; stopped by hand because throttling was spending the cap; ms runs to the last row written; added to the ledger by hand"
+    },
+    {
+      "mode": "full",
+      "rung": "B0",
+      "startedAt": "2026-12-03T01:14:16.011Z",
+      "ms": 31,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B1",
+      "startedAt": "2026-12-03T01:14:16.043Z",
+      "ms": 50932,
+      "calls": 0,
+      "cases": 266
+    },
+    {
+      "mode": "full",
+      "rung": "B3",
+      "startedAt": "2026-12-03T01:15:06.979Z",
+      "ms": 836687,
+      "calls": 164,
+      "cases": 149
+    },
+    {
+      "mode": "full",
+      "rung": "B2",
+      "startedAt": "2026-12-03T01:29:03.667Z",
+      "ms": 1127466,
+      "calls": 225,
+      "cases": 266
+    },
+    {
+      "mode": "diag",
+      "rung": "B3",
+      "startedAt": "2026-12-03T01:48:06.431Z",
+      "ms": 2431,
+      "calls": 2,
+      "cases": 2
+    }
+  ],
+  "throttled": 62
+}

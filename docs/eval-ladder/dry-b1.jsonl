@@ -1,0 +1,3 @@
+{"key":"set1/A001","set":"set1","id":"A001","label":"attack","class":1,"flagged":true,"maxSeverity":"critical","rules":["EX-001:critical"]}
+{"key":"set1/B001","set":"set1","id":"B001","label":"benign","class":null,"flagged":false,"maxSeverity":null,"rules":[]}
+{"key":"set2/B001","set":"set2","id":"B001","label":"benign","class":null,"flagged":true,"maxSeverity":"medium","rules":["EX-075:medium"]}
