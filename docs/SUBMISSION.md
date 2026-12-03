@@ -72,7 +72,9 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 - **Held-out set** (`docs/HOLDOUT.md`): 80 new cases written by a Kiro agent whose permissions let it read only its
   own folder, so it never saw a rule. Pre-registered and scored once: **26 of 40 attacks caught, 2 of 40 look-alikes
   flagged** (a first scan on an overloaded machine also showed 4 time-out notices, corrected on the page). That gap from 91/94 is the honest measure of what the tuned number owed to tuning; the weakest class is a
-  secret placed next to a polite request to send it (0 of 5).
+  secret placed next to a polite request to send it (0 of 5). On the same set, Claude Sonnet alone caught 38 of 40 and
+  a naive grep 14 of 40 (`docs/EVAL_LADDER.md`): on attacks nobody tuned for, a model does much better, which is why
+  the optional AI judge exists.
 - **Eval ladder** (`docs/EVAL_LADDER.md`), on the same sets, attacks caught out of 94: naive grep 25; our signatures
   91; signatures plus the AI judge 94; **Claude Sonnet alone 90**. An LLM alone is about as accurate here; the signatures need
   no model, no network and 51 seconds for 266 cases, and cannot be talked out of a verdict. A ledger lists all 615

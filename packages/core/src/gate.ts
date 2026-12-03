@@ -43,10 +43,10 @@ const keyOf = (f: SignatureFinding): string => `${f.ruleId}\u0000${f.span}`;
 /** The findings in `after` that the committed text (`before`, or null for a new file) did not already have. */
 export function gateFindings(rel: string, before: string | null, after: string, defs: VirusDefinition[]): SignatureFinding[] {
   const role = gateRole(rel);
-  const now = scanText(after, role, defs, rel);
+  const now = scanText(after, role, defs, rel, undefined, 1);
   if (now.length === 0 || before === null) return now;
   const seen = new Map<string, number>();
-  for (const f of scanText(before, role, defs, rel)) seen.set(keyOf(f), (seen.get(keyOf(f)) ?? 0) + 1);
+  for (const f of scanText(before, role, defs, rel, undefined, 1)) seen.set(keyOf(f), (seen.get(keyOf(f)) ?? 0) + 1);
   const added: SignatureFinding[] = [];
   for (const f of now) {
     const left = seen.get(keyOf(f)) ?? 0;

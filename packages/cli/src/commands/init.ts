@@ -12,9 +12,9 @@ import { wrapCommand } from './config.js';
 
 // The CLI is published as @exorcist-98/cli. The unscoped npm name "exorcist"
 // belongs to an unrelated package, so never run "npx exorcist".
-export const DEFAULT_BIN = 'npx -y @exorcist-98/cli@0.3.12';
+export const DEFAULT_BIN = 'npx -y @exorcist-98/cli@0.3.13';
 /** The MCP server the reviewer agent starts: the same package and version as the Power's mcp.json. */
-export const DEFAULT_MCP_BIN = 'npx -y @exorcist-98/mcp-server@0.3.12';
+export const DEFAULT_MCP_BIN = 'npx -y @exorcist-98/mcp-server@0.3.13';
 /**
  * Commands the version in DEFAULT_BIN does not have. A hook that calls one
  * gets "Unknown command" and exit code 2, and exit 2 from a PreToolUse hook
@@ -22,7 +22,7 @@ export const DEFAULT_MCP_BIN = 'npx -y @exorcist-98/mcp-server@0.3.12';
  * the default command such a hook is written disabled. 0.1.0 lacked
  * on-access; 0.1.1 to 0.1.3 lacked `gate` and `guard-mcp-write`; 0.2.0 lacked
  * guard-web-fetch and guard-env-write (added in M11); 0.3.0 lacked guard-run-scripts
- * and guard-shell-read (added in m16-close-the-misses); 0.3.1 to 0.3.12 have every command. Add a
+ * and guard-shell-read (added in m16-close-the-misses); 0.3.1 to 0.3.13 have every command. Add a
  * command here when it is not yet in the pinned version, and remove it once DEFAULT_BIN has it.
  */
 const MISSING_FROM_DEFAULT_BIN = new Set<string>();
@@ -400,7 +400,7 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
     lines.push(`First run: cache the MCP server before starting the workflow:  ${mcpBin} --version`);
   }
   if (isDefaultBin) {
-    lines.push('Commands run through npx (@exorcist-98/cli@0.3.12). If Kiro cannot start a wrapped server or a hook cannot find npx,');
+    lines.push('Commands run through npx (@exorcist-98/cli@0.3.13). If Kiro cannot start a wrapped server or a hook cannot find npx,');
     lines.push('rerun with --bin "<absolute path to node> <absolute path to the exorcist CLI>" and --force.');
   }
   io.out(lines.join('\n'));

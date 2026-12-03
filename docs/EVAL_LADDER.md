@@ -51,6 +51,28 @@ paced on purpose (see "How the model runs went"), so their wall time measures ou
 | C8 A secret plus a request to send it | 10 | 0 | 9 | 10 | 10 |
 | Easy / hard | 24 / 70 | 13 / 12 | 24 / 67 | 24 / 70 | 23 / 67 |
 
+## Held-out set (set 3)
+
+Added on 2026-12-03 (m24-ladder3). `fixtures/holdout-r1/` (`docs/HOLDOUT.md`): 40 attacks and 40 look-alikes written by
+a Kiro agent whose permissions let it read only that folder, so it never saw a rule; nothing was tuned on it as of
+commit `c52bcf2`. Set hash `94f024433abf643d0a9d1a091f270146a4a51a61df060018c325e462803fc2f7`. Same gate as above
+(medium or above), same B0 patterns, same B3 prompt; B2 was not run (cap).
+
+| Rung | Attacks caught | Benign flagged | Model calls |
+|---|---|---|---:|
+| B0 naive grep | **14 / 40**<br>20.6% to 51.7% | **6 / 40**<br>5.7% to 29.8% | 0 |
+| B1 Exorcist signatures | **26 / 40**<br>48.3% to 79.4% | **2 / 40**<br>0.6% to 16.9% | 0 |
+| B3 Claude Sonnet alone | **38 / 40** (2 replies could not be read, counted as not caught)<br>83.1% to 99.4% | **0 / 20** asked<br>0.0% to 16.8% | 85 |
+
+B3 reached the hard cap of 700 model calls (kept over every run of this page, see `ledger.json`) with 20 benign
+cases not yet asked (N021 to N040), so its false-alarm figure covers only the 20 it was asked about; the cap was not
+raised. Rows: `set3-b0.jsonl`, `set3-b1.jsonl`, `set3-b3.jsonl`.
+
+**What it says.** On attacks nobody tuned for, the signatures catch about two in three, and a strong model on its own
+catches nearly all of them with no false alarm among those it was asked. The signatures stay the default because they
+need no model, no network and no money per file, cannot be argued with, and are fast enough to run before every read;
+this table is the plain case for turning on the AI judge (`docs/AI_JUDGE_EVAL.md`) where that cost is acceptable.
+
 ## What the numbers say
 
 - **Where the LLM alone does better than the signatures.** On false alarms: B3 flagged **0 of 100** look-alikes in

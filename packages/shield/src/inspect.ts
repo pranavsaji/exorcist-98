@@ -124,13 +124,13 @@ function disguisedCredentials(strings: readonly string[], values: readonly strin
  * must refuse it (see `tooLarge`).
  */
 function scanAll(text: string, role: Parameters<typeof scanText>[1], defs: VirusDefinition[], label: string): { findings: ReturnType<typeof scanText>; para: ParaphraseVerdict } {
-  if (text.length <= SCAN_CHUNK) return { findings: scanText(text, role, defs, label), para: detectParaphrase(text) };
+  if (text.length <= SCAN_CHUNK) return { findings: scanText(text, role, defs, label, undefined, 1), para: detectParaphrase(text) };
   const findings: ReturnType<typeof scanText> = [];
   let para: ParaphraseVerdict = detectParaphrase('');
   const rank = (v: ParaphraseVerdict): number => (v.level === 'block' ? 2 : v.level === 'warn' ? 1 : 0);
   for (let start = 0; start < text.length; start += SCAN_CHUNK - SCAN_OVERLAP) {
     const chunk = text.slice(start, start + SCAN_CHUNK);
-    findings.push(...scanText(chunk, role, defs, label));
+    findings.push(...scanText(chunk, role, defs, label, undefined, 1));
     const p = detectParaphrase(chunk);
     if (rank(p) > rank(para)) para = p;
     if (start + SCAN_CHUNK >= text.length) break;

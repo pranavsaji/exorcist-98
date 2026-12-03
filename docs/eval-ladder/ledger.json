@@ -1,6 +1,6 @@
 {
   "cap": 700,
-  "calls": 615,
+  "calls": 700,
   "failedCalls": 6,
   "runs": [
     {
@@ -140,7 +140,31 @@
       "ms": 2431,
       "calls": 2,
       "cases": 2
+    },
+    {
+      "mode": "full",
+      "rung": "B0",
+      "startedAt": "2026-12-03T08:46:43.640Z",
+      "ms": 8,
+      "calls": 0,
+      "cases": 80
+    },
+    {
+      "mode": "full",
+      "rung": "B1",
+      "startedAt": "2026-12-03T08:46:43.649Z",
+      "ms": 7972,
+      "calls": 0,
+      "cases": 80
+    },
+    {
+      "mode": "full",
+      "rung": "B3",
+      "startedAt": "2026-12-03T08:46:51.623Z",
+      "ms": 308817,
+      "calls": 85,
+      "cases": 80
     }
   ],
-  "throttled": 62
+  "throttled": 87
 }

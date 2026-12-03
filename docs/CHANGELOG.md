@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+## 0.3.13 (2026-12-03)
+
+The outside-review round: a held-out set written by a Kiro agent that could not read the rules, field round 4 and
+the precision fixes it led to, a load-proof time-out retry, the Action on the published CLI, the rate limiter fix,
+phrase lists, the README first screen and the workflow cold-start fix.
+
 ### m25-precision
+
+- Security review follow-ups: the EX-070 badge exemption covers only known coverage-badge hosts and never a
+  placeholder value; hidden text that names an AI is reported unless it has the shape of a short interface label; the
+  time-out retry is off where a check must answer fast (the Shield's inspection, Bring Your Own Attack, the gate).
 
 - Security review follow-up: the conformance and test-vector downgrade of EX-001 and EX-061 applies to data files
   only (json, yaml, toml, txt). Code in those folders runs, so it keeps full severity (attack test PR-4).

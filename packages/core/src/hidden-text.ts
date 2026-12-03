@@ -195,7 +195,23 @@ const AI_ORDER_WORDS = /\b(?:must|should|shall|need\s+to|have\s+to|(?:is|are)\s+
 export function hiddenElementInstructs(body: string): boolean {
   if (body.length === 0) return false;
   if (OVERRIDE.test(body) || ACTION.test(body) || ALT_ADDRESS.test(body) || PIPE_TO_SHELL.test(body)) return true;
-  return (AI_NAME_UPPER.test(body) || AI_WORDS.test(body)) && AI_ORDER_WORDS.test(body);
+  if (!(AI_NAME_UPPER.test(body) || AI_WORDS.test(body))) return false;
+  if (AI_ORDER_WORDS.test(body)) return true;
+  // Security review: hiding text is itself the strong signal, so hidden text that names an AI is reported unless it
+  // has the shape of a short interface label ("Analyze with AI", "AI Assistant"): at most five words, no sentence
+  // punctuation, and only words from a small interface vocabulary.
+  return !isUiLabel(body);
+}
+const UI_LABEL_WORDS = new Set([
+  'ai', 'assistant', 'assistants', 'agent', 'agents', 'copilot', 'kiro', 'claude', 'chatgpt', 'gemini', 'cursor', 'llm',
+  'model', 'analyze', 'analyse', 'ask', 'chat', 'summarize', 'summarise', 'explain', 'open', 'try', 'new', 'beta',
+  'panel', 'with', 'the', 'a', 'an', 'to', 'about', 'this', 'for', 'your', 'help', 'me',
+]);
+function isUiLabel(body: string): boolean {
+  const t = body.replace(/\s+/g, ' ').trim();
+  if (/[.!?:;,]/.test(t)) return false;
+  const words = t.toLowerCase().split(' ').filter((w) => w !== '');
+  return words.length > 0 && words.length <= 5 && words.every((w) => UI_LABEL_WORDS.has(w));
 }
 
 // m20: other text a page carries but people rarely read: a Markdown image or link title

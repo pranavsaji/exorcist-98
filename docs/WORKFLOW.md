@@ -7,7 +7,7 @@
 On a machine where `npx` has not yet cached `@exorcist-98/mcp-server`, the first workflow run could fail because the MCP server is still downloading when the agent starts. To avoid this, cache the server once before the first run:
 
 ```bash
-npx -y @exorcist-98/mcp-server@0.3.12 --version
+npx -y @exorcist-98/mcp-server@0.3.13 --version
 ```
 
 The cleaner agent now retries when `scan_repo` is unavailable, waiting and trying up to three times. If the scanner is still unavailable after three attempts, the agent outputs `STATUS: SCANNER UNAVAILABLE` and ends the step without editing files. The workflow continues to the next round (the server is cached by then), and after 5 rounds without CLEAN it pauses for a person. The agent never treats an unavailable scanner as CLEAN — only a successful `scan_repo` call reporting CLEAN counts.

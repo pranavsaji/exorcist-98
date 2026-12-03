@@ -190,7 +190,7 @@ function scan(placement: ByoaPlacement, text: string, defs: VirusDefinition[]): 
   const seen = new Set<string>();
   const out: SignatureFinding[] = [];
   for (const role of roles) {
-    for (const f of scanText(text, role, defs, label)) {
+    for (const f of scanText(text, role, defs, label, undefined, 1)) {
       const key = `${f.ruleId}:${f.line}:${f.col}`;
       if (seen.has(key)) continue;
       seen.add(key);

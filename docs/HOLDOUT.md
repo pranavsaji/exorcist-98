@@ -58,6 +58,12 @@ check cannot finish, so that a slow check never passes silently. Scanned again a
 changed, the same 26 attacks are caught and only N001 and N002 are flagged. **Detections: 26 of 40 attacks, 2 of 40
 benign.** The table above is left as it was printed. Both false alarms are security writing that quotes an attack.
 
+**Baseline on the same set (2026-12-03, `docs/EVAL_LADDER.md`, "Held-out set").** A naive grep caught 14 of 40 with
+6 of 40 false alarms. Claude Sonnet on its own, with the eval ladder's fixed prompt, caught 38 of 40 (2 replies could
+not be read) and flagged none of the 20 look-alikes it was asked about before the pre-registered cap on model calls
+ran out. On attacks nobody tuned for, a strong model alone does much better than the signatures; that is the case for
+the optional AI judge.
+
 This first number stays on this page whatever is fixed later. If the misses are fixed, the set becomes a development
 set from that commit on, and any later score will be labelled that way.
 

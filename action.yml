@@ -44,7 +44,7 @@ inputs:
     description: >-
       Version of the published @exorcist-98/cli to run, as an exact version (for example 1.2.3).
       The default is the CLI version released with this action.
-    default: "0.3.12"
+    default: "0.3.13"
 
 outputs:
   sarif-file:
