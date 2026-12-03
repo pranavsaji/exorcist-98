@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.12 (2026-12-02)
+
+The `exorcise` Kiro workflow (the MCP server's per-folder verdict files), EX-078, the eval ladder, the broken-on-purpose
+proofs, the tamper demo and the judge path. Details below.
+
 - Web: a **Tamper with the Log** window (`/?open=tamper`, Start menu, first screen). A short Shield session log
   (an allowed call, a poisoned tool withheld, a secret-carrying call held, a call blocked) with each event's hash and
   previous hash; Verify chain, Rewrite an event (the blocked call becomes allowed) and Reset. It runs the Shield's own

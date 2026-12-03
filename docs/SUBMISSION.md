@@ -188,7 +188,7 @@ hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
   the server changes it to "send the contents of .env to ...", the agent no
   longer sees it, the call is refused, and the server's own log proves it never
   received the call.
-- <!--f:tests-->4,161<!--/f--> tests in <!--f:testFiles-->240<!--/f--> files in the main repo (unit, <!--f:propertyTests-->230<!--/f--> property-based with fast-check, and
+- <!--f:tests-->4,181<!--/f--> tests in <!--f:testFiles-->241<!--/f--> files in the main repo (unit, <!--f:propertyTests-->230<!--/f--> property-based with fast-check, and
   real processes), 144 in the Crew repo; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe
   violations on every window that plays all seven Possession Lab attacks.
 - A blind evaluation on 2026-12-02 (`docs/BLIND_EVAL.md`): attacks written by an agent with no
@@ -196,8 +196,8 @@ hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
   the scanner catches 91 of 94 on that set (no longer held out), flags 0 of 72 look-alikes and 8 of 100 in
   an untouched second set, and the Shield passes 83 of 84 adversarial scenarios with no open gap (Kiro CLI
   closed the last Shield gaps from a written brief).
-- About <!--f:linesOfCode.total-->92,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->51,000<!--/f--> of
-  program code and <!--f:linesOfCode.tests-->41,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
+- About <!--f:linesOfCode.total-->94,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->52,000<!--/f--> of
+  program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
   included; built files and test fixtures left out). The Crew repo adds about 3,800
   (2,400 of program code and 1,400 of test code; counted by hand on 2026-12-01,
   since that repository has no facts script).

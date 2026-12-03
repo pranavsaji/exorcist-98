@@ -8,7 +8,7 @@ import { approvalMessage, explainFindingTool, findDefinitionsDir, quarantineTool
 import type { Ctx, ToolText } from './tools.js';
 import { clearAllFolderVerdicts } from './verdict.js';
 
-const VERSION = '0.3.11';
+const VERSION = '0.3.12';
 
 const ctx: Ctx = {
   cwd: process.cwd(),

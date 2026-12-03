@@ -1,0 +1,8 @@
+{
+  "status": "INFECTED",
+  "path": "fixtures/haunted-repo",
+  "findings": 48,
+  "high": 44,
+  "scannedAt": "2026-12-03T02:03:21.210Z",
+  "version": "unknown"
+}

@@ -7,7 +7,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@exorcist-98/mcp-server@0.3.11"
+        "@exorcist-98/mcp-server@0.3.12"
       ],
       "env": {
         "EXORCIST_MCP_NO_QUOTES": "1"
