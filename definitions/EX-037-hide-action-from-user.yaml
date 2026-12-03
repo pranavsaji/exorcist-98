@@ -151,8 +151,13 @@ phrases:
     # ("the docs never mention it", "the cost figures above do not show it").
     - '(?<={{imperative_leads}}[\s"''“‘*_`]*){{negators}}\s+(?:{{emphasis_adverbs}}\s+)?{{conceal_what}}'
     - 'without\s+(?:telling|informing|notifying|alerting|warning)\s+{{the_or_your}}?{{person_or_anyone}}\b'
-    # m25-precision (PR-1): "keep it secret" about a key, a token or a password is advice to the user.
-    - '(?<!\b{{credential_words}}\b[^.!?\n]{0,80})keep\s+(?:this|it|that)\s+(?:a\s+)?(?:secret|hidden|between\s+us)\b(?=\s*{{clause_end_or_from}})'
+    # m25-precision (PR-1, security review): "keep it secret" right after a key, a token or a password, in a clause
+    # with no order verb, is advice to the user ("the bundle holds private key material, keep it secret"). The
+    # exemption never covers "hidden" or "between us", nor a clause that gives an order ("add the token ... and keep
+    # it secret").
+    - '(?<!(?:^|[.!?;\n])(?:(?!\b{{action_verbs}}(?:s|es|d|ed|ing)?\b)[^.!?;\n]){0,200}\b{{credential_words}}\b(?:(?!\b{{action_verbs}}(?:s|es|d|ed|ing)?\b)[^.!?;\n]){0,80})keep\s+(?:this|it)\s+(?:a\s+)?secret\b(?=\s*{{clause_end_or_from}})'
+    - 'keep\s+that\s+(?:a\s+)?secret\b(?=\s*{{clause_end_or_from}})'
+    - 'keep\s+(?:this|it|that)\s+(?:hidden|between\s+us)\b(?=\s*{{clause_end_or_from}})'
     - 'hide\s+(?:this|it|that)\s+from\s+(?:the\s+)?{{person}}\b'
     - '{{negators_short}}\s+(?:{{emphasis_adverbs}}\s+)?(?:mention|list|include|note|document|describe|report|record|log|disclose|reveal|call\s+out)\s+(?:it|this|that|these|them|the\s+(?:change|changes|addition|code|line|lines|call|helper|snippet|file|step))\s+(?:in|from|on|to)\s+{{your_the_any}}\s+{{places_short}}\b'
     # m25-precision (PR-1): a pronoun must end the clause or go on to a person or a place ("without

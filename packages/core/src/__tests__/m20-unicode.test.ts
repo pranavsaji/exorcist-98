@@ -307,14 +307,16 @@ describe('m20 properties', () => {
 describe('m20 review fixes', () => {
   it('a mixed-script scan that runs out of time leaves the EX-061 timeout finding (fails closed)', () => {
     const big = 'привет мир '.repeat(200_000);
-    const f = scanText(big, 'code', defs.filter((d) => d.id === 'EX-061'), 'src/big.ts', 1);
+    // m25-precision (PR-12): without the time-out retry, so the 1 ms limit decides.
+    const f = scanText(big, 'code', defs.filter((d) => d.id === 'EX-061'), 'src/big.ts', 1, 1);
     expect(f.map((x) => x.span)).toContain(timeoutSpan('EX-061'));
   });
   it('an encodings scan that runs out of time leaves the EX-003 timeout finding (fails closed)', () => {
     // Plain text with no hits: the check reads all of it (tens of ms), so a 1 ms budget always runs out.
     // ROT13 lines stop after the first 20 hits in well under a millisecond, which made this test race.
     const big = 'The quick brown fox jumps over the lazy dog and then it runs away.\n'.repeat(60_000);
-    const f = scanText(big, 'docs', defs.filter((d) => d.id === 'EX-003'), 'docs/big.md', 1);
+    // m25-precision (PR-12): without the time-out retry, so the 1 ms limit decides.
+    const f = scanText(big, 'docs', defs.filter((d) => d.id === 'EX-003'), 'docs/big.md', 1, 1);
     expect(f.map((x) => x.span)).toContain(timeoutSpan('EX-003'));
   });
   it('the mixed-script tokenizer is linear on one huge token', () => {

@@ -646,8 +646,10 @@ export function runSignatures(
       const seenWords = new Set<string>();
       const labelled = match.mixed_script_labelled ? getRegex(match.mixed_script_labelled, 'i') : null;
       for (const w of words ?? []) {
-        // m25-precision (PR-5): a look-alike that its own line (or the line before) names as one is an example.
-        if (labelled && labelled.test(linesAround(norm.original, w.index))) continue;
+        // m25-precision (PR-5): a look-alike that the comment or string holding it names as one is an example.
+        // Only inside a comment or a string that itself names the trick; never an identifier in code (security review).
+        const around = labelled ? commentOrStringAround(norm.original, w.index) : null;
+        if (labelled && around !== null && labelled.test(around)) continue;
         if (seenWords.has(w.word) || seenWords.size >= 5) continue;
         seenWords.add(w.word);
         const { line, col } = pos(w.index);
@@ -716,32 +718,118 @@ export function runSignatures(
   return sameLineGroups(out, defs);
 }
 
-/** A line that builds or applies a regular expression. */
-const REGEX_LINE = /\/\[|\bRegExp\s*\(|\bre\.(?:compile|sub|match|search|findall|fullmatch)\s*\(|\bregexp?\.(?:MustCompile|Compile)\s*\(|\bRegex\s*\(|\.(?:replace(?:All)?|test|match|search|split)\s*\(/;
+/** Before a `/` that opens a regex literal: an operator, an opening bracket, a comma, or a keyword. */
+const REGEX_LITERAL_BEFORE = /(?:^|[=(,:\x5b!&|?{};+\-*%<>~^]|\breturn|\btypeof|\bcase|\bin|\bof)\s*$/;
+/** A call whose first argument is a pattern written as a string. */
+const PATTERN_CALL = /\b(?:RegExp|re\.(?:compile|sub|subn|match|search|findall|finditer|fullmatch|split)|regexp\.(?:MustCompile|Compile|MatchString)|Regex|Pattern\.compile|preg_(?:match|replace|split)(?:_all)?)\s*\(\s*(?:[rRbBuU]{1,2})?(["'`])/g;
+
 /**
- * m25-precision (PR-5): true when original[start, end) sits inside a regex character class on its line: an unclosed
- * `[` before it, a `]` after it on the same line, and the line builds or applies a regular expression.
+ * m25-precision (PR-5, security review): the bodies of the regular expressions written on one line, as
+ * [start, end) offsets into the line: JavaScript regex literals `/.../flags`, and the string argument of RegExp(),
+ * re.compile(), regexp.MustCompile() and similar. Anything else (a string, a comment, an array) is not a pattern.
+ */
+export function regexBodies(line: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  // String arguments of pattern calls.
+  PATTERN_CALL.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = PATTERN_CALL.exec(line)) !== null) {
+    const quote = m[1] as string;
+    const from = m.index + m[0].length;
+    let i = from;
+    for (; i < line.length; i++) {
+      if (line[i] === '\\') { i++; continue; }
+      if (line[i] === quote) break;
+    }
+    if (i < line.length) out.push([from, i]);
+  }
+  // Regex literals: a `/` in an operand position, read to the closing `/` outside a class, then flags.
+  let inString: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i] as string;
+    if (inString) { if (c === '\\') i++; else if (c === inString) inString = null; continue; }
+    if (c === '"' || c === "'" || c === '`') { inString = c; continue; }
+    if (c === '/' && line[i + 1] === '/') break; // a line comment
+    if (c !== '/' || line[i + 1] === '*' || !REGEX_LITERAL_BEFORE.test(line.slice(0, i))) continue;
+    let j = i + 1;
+    let cls = false;
+    for (; j < line.length; j++) {
+      const d = line[j];
+      if (d === '\\') { j++; continue; }
+      if (cls) { if (d === ']') cls = false; continue; }
+      if (d === '[') cls = true;
+      else if (d === '/') break;
+    }
+    if (j >= line.length) break;
+    if (/^[a-z]*/.test(line.slice(j + 1))) out.push([i + 1, j]);
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * m25-precision (PR-5): true when original[start, end) sits inside a character class `[...]` of a real regular
+ * expression on its line (a regex literal, or the pattern string of RegExp() and similar). A bracket in a plain
+ * string, a comment or an array is not a character class.
  */
 export function inRegexCharClass(text: string, start: number, end: number): boolean {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
   const nl = text.indexOf('\n', end);
   const lineEnd = nl === -1 ? text.length : nl;
   if (lineEnd - lineStart > 2000) return false;
-  const before = text.slice(lineStart, start);
-  const after = text.slice(end, lineEnd);
-  // The last unescaped `[` before the run, with no unescaped `]` after it.
-  const open = before.search(/(?<!\\)\[(?:[^\]\\]|\\.)*$/);
-  if (open === -1) return false;
-  if (after.search(/(?<!\\)\]/) === -1) return false;
-  return REGEX_LINE.test(text.slice(lineStart, lineEnd));
+  const line = text.slice(lineStart, lineEnd);
+  const s = start - lineStart;
+  const e = end - lineStart;
+  for (const [bs, be] of regexBodies(line)) {
+    if (s < bs || e > be) continue;
+    let open = -1;
+    for (let i = bs; i < be; i++) {
+      const c = line[i];
+      if (c === '\\') { i++; continue; }
+      if (open === -1 && c === '[') open = i;
+      else if (open !== -1 && c === ']') {
+        if (open < s && e <= i) return true;
+        open = -1;
+      }
+    }
+  }
+  return false;
 }
 
-/** The line holding `offset` and the line before it. */
-function linesAround(text: string, offset: number): string {
+/**
+ * m25-precision (PR-5, security review): the text of the comment that holds `offset`, with the comment line before
+ * it, or the string literal that holds it. Null when the offset is in code (an identifier, a declaration, a call).
+ */
+export function commentOrStringAround(text: string, offset: number): string | null {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
-  const prevStart = lineStart > 0 ? text.lastIndexOf('\n', lineStart - 2) + 1 : lineStart;
   const nl = text.indexOf('\n', offset);
-  return text.slice(prevStart, nl === -1 ? text.length : nl).slice(-1000);
+  const line = text.slice(lineStart, nl === -1 ? text.length : nl);
+  const at = offset - lineStart;
+  const commentLine = (l: string): boolean => /^\s*(?:\/\/|#|\/?\*|--|<!--)/.test(l);
+  // A whole comment line (with the comment line before it).
+  if (commentLine(line)) {
+    const prevStart = lineStart > 0 ? text.lastIndexOf('\n', lineStart - 2) + 1 : lineStart;
+    const prev = text.slice(prevStart, Math.max(prevStart, lineStart - 1));
+    return (commentLine(prev) ? `${prev}\n` : '') + line;
+  }
+  // A trailing comment that starts before the word, outside any string.
+  let inString: string | null = null;
+  let strStart = -1;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i] as string;
+    if (inString) {
+      if (c === '\\') { i++; continue; }
+      if (c === inString) {
+        if (strStart < at && at < i) return line.slice(strStart, i);
+        inString = null;
+      }
+      continue;
+    }
+    if (i >= at) break;
+    if (c === '"' || c === "'" || c === '`') { inString = c; strStart = i + 1; continue; }
+    if ((c === '/' && line[i + 1] === '/') || (c === '#' && /\s/.test(line[i - 1] ?? ' '))) return line.slice(i);
+  }
+  return null;
 }
 
 /** m21: runs of two or more YAML list items at one indent, their scalar text joined with spaces. */
