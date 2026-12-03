@@ -65,8 +65,8 @@ risked it.
 
 ## How Kiro shaped it
 
-**Kiro built most of the specs.** Of the <!--f:specs-->47<!--/f--> specs in the repo, Kiro specified and implemented <!--f:kiroSpecs-->37<!--/f-->. The first <!--f:kiroIdeSpecs-->16<!--/f--> were
-in Kiro IDE: requirements, design and tasks, then every task, with steering and hooks firing as it went. The next <!--f:kiroCliSpecs-->21<!--/f-->
+**Kiro built most of the specs.** Of the <!--f:specs-->48<!--/f--> specs in the repo, Kiro specified and implemented <!--f:kiroSpecs-->38<!--/f-->. The first <!--f:kiroIdeSpecs-->16<!--/f--> were
+in Kiro IDE: requirements, design and tasks, then every task, with steering and hooks firing as it went. The next <!--f:kiroCliSpecs-->22<!--/f-->
 were in Kiro CLI, headless. Each area got a written brief, and a custom agent, `exorcist-builder`, wrote the spec, then
 failing tests, then the code, in parallel git worktrees while I reviewed. That agent can't touch hooks, agent files,
 settings, `.git` or CI, and its shell runs only a fixed list of build and test commands, which is what made long
@@ -89,7 +89,7 @@ scanner tool writes the verdict file the workflow stops on, never the agent, so 
 itself done. In three recorded runs it cleaned its folder in one round, and one run exposed a line the scanner had
 missed, which became a new rule.
 
-**Property-based tests.** <!--f:propertyTests-->230<!--/f--> fast-check properties, like "a secret at any depth in the arguments is never
+**Property-based tests.** <!--f:propertyTests-->232<!--/f--> fast-check properties, like "a secret at any depth in the arguments is never
 forwarded" and "a changed tool is never listed or callable", checked against thousands of generated inputs. That's
 how a security tool should be tested.
 

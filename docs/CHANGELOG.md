@@ -23,6 +23,11 @@
 - The `exorcise` workflow no longer fails on a cold start (L-102): the cleaner retries `scan_repo`, then ends the round
   with `STATUS: SCANNER UNAVAILABLE` without editing anything, so the loop tries again and finally pauses. The MCP
   server takes `--version`, `init --kiro` prints a one-line warm-up, and the demo script runs it.
+### m24-rules
+
+- Definitions can use named phrase lists (`phrases:` and `{{name}}`), expanded before compiling, also for LiveUpdate
+  bundles. EX-037 and EX-076 are rewritten as named lists, byte-identical after expansion; all 54 compiled rules are
+  unchanged. EX-002, EX-030 and EX-075 are not split yet.
 
 ### m23-kit
 

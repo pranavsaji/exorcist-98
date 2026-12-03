@@ -80,13 +80,13 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
   MCP servers with today's rules:** no real threat, and 0.96 false-alarm issues per repository, most of them from the
   rules we added while chasing the blind set. We publish it as measured.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
-- <!--f:tests-->4,200<!--/f--> tests including <!--f:propertyTests-->230<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+- <!--f:tests-->4,200<!--/f--> tests including <!--f:propertyTests-->232<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
 ## How we used Kiro
 
-Of the <!--f:specs-->47<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->37<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->21<!--/f--> more in Kiro
+Of the <!--f:specs-->48<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->38<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->22<!--/f--> more in Kiro
 CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
 our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
@@ -123,7 +123,7 @@ built this project: it refused Kiro's reads of our own files that quoted attack 
 instead of working around it. We fixed the files, not the hook.
 
 **Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
-acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->562<!--/f--> of <!--f:tasksTotal-->616<!--/f--> tasks done).
+acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->562<!--/f--> of <!--f:tasksTotal-->621<!--/f--> tasks done).
 Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
 coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
 alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
@@ -141,7 +141,7 @@ workflow's key property possible: the `scan_repo` tool, not the agent, writes th
 so a possessed or mistaken agent cannot declare itself done. Running our MCP firewall inside Kiro also found that Kiro
 caches the tool list, so the Shield now checks every tool against its pin before every call.
 
-**Property-based testing.** <!--f:propertyTests-->230<!--/f--> fast-check properties, enabled for the requirements where one example proves
+**Property-based testing.** <!--f:propertyTests-->232<!--/f--> fast-check properties, enabled for the requirements where one example proves
 little: "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width
 character is detected at any position", "no tar entry writes outside the target folder", "quarantine then restore
 returns the exact bytes". PBT caught a crash on import in M0 that example tests missed, and pinned the fix when the
@@ -212,7 +212,7 @@ it is measured in the open, including the ladder where an LLM alone does about a
 - A study that could fail, and did: our first version lost to the one trap that worked on a real Kiro agent. The
   fixed version stopped it in every run of two passes.
 - A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
-- About <!--f:linesOfCode.total-->95,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
+- About <!--f:linesOfCode.total-->95,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->43,000<!--/f--> of tests), published on
   npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
 ## What we learned
