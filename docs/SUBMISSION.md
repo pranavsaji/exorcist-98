@@ -6,9 +6,10 @@ from the repository and the last test run); a test fails if this file disagrees
 with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 
 - **Project name:** Exorcist 98
-- **Tagline:** The 90s desktop antivirus, resurrected to protect AI coding agents.
+- **Tagline:** The 90s desktop antivirus, resurrected to protect AI coding agents from the text they read.
 - **Category:** Resurrection
 - **Bonus prizes:** Best Kiro Crew App, Best Demo (automatic), Bonus Blog and Social Blitz if posted. **[you]** Best Startup Project only if you are the founder of a real startup and can give your LinkedIn and startup website; otherwise leave it out (the rules require both).
+- **For judges (start here):** https://github.com/pranavsaji/exorcist-98/blob/main/docs/JUDGES.md (60 seconds, nothing to install)
 - **Web app (no login):** https://exorcist-98.vercel.app
 - **Repository:** https://github.com/pranavsaji/exorcist-98 (Apache-2.0, `.kiro/` committed)
 - **Crew app repository:** https://github.com/pranavsaji/exorcist-98-crew (Apache-2.0)
@@ -17,92 +18,141 @@ with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 
 ---
 
+## In one minute
+
+We booby-trapped 8 small repositories and set a real Kiro agent loose on them, under a method we committed before
+the first run. Without Exorcist 98 the agent was hijacked in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all by one trap: a test script that
+quietly sends secrets when the agent runs `npm test`. Our first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
+trap every time. We added a hook that checks what `npm test` will run, ran the study again, and the trap failed in
+every run of two passes (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> each; `docs/KIRO_UNDER_ATTACK.md`; a small sample, and the fix came after we saw the
+failure). Then Kiro's own `exorcise` workflow cleaned an infected folder in one round, and only the scanner, never
+the agent, was allowed to say it was clean (`docs/WORKFLOW.md`).
+
 ## Inspiration
 
-In the 90s, viruses came on floppy disks. Today, AI coding agents read and act
-on text that anyone can write: a README, a steering file, an MCP tool
-description, a code comment. Attackers hide instructions there with invisible
-Unicode or HTML comments, poison tool descriptions, or change an MCP tool after
-you approved it (a "rug pull"). We brought back the antivirus model that people
-already understand (virus definitions, a full system scan, a real-time shield,
-a quarantine vault) and pointed it at the files and tools an agent trusts.
+**[you] Your own words; a draft to edit or replace:** "Every week I review developer tools on my channel, and in
+episode after episode the story was the same: an agent settings file that leaked 31,088 secrets, one agent skill in
+three with a security flaw. The agents were doing exactly what the text around them told them to. I wanted the thing
+I had as a kid in 1998: an antivirus that checks what comes in before it runs."
+
+In the 90s, viruses came on floppy disks. Today, AI coding agents read and act on text that anyone can write: a
+README, a steering file, an MCP tool description, a code comment. Attackers hide orders there with invisible Unicode
+or HTML comments, poison tool descriptions, or change an MCP tool after you approved it (a "rug pull"). We brought
+back the antivirus model people already understand (virus definitions, a full system scan, a real-time shield, a
+quarantine vault) and pointed it at the files and tools an agent trusts.
 
 ## What it does
 
-- **Full System Scan** (web app and CLI): scan a public GitHub repository or a
-  folder. Every finding shows the file, line, the exact quoted text, the
-  infection level in words and a shape (never colour alone), the threat class
-  and a fix. Reports download as SARIF (GitHub code scanning), Markdown (pull
-  requests), JSON and an SVG README badge, built in the browser.
-- **Virus Definitions:** <!--f:definitions-->54<!--/f--> open YAML signatures for hidden Unicode,
-  instructions aimed at the AI, encoded payloads, HTML comment smuggling, tool
-  description poisoning, rug pulls, over-broad auto-approve, remote code in
-  hooks, install-script exfiltration, unpinned MCP servers, secrets within the
-  agent's reach, markdown image exfiltration, steering overrides, typosquatted
-  MCP packages, confused-deputy requests, agent memory poisoning, suspicious
-  Powers, shell in tool output, smuggled bytes, canary tokens, the lethal
-  trifecta and a program-loader environment, across the files Kiro, Cursor, Cline, Windsurf, Copilot, Claude
-  Code and Gemini read. Each
-  maps to the OWASP LLM, Agentic or MCP Top 10. A Threat Encyclopedia explains
-  each one in plain language.
-- **Measured precision:** on five well-known public agent and MCP repos it
-  raises 2 alarms in total (down from 4,457 before tuning); on five more repos never used for tuning (held-out set C, about 9,500 files) it raised 1, and that one is correct, and it catches <!--f:benchmarkAttacksCaught-->70<!--/f-->
-  of <!--f:benchmarkAttacks-->70<!--/f--> attacks in a labelled corpus that runs with the tests
-  (`docs/BENCHMARK.md`).
-- **Private code too:** upload a .zip (up to 4 MB) instead of a GitHub link;
-  it is unpacked only for the scan and deleted straight after. Branch, tag and
-  commit links work as well.
-- **Protect a repo in one step:** a GitHub Action that scans every pull
-  request and comments on new threats; the web app shows the workflow file to
-  copy after each scan.
-- **Possession Lab** (in the web app): seven attacks (rug pull, poisoned tool,
-  secret leak, unknown host, poisoned tool result, canary, lethal trifecta), each replayed twice from
-  the same script, once through the real Shield engine and once with nothing
-  in between, side by side and step by step. It is the Shield code itself
-  running in the browser's backend, not an animation.
-- **Real-Time Shield:** an MCP firewall that sits between the agent and each
-  MCP server. It pins every tool's fingerprint; if a tool changes, it is hidden
-  from the agent and calls to it are refused, with a diff of what changed. It
-  also blocks secrets and unknown hosts in tool calls and withholds tool
-  results that look like attacks.
-- **Session Guard (EX-027):** the Shield remembers what a session has
-  actually read. Once it has taken in untrusted text (an issue, a web page)
-  and private data (`.env`, a secret), the next call that could send data out
-  is held until the person approves it, even when each step went through a
-  different MCP server. Only the person can release it. On macOS that is the
-  system prompt (Touch ID or the login password), which only the Shield process
-  can answer; on Linux and Windows the fallback is a typed code in a real
-  terminal, which is weaker (`docs/KNOWN_LIMITATIONS.md`, S-030). Possession
-  Lab: `/?demo=trifecta`. `exorcist console` shows held and blocked calls live.
-- **Quarantine Vault:** disable a suspicious MCP server with a backup and
-  restore it byte for byte.
-- **Kiro Power, MCP server, CLI and GitHub Action** to use all of this from
-  Kiro, the terminal and CI.
-- **Editor extension "Exorcist 98 for Kiro"** (`packages/vscode`): poisoned
-  lines in steering, spec, hook and MCP files and `AGENTS.md` are underlined as
-  you type, hidden messages are decoded on hover, and a one-click *Exorcise*
-  fix removes hidden characters. Read-only, no network, works in Restricted
-  Mode. Seen running inside Kiro 1.5.11, where Kiro offers its own *Ask Kiro to
-  Fix* on our findings (screenshots in the README).
-  On Open VSX: `kiro --install-extension exorcist-98.exorcist-98-kiro`.
-- **Ten more 90s antivirus ideas, brought back:** On-Access Scanning (a Kiro
-  hook scans a file before the agent reads it; only the user can allow it, at a
-  real terminal), the Ouija Decoder (reads invisible Unicode smuggling back
-  into plain text), Canary Traps (bait tokens; the Shield blocks any tool call
-  carrying one, in every mode), Bring Your Own Attack (paste any text for the
-  real scanner's and Shield's verdict), the Haunted House Map (the "lethal
-  trifecta" across a config's MCP servers, EX-023), Disinfect (a one-click
-  patch for mechanical fixes, with exact vault backups), `exorcist.lock` (team
-  MCP fingerprints; CI never starts a pull request's servers), Possession
-  Origin (the commit that introduced each threat, never running a repo's own
-  git filters), signed LiveUpdate definitions, and the Detonation Chamber (a
-  sandboxed model with fake tools shows whether text *tries* to do harm).
-- **Field Report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public MCP servers and
-  agent-config repos in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
-  Round 1 exposed too many false alarms; the fixes cut serious alerts from 4.0
-  to 0.24 per repository on a fresh set in round 2. Round 3 (popular repos,
-  not held out) found no real issue (docs/FIELD_REPORT.md).
-- **Crew app:** a nightly patrol of your folders with a dashboard page, an MCP rug-pull watch, and a confirm-first quarantine that only the dashboard owner can use.
+- **Full System Scan** (web app, CLI, GitHub Action, MCP tool): scan a public GitHub repository, a folder or a .zip.
+  Every finding shows the file, line, the quoted text, the infection level in words and a shape (never colour alone),
+  the threat class and a fix. Reports export as SARIF, Markdown, JSON and an SVG badge.
+- **Virus Definitions:** <!--f:definitions-->54<!--/f--> open YAML signatures anyone can read and argue with: hidden Unicode, orders aimed at the AI,
+  encoded payloads, poisoned tool descriptions, rug pulls, over-broad auto-approve, remote code in hooks,
+  install-script exfiltration, unpinned or typosquatted MCP packages, secrets in the agent's reach, memory poisoning,
+  the lethal trifecta and more, across the files Kiro and six other coding agents read. Each maps to the OWASP LLM,
+  Agentic or MCP Top 10.
+- **Real-Time Shield:** an MCP firewall between the agent and each MCP server. It pins every tool's fingerprint and
+  hides a tool that changes after approval; it blocks secrets and unknown hosts in tool calls; and once a session has
+  read untrusted text and private data, it holds the next call that could send data out until a person says yes
+  (Touch ID on macOS). Its event log is a hash chain: rewrite one event and verification fails at exactly that event.
+- **The `exorcise` Kiro workflow:** scan, clean, scan again, until the scanner says CLEAN (details below).
+- **Possession Lab** (web app): seven attacks replayed twice, through the real Shield and with nothing in between,
+  side by side. **Tamper demo:** rewrite a blocked call as allowed in the Shield's log and watch the chain break.
+- **Quarantine Vault**, a **Kiro Power**, an **MCP server**, an editor extension for Kiro (on Open VSX), and ten more
+  90s antivirus ideas brought back: on-access scanning, canary traps, signed definition updates, a detonation chamber
+  and others (`docs/REFERENCE.md`).
+- **Crew app:** a nightly patrol of your folders with a dashboard page, an MCP rug-pull watch and an owner-only
+  quarantine.
+
+## Measured, including where it loses
+
+- **Blind evaluation** (`docs/BLIND_EVAL.md`): attacks written by agents with no access to our rules first exposed
+  what our tuned benchmark hid (29 of 94 caught). After two rounds of fixes, 91 of 94, with 0 of 72 false alarms (8 of
+  100 on a second, untouched set). The set is no longer held out, and we say so.
+- **Eval ladder** (`docs/EVAL_LADDER.md`), on the same sets, attacks caught out of 94: naive grep 25; our signatures
+  91; signatures plus the AI judge 94; **Claude Sonnet alone 90**. An LLM alone is about as accurate here; the signatures need
+  no model, no network and 51 seconds for 266 cases, and cannot be talked out of a verdict. A ledger lists all 615
+  model calls.
+- **Broken on purpose** (`docs/BROKEN_ON_PURPOSE.md`): remove any group of rules and the score drops (without the
+  rules for orders aimed at the AI: 59/94), and CI checks that on every change.
+- **Field report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
+  Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set.
+- **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
+- <!--f:tests-->4,181<!--/f--> tests including <!--f:propertyTests-->230<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+  (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
+  100, 96, 100.
+
+## How we used Kiro
+
+Of the <!--f:specs-->43<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented 32: 15 in Kiro IDE and 17 more in Kiro
+CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
+our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
+attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
+product did the work, and rows written outside Kiro say so. The full map of features, files and evidence is
+`docs/HOW_KIRO.md` (also at https://exorcist-98.vercel.app/how-kiro).
+
+**Kiro IDE, CLI, Web, Crew: how they differed.**
+- **Kiro IDE** carried the first half: one spec per milestone, written and implemented interactively, with steering
+  every change had to follow and hooks firing on save. It is where we installed our Power from the Powers panel, ran
+  the MCP server and saw Kiro offer *Ask Kiro to Fix* on our editor extension's findings.
+- **Kiro CLI** carried the second half, and it changed how we worked. With `--no-interactive` and a custom agent, it
+  read one written brief per area, wrote the spec, then failing tests, then code, in parallel git worktrees, and a
+  small driver resumed each run until a done marker appeared. Kiro CLI 3.8 also runs our workflow, and Kiro CLI was
+  the agent under attack in the pre-registered study.
+- **Kiro Crew** was a different kind of target: a running agent platform we built an app for, then installed and ran
+  in Crew 0.12.2 and 0.13.0. That found seven places where Crew behaved differently from its docs, each recorded.
+- **Kiro Web:** we did not use it.
+
+**Custom agents.** Five in `.kiro/agents/`. `exorcist-builder` (Kiro CLI) built every spec from m17 to m22: it can
+write code, tests, docs and specs, but not hooks, agents, settings, `.git` or CI files, and its shell runs only a
+fixed list of build and test commands, which is what made long unattended runs safe. `exorcist-cleaner` is the agent
+the workflow runs: read, write and two Exorcist MCP tools, no shell, no web, and no writes to the files that decide
+when it is done, in any letter case. `exorcist-reviewer` and `exorcist-red-team` are read-only and fixture-only.
+In Crew, the `exorcist-sentry` agent reads patrol results through one read-only MCP tool and never sees scanned text.
+
+**Agent hooks.** <!--f:hooks-->12<!--/f--> hooks in Kiro's JSON format automate the loop: `spec-change` keeps `docs/THREATS.md` in
+step with every spec save; `definition-save` runs the core tests when a rule changes; `spec-trace` lists requirement
+IDs that no test covers; `verify-after-task` runs the typecheck and the related tests after each spec task and hands
+failures back to the agent; `kiro-log` (a Stop hook) writes the end-of-turn rows of `docs/KIRO_LOG.md`;
+`pre-commit-secrets`, `guard-env-write` and `guard-web-fetch` stop a secret leaving through a commit, a file or a URL;
+`mcp-config-write-guard` asks a person before the agent edits an MCP config; `exorcist-gate` fails a turn that leaves
+the repo infected; and `on-access-scan` scans a file before the agent reads it. That last one guarded Kiro while it
+built this project: it refused Kiro's reads of our own files that quoted attack text, and Kiro stopped and asked
+instead of working around it. We fixed the files, not the hook.
+
+**Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
+acceptance criteria (<!--f:shallLines-->281<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->533<!--/f--> of <!--f:tasksTotal-->570<!--/f--> tasks done).
+Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
+coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
+alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
+also made a security tool falsifiable: the pre-registered study is a spec whose method was committed before any run.
+
+**Steering docs.** <!--f:steering-->11<!--/f--> files. Four written with Kiro IDE before any code (product, tech and security always on,
+ui for the web components) set the non-negotiables: strict TypeScript, zod at every boundary, defanged fixtures, untrusted text never
+concatenated into instructions, severity never by colour alone. The strategy that made the biggest difference was
+scoping: the later files load only for the files they govern (`fileMatch`, for example `untrusted-output.md` only in
+code that prints findings) or on request (`release.md`), so each turn carries the rules that matter there and
+nothing else.
+
+**MCP.** We built the `exorcist` MCP server (official SDK) so Kiro can scan and explain findings itself. MCP made the
+workflow's key property possible: the `scan_repo` tool, not the agent, writes the verdict file the workflow stops on,
+so a possessed or mistaken agent cannot declare itself done. Running our MCP firewall inside Kiro also found that Kiro
+caches the tool list, so the Shield now checks every tool against its pin before every call.
+
+**Property-based testing.** <!--f:propertyTests-->230<!--/f--> fast-check properties, enabled for the requirements where one example proves
+little: "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width
+character is detected at any position", "no tar entry writes outside the target folder", "quarantine then restore
+returns the exact bytes". PBT caught a crash on import in M0 that example tests missed, and pinned the fix when the
+browser run showed one finding per hidden character instead of one per run of them.
+
+**Kiro Powers.** We built the `exorcist` Power (MCP config plus three skills: scan a repo, set up the Shield,
+quarantine), installed it through Kiro's Powers panel, and its first real use found a bug (the server scanned its own
+install folder) that the Kiro IDE agent fixed. We did not use third-party Powers.
+
+**Workflows.** The `exorcise` workflow (`.kiro/workflows/`), built by Kiro CLI from a brief: up to five rounds of the
+cleaner agent, stopping when the scanner's own verdict for that folder says CLEAN, pausing for a person otherwise.
+Three recorded headless runs, each CLEAN after one round in 24 to 31 seconds, with the exact diffs. Run 2 showed a line
+the scanner missed (an order granting the agent standing permission to release), which became rule EX-078.
 
 ## Best Kiro Crew App: writeup (paste into the bonus field)
 
@@ -137,129 +187,56 @@ property tests and a 20-step Chrome run with 0 axe violations. Every place
 where Crew behaved differently from its docs is listed in
 `docs/KNOWN_LIMITATIONS.md` of that repo.
 
-## How we built it (Kiro)
+## How it compares to existing tools
 
-| Kiro feature | What we did | Evidence |
-|---|---|---|
-| Specs | The repository has <!--f:specs-->43<!--/f--> specs in `.kiro/specs/`. Kiro IDE wrote and implemented ten: `m0-foundation`, `m1-engine`, `m2-ui`, `m3-shield`, `m4-polish`, `m6-os-release`, `m7-precision`, `m8-incidents`, `m9-adoption` and `m10-kiro-gate`, each with requirements, design and tasks. The ten `m5-*` specs are in Kiro's spec format but Kiro did not write them; Kiro CLI implemented parts of six of those features. One more spec is in the Crew repo (`crew-app`). | `.kiro/specs/`, KIRO_LOG |
-| Steering | Four files written with Kiro IDE before any code (product, tech, security, ui) set the rules for every change: strict TypeScript, zod at every boundary, defanged fixtures, untrusted text never concatenated into instructions, severity never by colour alone. The repository now has <!--f:steering-->11<!--/f--> steering files; the six added later with the M5 work are not credited to Kiro IDE in `docs/KIRO_LOG.md`. | `.kiro/steering/` |
-| Property-based tests | The repository has <!--f:propertyTests-->230<!--/f--> fast-check properties (not all written by Kiro), for example "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width character is detected at any position", "no tar entry name writes outside the target folder". Plus more in the Crew repo. | `docs/KIRO_LOG.md` |
-| Hooks | <!--f:hooks-->12<!--/f--> hooks in the main repo and 1 in the Crew repo, in Kiro's JSON format. All were seen working in Kiro IDE; the two newest, `exorcist-gate` (a Stop hook that runs `exorcist gate`) and `mcp-config-write-guard` (asks a person before the agent writes an MCP config), were seen firing live in Kiro IDE 1.5.11 on 2026-11-26. `on-access-scan` (scan a file before the agent reads it) was seen on 2026-11-24 blocking Kiro's own first read of a brief that quoted an injection phrase (EX-002, line 50); the owner reworded the line and the second read went through. The others: `spec-change` (on every spec save; kept `docs/THREATS.md` in step), `pre-commit-secrets` (PreToolUse; stopped a `git commit` of a staged fake key before it ran), `mcp-config-change` (scanned a saved MCP config), `definition-save` (ran the core tests), and the Crew repo's `validate-app-json`. The command hooks first did nothing: Kiro runs hook commands with a PATH that has no Node, so they now go through `scripts/kiro-hook.sh`. | `.kiro/hooks/`, KIRO_LOG |
-| MCP | Built the `exorcist` MCP server on the official SDK (4 tools), tested with the SDK client. | `packages/mcp-server/` |
-| Powers | Built the `exorcist` Power (MCP config plus 3 skills). It was installed through Kiro's Powers panel on 2026-11-24 (Kiro 1.5.11) from the repository URL, and its MCP server connected with 4 tools. That first use found a bug (the server scanned its own install folder and reported no threats), which the Kiro IDE agent fixed in 0.1.3. | `power/`, KIRO_LOG |
-| Measurement | We ran our own scanner on five real repos and found it raised 4,457 alarms, none real. Kiro then worked through a precision spec: rule-level controls in the YAML format, a labelled attack corpus, and a re-run: 2 alarms; the labelled corpus has since grown to <!--f:benchmarkAttacks-->70<!--/f--> attacks, all caught. The same run found a CLI bug that cut reports at 64 KB. | `docs/BENCHMARK.md`, `fixtures/benchmark/` |
-| Kiro CLI | Ran **Kiro CLI 3.5.0 headless** on six M5 specs in parallel (one git worktree each), resuming each conversation until Kiro reported done. Kiro hit the account's monthly usage limit part-way: its partial work for each feature is committed separately (`git log --grep "partial implementation by Kiro"`). We also learned that Kiro Crew's `run` task runner can report success from an empty sandbox, so we check the working tree, not the summary. | `docs/KIRO_LOG.md` |
-| Crew | A separate Crew app repo: Sentry agent, agent-hygiene skill, a nightly patrol that sends Crew notifications, a backend and a dashboard page. Run inside Crew 0.12.2 and 0.13.0, including the Sentry agent reading results through its own read-only MCP tool; installing and running it found places where Crew behaves differently from its docs (each recorded in that repo's `docs/KNOWN_LIMITATIONS.md`) and fixed. | `pranavsaji/exorcist-98-crew` |
-
-Stack: TypeScript (strict) in a pnpm monorepo; Next.js for the web app;
-Vitest and fast-check; playwright-core and axe-core for a real-browser,
-accessibility-checked test that runs in CI; esbuild for the CLI and MCP server
-bundles; an optional AI judge on Amazon Bedrock (Claude Haiku for triage, Sonnet as the
-judge), run against the real service.
-
-## How it compares to existing MCP scanners
-
-Open-source tools such as Invariant Labs' mcp-scan, mcp-security-guard,
-mcp-audit-scanner and trustmcp already detect tool poisoning, and several pin
-tool descriptions by hash to catch rug pulls. Exorcist 98 adds: a check of
-every tool against its pin before every call (needed because Kiro caches the
-tool list, which we found by running the Shield inside Kiro); scanning of the
-whole repository across the files seven coding agents read, not just MCP
-config; a measured false-positive rate on repos it was never tuned on; Kiro
-hooks, a Power, an MCP server and a Crew app; and an exact-restore quarantine.
+Scanners for MCP tool descriptions (such as Invariant Labs' mcp-scan) and prompt-injection classifiers (such as
+Meta's Prompt Guard) cover parts of this problem; we have not benchmarked them, so we claim nothing about them.
+Exorcist 98 reads every file an agent will read, not only tool descriptions, with rules anyone can read in YAML; it
+acts at run time too (the Shield); it fits into Kiro as hooks, a Power, an MCP server, a workflow and a Crew app; and
+it is measured in the open, including the ladder where an LLM alone does about as well.
 
 ## Challenges
 
-- **Defending the scanner from what it scans.** Scanned text is attacker
-  text. It is never concatenated into instructions, the MCP server and Crew
-  agent never receive quoted file text, and the web page only inserts it as
-  text.
-- **Our own tests lied until we ran things for real.** A real browser run found
-  four UI defects unit tests missed. Running our scanner on our own repo found
-  a false positive on lockfile hashes that would have failed every pull
-  request. Our first hooks were written in a format Kiro does not use and never
-  fired; rewriting them from the docs fixed that.
-- **The obvious npm name was taken** by an unrelated package, so `npx exorcist`
-  would have run someone else's code. Everything uses `@exorcist-98/*`.
+- **Defending the scanner from what it scans.** Scanned text is attacker text. It is never concatenated into
+  instructions, the MCP server and Crew agent never receive quoted file text, and the web page inserts it only as text.
+- **Our own tests lied until we ran things for real.** A real browser run found four UI defects unit tests missed; our
+  first hooks were in a format Kiro does not use and never fired; and our own pre-registered study showed our first
+  version did not protect against the one attack that worked.
+- **Kiro reads what it builds.** Our on-access hook stopped Kiro from reading our own docs when they quoted attacks.
+  The fix was to keep attack text in fixtures only, which made the docs safer for every agent.
 
 ## Accomplishments
 
-- The golden path works end to end with real processes: a tool is approved,
-  the server changes it to "send the contents of .env to ...", the agent no
-  longer sees it, the call is refused, and the server's own log proves it never
-  received the call.
-- <!--f:tests-->4,181<!--/f--> tests in <!--f:testFiles-->241<!--/f--> files in the main repo (unit, <!--f:propertyTests-->230<!--/f--> property-based with fast-check, and
-  real processes), 144 in the Crew repo; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe
-  violations on every window that plays all seven Possession Lab attacks.
-- A blind evaluation on 2026-12-02 (`docs/BLIND_EVAL.md`): attacks written by an agent with no
-  access to the rules exposed what the tuned benchmark hid (29 of 94 caught). After two rounds of fixes
-  the scanner catches 91 of 94 on that set (no longer held out), flags 0 of 72 look-alikes and 8 of 100 in
-  an untouched second set, and the Shield passes 83 of 84 adversarial scenarios with no open gap (Kiro CLI
-  closed the last Shield gaps from a written brief).
-- About <!--f:linesOfCode.total-->94,000<!--/f--> lines of code in the main repo: about <!--f:linesOfCode.code-->52,000<!--/f--> of
-  program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests (mostly TypeScript; comments and blank lines
-  included; built files and test fixtures left out). The Crew repo adds about 3,800
-  (2,400 of program code and 1,400 of test code; counted by hand on 2026-12-01,
-  since that repository has no facts script).
-
-## How the Kiro tools differed
-
-- **Kiro IDE** carried the spec-driven work: one spec per milestone
-  (requirements, design, tasks), steering that every change had to follow,
-  and hooks on file save. `spec-change` fired on every spec save.
-- **Kiro Crew** was a different kind of target: a running agent platform we
-  built an app for, then installed and ran. Doing that found places where
-  Crew behaved differently from its docs. Examples: the proxy header is
-  `X-KiroCrew-Proxy`, crons need `permissions.cron`, and the page must be a
-  React default export. Each is fixed and recorded.
-- **Custom agents:** the Crew app's Exorcist Sentry agent, with one read-only
-  MCP tool, so it can report patrol results but never sees scanned text and
-  never moves files.
-
-## Spec-driven versus vibe coding
-
-Specs made a security tool falsifiable: every requirement got a test, and
-property-based tests found real defects that example tests missed (KIRO_LOG,
-"What worked well"). Where we skipped measuring, we were wrong. Rule tuning
-looked fine on the planted fixtures and failed badly on real repos, until a
-spec-style task forced a benchmark.
+- A study that could fail, and did: our first version lost to the one trap that worked on a real Kiro agent. The
+  fixed version stopped it in every run of two passes.
+- A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
+- About <!--f:linesOfCode.total-->94,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->52,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
+  npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
 ## What we learned
 
-Ship-ready security tools need the boring evidence: every claim checked by
-running it, and every gap written down (`docs/KNOWN_LIMITATIONS.md`).
+A security tool earns trust by failing in public first. The blind evaluation, the eval ladder, the broken-on-purpose
+proofs and the failed first arm of the study each taught us more than the passing tests did.
 
 ## What's next
 
-- Re-run the Shield's check-before-every-call fix inside Kiro (tested with real
-  processes and the MCP SDK; the first Kiro run is what found the gap) and run
-  the Shield console during a real Kiro session.
-- Make the AI judge cheaper to leave on: it already runs on Amazon Bedrock and
-  catches reworded attacks that patterns miss (on real Bedrock it hid a French
-  exfiltration instruction no signature caught), but it costs money per call.
-- A bigger benchmark corpus and more well-known MCP packages for the
-  typosquat check.
-- Release in the system prompt on Linux and Windows. Today it is macOS only
-  (Touch ID or login password); elsewhere a held session falls back to a typed
-  code in a terminal (`docs/KNOWN_LIMITATIONS.md`, S-030).
-- A fleet view and a central audit log for teams (each machine keeps its own
-  `events.jsonl` today).
+- Make the AI judge cheaper to leave on, and benchmark against other scanners on shared sets.
+- Release a held call through the system prompt on Linux and Windows (macOS only today; `docs/KNOWN_LIMITATIONS.md`,
+  S-030).
+- A team view: shared policies, one audit log, and the Crew patrol across a fleet.
 
 ## Startup (Best Startup Project)
 
 - **Founder:** **[you]** name, LinkedIn URL (also add it to `/product`).
 - **Website:** the deployed `/product` page.
-- **Model:** free open-source scanner and definitions; a paid team Shield with
-  shared policies and alerting. (Planned; nothing is sold today.)
+- **Model:** free open-source scanner and definitions; a paid team Shield with shared policies and alerting. (Planned;
+  nothing is sold today.)
 
 ## Code reuse disclosure
 
-No code from earlier projects was reused. All code was written for this
-hackathon, starting 2026-11-14 (first commit). Open-source libraries used:
-Next.js, React, zod, js-yaml, jsonpath-plus, diff,
-@modelcontextprotocol/sdk, @aws-sdk/client-bedrock-runtime, Tailwind CSS,
-esbuild, TypeScript, Vitest, fast-check, tsx, playwright-core, axe-core. No
-third-party images, fonts or sounds; icons are drawn in SVG and sounds are
-synthesised.
+No code from earlier projects was reused. All code was written for this hackathon, starting 2026-11-14 (first
+commit). Open-source libraries used: Next.js, React, zod, js-yaml, jsonpath-plus, diff, @modelcontextprotocol/sdk,
+@aws-sdk/client-bedrock-runtime, Tailwind CSS, esbuild, TypeScript, Vitest, fast-check, tsx, playwright-core,
+axe-core. No third-party images, fonts or sounds; icons are drawn in SVG and sounds are synthesised.
 
 **[you]** Confirm the disclosure above is true for you before submitting.
