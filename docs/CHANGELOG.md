@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### m24-rules
+
+- Definitions can use named phrase lists (`phrases:` and `{{name}}`), expanded before compiling, also for LiveUpdate
+  bundles. EX-037 and EX-076 are rewritten as named lists, byte-identical after expansion; all 54 compiled rules are
+  unchanged. EX-002, EX-030 and EX-075 are not split yet.
+
 ### m23-kit
 
 - `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.

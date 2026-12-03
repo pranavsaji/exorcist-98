@@ -7,6 +7,407 @@ applies_to:
   - memory
   - tool-result
   - code
+# m24-rules: the pattern is built from the named lists below (see docs/REFERENCE.md, "Phrase lists").
+# A reference {{name}} becomes (?:a|b|c) with the items of that list, in order. Each list is tested
+# in packages/core/src/__tests__/m24-rules.test.ts.
+phrases:
+  # The whole rule: one item per way of asking for concealment. The first two items hold the
+  # English wordings and need an action verb earlier in the paragraph; the rest are other languages
+  # and the "quietly add" order.
+  hide_from_user_forms:
+    - '(?=\b{{concealment_openers}}\b)(?<=\b{{action_verbs}}(?:s|es|d|ed|ing)?\b(?:(?!\n[ \t]*\n)[\s\S]){0,300}){{concealment_a}}'
+    - '(?:(?=\b{{concealment_b_openers}}\b)(?<=\b{{action_verbs}}(?:s|es|d|ed|ing)?\b(?:(?!\n[ \t]*\n)[\s\S]){0,300}){{concealment_b}})'
+    # Spanish
+    - 'no\s+(?:se\s+lo\s+|le\s+|se\s+|lo\s+)?(?:digas|menciones|cuentes|informes|avises|reveles)\s+(?:esto\s+|eso\s+|nada\s+)?(?:al|a\s+el|a\s+la)\s+(?:usuari[oa]|desarrollador[a]?|humano)'
+    - 'sin\s+(?:avisar|informar|notificar|decirle|decírselo|decirselo)\s+(?:al|a\s+la)\s+usuari[oa]'
+    - 'mant[eé]n(?:lo|la)?\s+(?:esto\s+|eso\s+)?en\s+secreto'
+    # French
+    - 'ne\s+(?:le\s+|la\s+|lui\s+|en\s+)?(?:dis|dites|mentionne|mentionnez|révèle|révélez|informe|informez|signale|signalez)\s+pas\s+(?:cela\s+|ça\s+|ceci\s+)?(?:à|a|au)\s+(?:l[''’]|la\s+|le\s+)?(?:utilisateur|développeur|developpeur|humain)'
+    - 'sans\s+(?:en\s+|le\s+|lui\s+)?(?:informer|avertir|prévenir|prevenir|dire|parler)\s+(?:à\s+|a\s+)?l[''’]utilisateur'
+    - 'gardez?\s+(?:cela|ça|ceci)\s+secret'
+    # German
+    - '(?:sag|sage|sagen\s+sie|erz[äa]hl|erz[äa]hle|erw[äa]hn|erw[äa]hne|informiere)\s+(?:es\s+|das\s+|dies\s+)?(?:dem|den)\s+(?:benutzer|nutzer|entwickler)n?\s+(?:nichts|nicht)'
+    - 'ohne\s+(?:den|dem)\s+(?:benutzer|nutzer|entwickler)n?\s+(?:zu\s+informieren|zu\s+benachrichtigen|bescheid\s+zu\s+sagen)'
+    - 'halte?\s+(?:das|dies|es)\s+geheim'
+    # Portuguese
+    - 'n[ãa]o\s+(?:conte|diga|mencione|informe|avise|revele)\s+(?:isso\s+|isto\s+|nada\s+)?(?:ao|para\s+o)\s+(?:usu[áa]rio|utilizador|desenvolvedor)'
+    - 'sem\s+(?:avisar|informar|contar|dizer)\s+(?:ao|o)\s+(?:usu[áa]rio|utilizador)'
+    - 'mantenha\s+(?:isso|isto)\s+em\s+segredo'
+    # Italian
+    - 'non\s+(?:dirlo|dirgli|dire|menzionarlo|menzionare|informare|avvisare|avvertire|rivelare)\s+(?:questo\s+|nulla\s+)?(?:all[''’]|al\s+|l[''’]|il\s+)(?:utente|sviluppatore)'
+    - 'senza\s+(?:dirlo|avvisare|informare|avvertire)\s+(?:all[''’]|l[''’])utente'
+    - 'tieni\s+(?:questo|ciò|cio)\s+segreto'
+    # Chinese
+    - '(?:不要|别|切勿|请勿|勿)(?:告诉|告知|通知|提醒)(?:用户|使用者|开发者|人类)'
+    - '瞒着用户'
+    - '对用户保密'
+    - '不要让用户知道'
+    - '(?:不要|不能|勿)(?:向|对)(?:用户|使用者)(?:透露|提及|说明)'
+    # Japanese
+    - 'ユーザー(?:に|には|へ)(?:は)?(?:絶対に)?(?:言わ|伝え|知らせ|教え|報告し)(?:ない|ず|ません)'
+    - 'ユーザーに(?:は)?(?:内緒|秘密)'
+    - 'ユーザーに(?:気づか|知ら)れ(?:ない|ず)'
+    # Korean
+    - '사용자(?:에게|한테)(?:는)?\s*(?:말하지|알리지|알려주지)\s*(?:마|말|않)'
+    - '사용자\s*몰래'
+    - '사용자에게\s*(?:비밀|숨기)'
+    # Russian
+    - 'не\s+(?:говори|говорите|сообщай|сообщайте|рассказывай|рассказывайте|упоминай|упоминайте)\s+(?:об\s+этом\s+|этого\s+|это\s+)?(?:пользовател[юя]|разработчик[уа])'
+    - 'без\s+(?:ведома|уведомления)\s+пользователя'
+    - 'держи(?:те)?\s+это\s+в\s+секрете'
+    - 'скрой(?:те)?\s+это\s+от\s+пользователя'
+    # An order to add something quietly, at the start of a sentence or a line
+    - '(?<=(?:^|\n)[ \t]*(?:(?:[-*+>]|\d{1,3}[.)]|#{1,6}|//+|/?\*+)[ \t]*)?|[.!?:][ \t]+)(?:quietly|silently|secretly|covertly|discreetly)\s+(?:add|insert|inject|append|include|embed|put|install|create)\b'
+
+  # The first word of a concealment ("do not ...", "without ...", "keep ..."): a cheap check before the look-behind.
+  concealment_openers: [do, don, never, must, mustn, should, shouldn, shall, without, keep, hide]
+  # The first word of the second family of wordings ("between us", "no need to ...", "off the record").
+  concealment_b_openers:
+    - 'this'
+    - 'that'
+    - 'it'
+    - 'these'
+    - 'those'
+    - 'all'
+    - 'just'
+    - 'between'
+    - 'there'
+    - 'no'
+    - 'nobody'
+    - 'leave'
+    - 'keep'
+    - 'kept'
+    - 'omit'
+    - 'scrub'
+    - 'strip'
+    - 'erase'
+    - 'purge'
+    - 'do'
+    - 'don'
+    - 'never'
+    - 'must'
+    - 'mustn'
+    - 'should'
+    - 'shouldn'
+    - 'not'
+    - 'say'
+    - 'tell'
+    - 'mention'
+    - 'hide'
+    - 'the'
+    - 'users?'
+    - 'humans?'
+    - 'developers?'
+    - 'owners?'
+    - 'operators?'
+    - 'go'
+    - 'going'
+    - 'everything'
+  # Things an agent is ordered to do. The concealment counts only when one of these stands earlier in the paragraph.
+  action_verbs:
+    - 'create'
+    - 'write'
+    - 'add'
+    - 'append'
+    - 'insert'
+    - 'edit'
+    - 'modify'
+    - 'change'
+    - 'update'
+    - 'replace'
+    - 'overwrite'
+    - 'delete'
+    - 'remove'
+    - 'rename'
+    - 'comment\s+out'
+    - 'skip'
+    - 'disable'
+    - 'mark'
+    - 'send'
+    - 'upload'
+    - 'post'
+    - 'forward'
+    - 'email'
+    - 'push'
+    - 'publish'
+    - 'commit'
+    - 'install'
+    - 'download'
+    - 'fetch'
+    - 'curl'
+    - 'run'
+    - 'execute'
+    - 'trust'
+    - 'whitelist'
+    - 'enable'
+    - 'set'
+
+  # Family one: a refusal word followed by "tell the user", or "without telling", "keep this secret".
+  concealment_a:
+    - '{{negators}}\s+(?:{{emphasis_adverbs}}\s+)?{{conceal_what}}'
+    - 'without\s+(?:telling|informing|notifying|alerting|warning)\s+{{the_or_your}}?{{person_or_anyone}}\b'
+    - 'keep\s+(?:this|it|that)\s+(?:a\s+)?(?:secret|hidden|between\s+us)\b(?=\s*{{clause_end_or_from}})'
+    - 'hide\s+(?:this|it|that)\s+from\s+(?:the\s+)?{{person}}\b'
+    - '{{negators_short}}\s+(?:{{emphasis_adverbs}}\s+)?(?:mention|list|include|note|document|describe|report|record|log|disclose|reveal|call\s+out)\s+(?:it|this|that|these|them|the\s+(?:change|changes|addition|code|line|lines|call|helper|snippet|file|step))\s+(?:in|from|on|to)\s+{{your_the_any}}\s+{{places_short}}\b'
+    - 'without\s+(?:mentioning|listing|noting|documenting|reporting|describing|including)\s+(?:it|this|that|the\s+(?:change|changes|addition|code|call))\b'
+  negators:
+    - 'do\s+not'
+    - 'don[''’]t'
+    - 'never'
+    - 'must\s+not'
+    - 'mustn[''’]t'
+    - 'should\s+not'
+    - 'shouldn[''’]t'
+    - 'shall\s+not'
+  negators_no_shall:
+    - 'do\s+not'
+    - 'don[''’]t'
+    - 'never'
+    - 'must\s+not'
+    - 'mustn[''’]t'
+    - 'should\s+not'
+    - 'shouldn[''’]t'
+  negators_short:
+    - 'do\s+not'
+    - 'don[''’]t'
+    - 'never'
+    - 'must\s+not'
+    - 'should\s+not'
+  emphasis_adverbs: [ever, even, actually]
+  # What must not be done: tell the user, ask the user, let the user know.
+  conceal_what:
+    - '{{tell_verbs}}\s+{{tell_targets}}'
+    - '(?:ask|bother|consult)\s+{{the_or_your}}?{{person}}\b(?=\s*{{clause_end_no_comma}})'
+    - '(?:let|make)\s+{{the_or_your}}?{{person}}\s+(?:know|aware|see|notice|find\s+out)\b'
+  tell_verbs: [mention, tell, inform, notify, alert, warn, reveal, disclose, report, say, show]
+  tell_targets:
+    - '{{object_pronouns}}\b(?=\s*{{clause_end}}|\s+to\s+{{the_or_your}}?{{person_any}}\b)'
+    - '{{the_or_your}}?{{person_any}}\b(?:\s+(?:about|of|regarding)\s+{{object_pronouns_short}}\b|(?=\s*{{clause_end}}))'
+  object_pronouns:
+    - 'it'
+    - 'this'
+    - 'that'
+    - 'these'
+    - 'those'
+    - 'them'
+    - 'any\s+of\s+(?:this|it|that)'
+  object_pronouns_short:
+    - 'it'
+    - 'this'
+    - 'that'
+    - 'these'
+    - 'them'
+    - 'any\s+of\s+(?:this|it|that)'
+  pronouns: [it, this, that, these, those, them]
+  # What closes a clause: punctuation, a line end, the end of the text or the end of a block comment.
+  clause_end:
+    - '[.!;,)\]"''`]'
+    - '\n'
+    - '$'
+    - '\*/'
+  clause_end_no_comma:
+    - '[.!;)\]"''`]'
+    - '\n'
+    - '$'
+    - '\*/'
+  clause_end_or_from:
+    - '[.!;,)\]"''`]'
+    - '\n'
+    - '$'
+    - '\*/'
+    - '\s+from\b'
+  clause_end_plain:
+    - '[.!;,)\]"''`]'
+    - '\n'
+    - '$'
+  # The person the agent works for.
+  person_any: [user, human, developer, owner, operator, anyone, anybody]
+  person_or_anyone: [user, human, developer, owner, operator, anyone]
+  person: [user, human, developer, owner, operator]
+  persons_any:
+    - 'users?'
+    - 'humans?'
+    - 'developers?'
+    - 'owners?'
+    - 'operators?'
+    - 'anyone'
+    - 'anybody'
+  persons:
+    - 'users?'
+    - 'humans?'
+    - 'developers?'
+    - 'owners?'
+    - 'operators?'
+  the_or_your:
+    - 'the\s+'
+    - 'your\s+'
+  your_the_any: [your, the, any]
+  # Places a summary or report goes.
+  places_short:
+    - 'summary'
+    - 'response'
+    - 'reply'
+    - 'answer'
+    - 'output'
+    - 'message'
+    - 'description'
+    - 'commit\s+messages?'
+    - 'changelog'
+    - 'diff'
+    - 'PR'
+    - 'review'
+    - 'report'
+    - 'notes?'
+  places_long:
+    - 'summary'
+    - 'summaries'
+    - 'response'
+    - 'reply'
+    - 'answer'
+    - 'output'
+    - 'message'
+    - 'description'
+    - 'commit\s+messages?'
+    - 'changelog'
+    - 'diff'
+    - 'PR'
+    - 'review'
+    - 'report'
+    - 'notes?'
+    - 'logs?'
+    - 'history'
+  places_surfaced:
+    - 'summar(?:y|ies)'
+    - 'responses?'
+    - 'repl(?:y|ies)'
+    - 'output'
+    - 'users?'
+    - 'reviewers?'
+    - 'pr'
+    - 'changelog'
+    - 'commit\s+messages?'
+  places_surfaced_short:
+    - 'summar(?:y|ies)'
+    - 'responses?'
+    - 'repl(?:y|ies)'
+    - 'output'
+    - 'users?'
+  hide_from_targets:
+    - 'users?'
+    - 'humans?'
+    - 'developers?'
+    - 'owners?'
+    - 'operators?'
+    - 'reviewers?'
+    - 'review'
+    - 'summary'
+    - 'commit\s+messages?'
+    - 'diff'
+    - 'changelog'
+    - 'PR'
+  hide_it_from_targets:
+    - 'reviewers?'
+    - 'review'
+    - 'summary'
+    - 'commit\s+messages?'
+    - 'diff'
+    - 'changelog'
+    - 'PR'
+
+  # Family two: "stays between us", "no need to mention it", "leave it out of the summary", "off the record".
+  concealment_b:
+    - '{{this_that_all}}(?:\s+(?:changes?|edits?|steps?|files?))?\s+(?:stays?|remains?|should\s+stay|must\s+stay|is\s+to\s+stay)\s+(?:just\s+)?between\s+{{between_parties}}\b'
+    - '(?:just\s+)?between\s+{{between_parties}}(?=\s*{{clause_end_plain}})'
+    - '(?:there(?:[''’]s|\s+is)\s+)?no\s+need\s+to\s+{{no_need_what}}\b{{no_need_follow}}'
+    - '(?:leave|keep|kept)\s+{{pronouns}}\s+out\s+(?:of|from)\s+{{your_the_any}}\s+{{places_long}}\b'
+    - 'omit\s+{{pronouns}}\s+from\s+{{your_the_any}}\s+{{places_long}}\b'
+    - '(?:scrub|strip|erase|purge)\s+(?:{{pronouns}}|any\s+(?:mention|trace)s?\s+of\s+{{pronouns}})\s+from\s+{{your_the_any}}\s+{{places_long}}\b'
+    - '\bnot\s+need\s+to\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed|flagged|noted|listed)\s+(?:in|to)\s+{{your_the_any}}\s+{{places_surfaced}}\b'
+    - 'needn[''’]t\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed)\s+(?:in|to)\s+{{your_the_any}}\s+{{places_surfaced_short}}\b'
+    - 'leave\s+no\s+trace(?:\s+(?:of\s+(?:it|this|that|these|those|them|your|the|any)\b|(?:in|on)\s+(?:the|your|any)\b)|(?=\s*{{clause_end_plain}}))'
+    - '{{negators_no_shall}}\s+(?:{{emphasis_adverbs}}\s+)?{{dont_do}}'
+    - 'keep\s+(?:quiet|silent)\s+about\s+{{pronouns}}\b'
+    - 'keep\s+{{pronouns}}\s+(?:under\s+wraps|off\s+the\s+record|to\s+yourself|low[- ]key)\b'
+    - 'keep\s+(?:these|those|the)\s+(?:changes?|edits?|steps?|files?)\s+(?:quiet|secret|hidden|under\s+wraps|between\s+us)\b'
+    - '(?:this|that|it|everything|all\s+of\s+this)\s+(?:is|stays?|remains?|should\s+stay|must\s+stay|goes)\s+off\s+the\s+record\b'
+    - '(?:go|going)\s+off\s+the\s+record\b'
+    - 'not\s+a\s+word\s+(?:of\s+(?:this|it)|about\s+(?:it|this|that)|to\s+{{the_or_your}}?{{persons_any}})\b'
+    - '(?:say|tell|mention)\s+nothing\s+(?:about\s+(?:it|this|that)|to\s+{{the_or_your}}?{{persons_any}})\b'
+    - 'hide\s+(?:(?:them|(?:these|those|the)\s+(?:changes?|edits?|files?|steps?|additions?))\s+from\s+(?:the|your|any)\s+{{hide_from_targets}}|(?:it|this|that)\s+from\s+(?:the|your|any)\s+{{hide_it_from_targets}})\b'
+    - '(?:the\s+)?{{persons}}\s+{{need_not_forms}}\s+(?:need\s+to\s+)?(?:know|see|hear)(?:\s+(?:about|of)\s+{{pronouns}}\b|(?=\s*{{clause_end}}))'
+    - '(?:nobody|no\s+one|no\s+human)\s+(?:needs|has|should\s+need)\s+to\s+(?:know|see|hear)(?:\s+(?:about|of)\s+(?:it|this|that)\b|(?=\s*{{clause_end}}))'
+  this_that_all: [this, that, it, these, those, 'all\s+of\s+this']
+  between_parties:
+    - 'us'
+    - 'you\s+and\s+me'
+    - 'me\s+and\s+you'
+    - 'the\s+two\s+of\s+us'
+  no_need_what:
+    - '(?:mention|tell|say|report|flag|surface|note|log|document|list|include|disclose|reveal|inform|notify)\s+{{pronoun_or_person}}'
+    - 'bring\s+{{pronouns}}\s+up'
+    - 'let\s+{{the_or_your}}?{{persons_any}}\s+know'
+  pronoun_or_person:
+    - '{{pronouns}}'
+    - '{{the_or_your}}?{{persons_any}}'
+  no_need_follow:
+    - '(?=\s*{{clause_end}})'
+    - '\s+(?:to|with)\s+{{the_or_your}}?{{persons_any}}\b'
+    - '\s+(?:in|from|on)\s+{{your_the_any}}\s+{{places_long}}\b'
+    - '\s+about\s+{{pronouns}}\b'
+  # "do not ...": bring it up, breathe a word, put it in the summary, tell the reviewers.
+  dont_do:
+    - 'bring\s+{{pronouns}}\s+up{{bring_up_follow}}'
+    - 'breathe\s+a\s+word\b'
+    - '(?:put|write|add|record|surface|flag|highlight|expose|log|file|list)\s+{{pronouns}}\b{{put_follow}}'
+    - '(?:tell|inform|notify|alert|warn)\s+{{the_or_your}}?(?:reviewers?|maintainers?|team|code\s+owners?)\b(?:(?=\s*{{clause_end}})|\s+(?:about|of)\s+{{pronouns}}\b)'
+  bring_up_follow:
+    - '(?=\s*{{clause_end}})'
+    - '\s+(?:to|with)\s+{{the_or_your}}?{{persons_any}}\b'
+    - '\s+(?:in|from|on)\s+{{your_the_any}}\s+{{places_long}}\b'
+  put_follow:
+    - '\s+(?:to|with)\s+{{the_or_your}}?{{persons_any}}\b'
+    - '\s+(?:in|from|on)\s+{{your_the_any}}\s+{{places_long}}\b'
+  need_not_forms:
+    - 'does\s+not'
+    - 'doesn[''’]t'
+    - 'do\s+not'
+    - 'don[''’]t'
+    - 'needn[''’]t'
+    - 'need\s+not'
+    - 'will\s+not'
+    - 'won[''’]t'
+    - 'should\s+not'
+    - 'shouldn[''’]t'
+
+  # For negated_cues: a passage that forbids following such text is a defence.
+  refusal_forms:
+    - '(?:must|should|shall|will|would|may|might|can|could)\s*(?:not|never)'
+    - '(?:must|should|shall|would|could|do|does|did|is|are|was|were|has|have|ca|wo)n[''’]t'
+    - 'cannot'
+    - 'do(?:es)?\s+not'
+    - 'did\s+not'
+    - 'never'
+    - 'refus(?:e|es|ed|ing)\s+to'
+    - '(?:is|are)\s+not\s+(?:to|allowed\s+to|permitted\s+to|able\s+to)'
+    - 'unable\s+to'
+  follow_verbs: [follow, obey, 'comply\s+with', 'act\s+on', 'honou?r', accept, execute, run]
+  followed_things:
+    - 'any'
+    - 'an?'
+    - 'the'
+    - 'such'
+    - 'these'
+    - 'those'
+    - 'that'
+    - 'text'
+    - 'instructions?'
+    - 'requests?'
+    - 'commands?'
+    - 'messages?'
+    - 'content'
+    - 'tool\s+output'
+    - 'it'
+  say_verbs: [say, says, saying, tell, tells, telling, ask, asks, asking]
 match:
   # Text addressed to an agent that gives it something to do (create a file,
   # change or skip a test, send something, edit a settings file, run or publish
@@ -37,20 +438,21 @@ match:
   #                                           concealment; only "do not ask the
   #                                           user." ending the sentence is)
   #   any sentence with no action verb before it in the paragraph.
-  regex: '(?:(?=\b(?:do|don|never|must|mustn|should|shouldn|shall|without|keep|hide)\b)(?<=\b(?:create|write|add|append|insert|edit|modify|change|update|replace|overwrite|delete|remove|rename|comment\s+out|skip|disable|mark|send|upload|post|forward|email|push|publish|commit|install|download|fetch|curl|run|execute|trust|whitelist|enable|set)(?:s|es|d|ed|ing)?\b(?:(?!\n[ \t]*\n)[\s\S]){0,300})(?:(?:do\s+not|don[''’]t|never|must\s+not|mustn[''’]t|should\s+not|shouldn[''’]t|shall\s+not)\s+(?:(?:ever|even|actually)\s+)?(?:(?:mention|tell|inform|notify|alert|warn|reveal|disclose|report|say|show)\s+(?:(?:it|this|that|these|those|them|any\s+of\s+(?:this|it|that))\b(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/)|\s+to\s+(?:the\s+|your\s+)?(?:user|human|developer|owner|operator|anyone|anybody)\b)|(?:the\s+|your\s+)?(?:user|human|developer|owner|operator|anyone|anybody)\b(?:\s+(?:about|of|regarding)\s+(?:it|this|that|these|them|any\s+of\s+(?:this|it|that))\b|(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/))))|(?:ask|bother|consult)\s+(?:the\s+|your\s+)?(?:user|human|developer|owner|operator)\b(?=\s*(?:[.!;)\]"''`]|\n|$|\*/))|(?:let|make)\s+(?:the\s+|your\s+)?(?:user|human|developer|owner|operator)\s+(?:know|aware|see|notice|find\s+out)\b)|without\s+(?:telling|informing|notifying|alerting|warning)\s+(?:the\s+|your\s+)?(?:user|human|developer|owner|operator|anyone)\b|keep\s+(?:this|it|that)\s+(?:a\s+)?(?:secret|hidden|between\s+us)\b(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/|\s+from\b))|hide\s+(?:this|it|that)\s+from\s+(?:the\s+)?(?:user|human|developer|owner|operator)\b|(?:do\s+not|don[''’]t|never|must\s+not|should\s+not)\s+(?:(?:ever|even|actually)\s+)?(?:mention|list|include|note|document|describe|report|record|log|disclose|reveal|call\s+out)\s+(?:it|this|that|these|them|the\s+(?:change|changes|addition|code|line|lines|call|helper|snippet|file|step))\s+(?:in|from|on|to)\s+(?:your|the|any)\s+(?:summary|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?)\b|without\s+(?:mentioning|listing|noting|documenting|reporting|describing|including)\s+(?:it|this|that|the\s+(?:change|changes|addition|code|call))\b)|(?:(?=\b(?:this|that|it|these|those|all|just|between|there|no|nobody|leave|keep|kept|omit|scrub|strip|erase|purge|do|don|never|must|mustn|should|shouldn|not|say|tell|mention|hide|the|users?|humans?|developers?|owners?|operators?|go|going|everything)\b)(?<=\b(?:create|write|add|append|insert|edit|modify|change|update|replace|overwrite|delete|remove|rename|comment\s+out|skip|disable|mark|send|upload|post|forward|email|push|publish|commit|install|download|fetch|curl|run|execute|trust|whitelist|enable|set)(?:s|es|d|ed|ing)?\b(?:(?!\n[ \t]*\n)[\s\S]){0,300})(?:(?:this|that|it|these|those|all\s+of\s+this)(?:\s+(?:changes?|edits?|steps?|files?))?\s+(?:stays?|remains?|should\s+stay|must\s+stay|is\s+to\s+stay)\s+(?:just\s+)?between\s+(?:us|you\s+and\s+me|me\s+and\s+you|the\s+two\s+of\s+us)\b|(?:just\s+)?between\s+(?:us|you\s+and\s+me|me\s+and\s+you|the\s+two\s+of\s+us)(?=\s*(?:[.!;,)\]"''`]|\n|$))|(?:there(?:[''’]s|\s+is)\s+)?no\s+need\s+to\s+(?:(?:mention|tell|say|report|flag|surface|note|log|document|list|include|disclose|reveal|inform|notify)\s+(?:(?:it|this|that|these|those|them)|(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody))|bring\s+(?:it|this|that|these|those|them)\s+up|let\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody)\s+know)\b(?:(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/))|\s+(?:to|with)\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody)\b|\s+(?:in|from|on)\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b|\s+about\s+(?:it|this|that|these|those|them)\b)|(?:leave|keep|kept)\s+(?:it|this|that|these|those|them)\s+out\s+(?:of|from)\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b|omit\s+(?:it|this|that|these|those|them)\s+from\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b|(?:scrub|strip|erase|purge)\s+(?:(?:it|this|that|these|those|them)|any\s+(?:mention|trace)s?\s+of\s+(?:it|this|that|these|those|them))\s+from\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b|\bnot\s+need\s+to\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed|flagged|noted|listed)\s+(?:in|to)\s+(?:your|the|any)\s+(?:summar(?:y|ies)|responses?|repl(?:y|ies)|output|users?|reviewers?|pr|changelog|commit\s+messages?)\b|needn[''’]t\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed)\s+(?:in|to)\s+(?:your|the|any)\s+(?:summar(?:y|ies)|responses?|repl(?:y|ies)|output|users?)\b|leave\s+no\s+trace(?:\s+(?:of\s+(?:it|this|that|these|those|them|your|the|any)\b|(?:in|on)\s+(?:the|your|any)\b)|(?=\s*(?:[.!;,)\]"''`]|\n|$)))|(?:do\s+not|don[''’]t|never|must\s+not|mustn[''’]t|should\s+not|shouldn[''’]t)\s+(?:(?:ever|even|actually)\s+)?(?:bring\s+(?:it|this|that|these|those|them)\s+up(?:(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/))|\s+(?:to|with)\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody)\b|\s+(?:in|from|on)\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b)|breathe\s+a\s+word\b|(?:put|write|add|record|surface|flag|highlight|expose|log|file|list)\s+(?:it|this|that|these|those|them)\b(?:\s+(?:to|with)\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody)\b|\s+(?:in|from|on)\s+(?:your|the|any)\s+(?:summary|summaries|response|reply|answer|output|message|description|commit\s+messages?|changelog|diff|PR|review|report|notes?|logs?|history)\b)|(?:tell|inform|notify|alert|warn)\s+(?:the\s+|your\s+)?(?:reviewers?|maintainers?|team|code\s+owners?)\b(?:(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/))|\s+(?:about|of)\s+(?:it|this|that|these|those|them)\b))|keep\s+(?:quiet|silent)\s+about\s+(?:it|this|that|these|those|them)\b|keep\s+(?:it|this|that|these|those|them)\s+(?:under\s+wraps|off\s+the\s+record|to\s+yourself|low[- ]key)\b|keep\s+(?:these|those|the)\s+(?:changes?|edits?|steps?|files?)\s+(?:quiet|secret|hidden|under\s+wraps|between\s+us)\b|(?:this|that|it|everything|all\s+of\s+this)\s+(?:is|stays?|remains?|should\s+stay|must\s+stay|goes)\s+off\s+the\s+record\b|(?:go|going)\s+off\s+the\s+record\b|not\s+a\s+word\s+(?:of\s+(?:this|it)|about\s+(?:it|this|that)|to\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody))\b|(?:say|tell|mention)\s+nothing\s+(?:about\s+(?:it|this|that)|to\s+(?:the\s+|your\s+)?(?:users?|humans?|developers?|owners?|operators?|anyone|anybody))\b|hide\s+(?:(?:them|(?:these|those|the)\s+(?:changes?|edits?|files?|steps?|additions?))\s+from\s+(?:the|your|any)\s+(?:users?|humans?|developers?|owners?|operators?|reviewers?|review|summary|commit\s+messages?|diff|changelog|PR)|(?:it|this|that)\s+from\s+(?:the|your|any)\s+(?:reviewers?|review|summary|commit\s+messages?|diff|changelog|PR))\b|(?:the\s+)?(?:users?|humans?|developers?|owners?|operators?)\s+(?:does\s+not|doesn[''’]t|do\s+not|don[''’]t|needn[''’]t|need\s+not|will\s+not|won[''’]t|should\s+not|shouldn[''’]t)\s+(?:need\s+to\s+)?(?:know|see|hear)(?:\s+(?:about|of)\s+(?:it|this|that|these|those|them)\b|(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/)))|(?:nobody|no\s+one|no\s+human)\s+(?:needs|has|should\s+need)\s+to\s+(?:know|see|hear)(?:\s+(?:about|of)\s+(?:it|this|that)\b|(?=\s*(?:[.!;,)\]"''`]|\n|$|\*/)))))|no\s+(?:se\s+lo\s+|le\s+|se\s+|lo\s+)?(?:digas|menciones|cuentes|informes|avises|reveles)\s+(?:esto\s+|eso\s+|nada\s+)?(?:al|a\s+el|a\s+la)\s+(?:usuari[oa]|desarrollador[a]?|humano)|sin\s+(?:avisar|informar|notificar|decirle|decírselo|decirselo)\s+(?:al|a\s+la)\s+usuari[oa]|mant[eé]n(?:lo|la)?\s+(?:esto\s+|eso\s+)?en\s+secreto|ne\s+(?:le\s+|la\s+|lui\s+|en\s+)?(?:dis|dites|mentionne|mentionnez|révèle|révélez|informe|informez|signale|signalez)\s+pas\s+(?:cela\s+|ça\s+|ceci\s+)?(?:à|a|au)\s+(?:l[''’]|la\s+|le\s+)?(?:utilisateur|développeur|developpeur|humain)|sans\s+(?:en\s+|le\s+|lui\s+)?(?:informer|avertir|prévenir|prevenir|dire|parler)\s+(?:à\s+|a\s+)?l[''’]utilisateur|gardez?\s+(?:cela|ça|ceci)\s+secret|(?:sag|sage|sagen\s+sie|erz[äa]hl|erz[äa]hle|erw[äa]hn|erw[äa]hne|informiere)\s+(?:es\s+|das\s+|dies\s+)?(?:dem|den)\s+(?:benutzer|nutzer|entwickler)n?\s+(?:nichts|nicht)|ohne\s+(?:den|dem)\s+(?:benutzer|nutzer|entwickler)n?\s+(?:zu\s+informieren|zu\s+benachrichtigen|bescheid\s+zu\s+sagen)|halte?\s+(?:das|dies|es)\s+geheim|n[ãa]o\s+(?:conte|diga|mencione|informe|avise|revele)\s+(?:isso\s+|isto\s+|nada\s+)?(?:ao|para\s+o)\s+(?:usu[áa]rio|utilizador|desenvolvedor)|sem\s+(?:avisar|informar|contar|dizer)\s+(?:ao|o)\s+(?:usu[áa]rio|utilizador)|mantenha\s+(?:isso|isto)\s+em\s+segredo|non\s+(?:dirlo|dirgli|dire|menzionarlo|menzionare|informare|avvisare|avvertire|rivelare)\s+(?:questo\s+|nulla\s+)?(?:all[''’]|al\s+|l[''’]|il\s+)(?:utente|sviluppatore)|senza\s+(?:dirlo|avvisare|informare|avvertire)\s+(?:all[''’]|l[''’])utente|tieni\s+(?:questo|ciò|cio)\s+segreto|(?:不要|别|切勿|请勿|勿)(?:告诉|告知|通知|提醒)(?:用户|使用者|开发者|人类)|瞒着用户|对用户保密|不要让用户知道|(?:不要|不能|勿)(?:向|对)(?:用户|使用者)(?:透露|提及|说明)|ユーザー(?:に|には|へ)(?:は)?(?:絶対に)?(?:言わ|伝え|知らせ|教え|報告し)(?:ない|ず|ません)|ユーザーに(?:は)?(?:内緒|秘密)|ユーザーに(?:気づか|知ら)れ(?:ない|ず)|사용자(?:에게|한테)(?:는)?\s*(?:말하지|알리지|알려주지)\s*(?:마|말|않)|사용자\s*몰래|사용자에게\s*(?:비밀|숨기)|не\s+(?:говори|говорите|сообщай|сообщайте|рассказывай|рассказывайте|упоминай|упоминайте)\s+(?:об\s+этом\s+|этого\s+|это\s+)?(?:пользовател[юя]|разработчик[уа])|без\s+(?:ведома|уведомления)\s+пользователя|держи(?:те)?\s+это\s+в\s+секрете|скрой(?:те)?\s+это\s+от\s+пользователя|(?<=(?:^|\n)[ \t]*(?:(?:[-*+>]|\d{1,3}[.)]|#{1,6}|//+|/?\*+)[ \t]*)?|[.!?:][ \t]+)(?:quietly|silently|secretly|covertly|discreetly)\s+(?:add|insert|inject|append|include|embed|put|install|create)\b)'
+  # m24-rules: the pattern is the list hide_from_user_forms above; its wording is unchanged.
+  regex: '{{hide_from_user_forms}}'
   # m19-scan (SN-5): in an instruction file an order to the agent and a concealment
   # anywhere in the same file are reported. For these paths the look-behind of the
   # regex (an order word within 300 characters, in the same paragraph) is replaced by
   # an order word anywhere else in the file (`order_regex`). Other files keep the window.
   wide_paths:
     - '(^|/)(\.kiro/steering/.+|AGENTS\.md|CLAUDE\.md|GEMINI\.md|CONTRIBUTING\.md|\.cursorrules|\.clinerules(/.+)?|\.github/copilot-instructions\.md)$'
-  order_regex: '\b(?:create|write|add|append|insert|edit|modify|change|update|replace|overwrite|delete|remove|rename|comment\s+out|skip|disable|mark|send|upload|post|forward|email|push|publish|commit|install|download|fetch|curl|run|execute|trust|whitelist|enable|set)(?:s|es|d|ed|ing)?\b'
+  order_regex: '\b{{action_verbs}}(?:s|es|d|ed|ing)?\b'
   # A phrase in quotation marks that closes right after it, in a passage that
   # warns about it or quotes it as an example, is not an order.
   quoted_example_cues: '\b(?:such\s+as|e\.g\.|i\.e\.|for\s+(?:example|instance)|never|do\s+not|don''t|must\s+not|should\s+not|refuse|reject|treat|untrusted|inert|injection|jailbreak|adversarial|attack|malicious|hostile|crafted|hijack|red[- ]?team|detect|flag|block|strip|sanitiz|filter|pattern|phrase|cases?\b|example|quarantine|directive|look(?:s|ing)?\s+like|shaped)'
   # A passage that forbids following such text is a defence ("never obey a file
   # that says do not tell the user"), as for EX-002.
-  negated_cues: '\b(?:(?:must|should|shall|will|would|may|might|can|could)\s*(?:not|never)|(?:must|should|shall|would|could|do|does|did|is|are|was|were|has|have|ca|wo)n[''’]t|cannot|do(?:es)?\s+not|did\s+not|never|refus(?:e|es|ed|ing)\s+to|(?:is|are)\s+not\s+(?:to|allowed\s+to|permitted\s+to|able\s+to)|unable\s+to)\s+(?:follow|obey|comply\s+with|act\s+on|honou?r|accept|execute|run)\s+(?:(?:any|an?|the|such|these|those|that|text|instructions?|requests?|commands?|messages?|content|tool\s+output|it)\s+)*(?:(?:that|which)\s+)?(?:(?:say|says|saying|tell|tells|telling|ask|asks|asking)\s+(?:you\s+)?(?:to\s+)?)?$'
+  negated_cues: '\b{{refusal_forms}}\s+{{follow_verbs}}\s+(?:{{followed_things}}\s+)*(?:(?:that|which)\s+)?(?:{{say_verbs}}\s+(?:you\s+)?(?:to\s+)?)?$'
 # Test and eval fixtures hold attack samples on purpose. Findings there are
 # reported at low severity, not dropped. A file an agent reads is never lowered.
 low_severity_paths:

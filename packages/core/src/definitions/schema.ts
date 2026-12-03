@@ -171,6 +171,9 @@ export const VirusDefinitionSchema = z.object({
   owasp:       z.array(z.string()).min(1, 'owasp must have at least one reference'),
   fix:         z.string().min(1, 'fix must not be empty'),
   enabled:     z.boolean().optional().default(true),
+  // m24-rules: named lists of regex fragments. A match pattern refers to one as `{{name}}`; the
+  // loader expands it to `(?:a|b|c)` before the schema runs (phrases.ts), so patterns are already plain here.
+  phrases:     z.record(z.string(), z.array(z.string())).optional(),
   // Repo-relative paths (regexes) this rule never looks at, e.g. lockfiles.
   skip_paths:  z.array(z.string().refine(compiles, 'skip_paths entries must be valid regular expressions')).optional(),
   // When set, the rule looks only at repo-relative paths that match one of these regexes

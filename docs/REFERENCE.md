@@ -395,6 +395,13 @@ These tools also work together: Exorcist 98 does not replace a secret scanner, a
 
 Open YAML in [`definitions/`](../definitions/), each with severity, the files it applies to, per-rule precision controls, an OWASP mapping (LLM, Agentic or MCP Top 10) and a plain-language fix. Browse them in the app's [Threat Encyclopedia](https://exorcist-98.vercel.app/encyclopedia).
 
+**Phrase lists (m24-rules).** A definition may name lists of regular-expression fragments under `phrases:` and use
+one in a pattern as `{{name}}`; the loader expands it to `(?:a|b|c)` in list order before the pattern is compiled, and
+LiveUpdate bundles are checked the same way. An unknown, unused or empty list, a list that refers to itself, and a
+reference inside a character class are load errors. EX-037 and EX-076 are written this way, and their expanded
+patterns are byte-identical to the one-line patterns they replace (tested). EX-002, EX-030 and EX-075 are still one
+long pattern each; a test stops any other rule from growing a line over 2,000 characters.
+
 | ID | Threat | Level |
 |---|---|---|
 | EX-001 | Hidden Unicode instructions (with the Ouija decoder) | critical |

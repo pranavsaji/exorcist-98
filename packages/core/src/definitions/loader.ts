@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { VirusDefinitionSchema, DefinitionLoadError } from './schema.js';
+import { expandDefinition } from './phrases.js';
 import type { VirusDefinition } from './schema.js';
 
 /** YAML files in the definitions folder that are not virus definitions. */
@@ -17,7 +18,11 @@ export async function loadDefinitions(dir: string): Promise<VirusDefinition[]> {
     const file = join(dir, filename);
     const raw = await readFile(file, 'utf8');
     const parsed: unknown = yaml.load(raw);
-    const result = VirusDefinitionSchema.safeParse(parsed);
+    const expanded = expandDefinition(parsed);
+    if (!expanded.ok) {
+      throw new DefinitionLoadError(file, [{ code: 'custom', path: ['phrases'], message: expanded.error }]);
+    }
+    const result = VirusDefinitionSchema.safeParse(expanded.doc);
     if (!result.success) {
       throw new DefinitionLoadError(file, result.error.issues);
     }

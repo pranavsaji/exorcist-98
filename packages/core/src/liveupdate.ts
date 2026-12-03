@@ -27,6 +27,7 @@ import { basename, join, resolve } from 'node:path';
 import { z } from 'zod';
 import yaml from 'js-yaml';
 import { VirusDefinitionSchema } from './definitions/schema.js';
+import { expandDefinition } from './definitions/phrases.js';
 import type { VirusDefinition } from './definitions/schema.js';
 import { BUNDLED_DEFINITIONS_DATE, BUNDLED_DEFINITIONS_VERSION } from './definitions/version.js';
 
@@ -306,7 +307,9 @@ export function validateDefinitionFiles(files: BundleFile[]): { ok: true; defini
     } catch (e) {
       return fail(`${f.path} is not valid YAML: ${printable((e as Error).message.split('\n')[0] ?? '')}`);
     }
-    const parsed = VirusDefinitionSchema.safeParse(doc);
+    const expanded = expandDefinition(doc);
+    if (!expanded.ok) return fail(`${f.path} is not a valid definition: ${printable(expanded.error)}`);
+    const parsed = VirusDefinitionSchema.safeParse(expanded.doc);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       return fail(`${f.path} is not a valid definition: ${issue ? `${issue.path.join('.') || '(root)'}: ${issue.message}` : 'schema error'}`);
