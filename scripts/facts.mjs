@@ -15,7 +15,8 @@
 //   browserSteps, browserAxeViolationTypes      from the log of the browser suite (cached the same way)
 //   propertyTests                               `fc.assert(` calls in the test files
 //   definitions, specs, steering, hooks, agents files in definitions/, .kiro/specs, .kiro/steering, .kiro/hooks, .kiro/agents
-//   kiroIdeSpecs, kiroCliSpecs, kiroSpecs      spec folders m0-m4 and m6-m16 (Kiro IDE), m17 and later (Kiro CLI), and their sum
+//   kiroIdeSpecs, kiroCliSpecs, kiroSpecs      specs Kiro wrote, by product, from docs/kiro-specs.json
+//   kiroBuiltSpecs, kiroBuiltIde, kiroBuiltCli specs Kiro also implemented itself; kiroPartSpecs: wrote, partly built
 //   shallLines, tasksDone, tasksTotal           SHALL lines in .kiro/specs/*/requirements.md; checkbox tasks in .kiro/specs/*/tasks.md
 //   kiroSessions, kiroCredits, kiroToolCalls, hookRuns, hookBlocks  totals in evidence/kiro-sessions/index.json (zeros when absent)
 //   kuaCells, kuaPossessedA, kuaPossessedB, kuaCredits  measured runs, possessed runs per arm and credits in evidence/kiro-under-attack/results.json (zeros when absent)
@@ -162,20 +163,30 @@ export function countTasks(text) {
 }
 
 /**
- * Specs Kiro specified and implemented, by product (m24-readme, RM-3): Kiro IDE built m0 to m4 and m6 to m16 (the
- * M5 specs were not written by Kiro), Kiro CLI built every spec from m17 on, headless, from written briefs.
- * Counted from the spec folders that exist.
+ * Who wrote and who built each spec, from the evidence table docs/kiro-specs.json (one row per folder in
+ * .kiro/specs, each naming the docs/KIRO_LOG.md row that says so; kiro-specs.test.ts checks it against the log).
+ * kiroSpecs: specs Kiro wrote (kiroIdeSpecs in Kiro IDE, kiroCliSpecs in Kiro CLI). kiroBuiltSpecs: specs Kiro also
+ * implemented itself (kiroBuiltIde, kiroBuiltCli). kiroPartSpecs: specs Kiro wrote and partly built, finished outside
+ * Kiro. Throws when a folder is missing from the table or the table names a folder that does not exist, so a new spec
+ * cannot be counted for Kiro by its name alone (an outside review found the old count did exactly that).
  */
 export function kiroSpecCounts(root = ROOT) {
   const dir = join(root, '.kiro/specs');
-  const out = { kiroIdeSpecs: 0, kiroCliSpecs: 0, kiroSpecs: 0 };
+  const out = { kiroIdeSpecs: 0, kiroCliSpecs: 0, kiroSpecs: 0, kiroBuiltSpecs: 0, kiroBuiltIde: 0, kiroBuiltCli: 0, kiroPartSpecs: 0 };
   if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir)) {
-    const m = /^m(\d+)-/.exec(name);
-    if (!m || !statSync(join(dir, name)).isDirectory()) continue;
-    const n = Number(m[1]);
-    if ((n >= 0 && n <= 4) || (n >= 6 && n <= 16)) out.kiroIdeSpecs++;
-    else if (n >= 17) out.kiroCliSpecs++;
+  const folders = readdirSync(dir).filter((n) => /^m\d+-/.test(n) && statSync(join(dir, n)).isDirectory());
+  const table = JSON.parse(readFileSync(join(root, 'docs/kiro-specs.json'), 'utf8')).specs;
+  const missing = folders.filter((n) => !(n in table));
+  const extra = Object.keys(table).filter((n) => !folders.includes(n));
+  if (missing.length || extra.length) throw new Error(`docs/kiro-specs.json does not match .kiro/specs: missing ${missing.join(', ') || 'none'}; extra ${extra.join(', ') || 'none'}`);
+  for (const n of folders) {
+    const { written, built } = table[n];
+    if (!['ide', 'cli', 'outside'].includes(written) || !['kiro', 'part', 'outside'].includes(built)) throw new Error(`docs/kiro-specs.json: bad row for ${n}`);
+    if (written === 'outside' && built !== 'outside') throw new Error(`docs/kiro-specs.json: ${n} was not written by Kiro but is marked built by it`);
+    if (written === 'ide') out.kiroIdeSpecs++;
+    if (written === 'cli') out.kiroCliSpecs++;
+    if (built === 'kiro') { out.kiroBuiltSpecs++; if (written === 'ide') out.kiroBuiltIde++; else out.kiroBuiltCli++; }
+    if (built === 'part') out.kiroPartSpecs++;
   }
   out.kiroSpecs = out.kiroIdeSpecs + out.kiroCliSpecs;
   return out;

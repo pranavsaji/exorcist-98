@@ -91,32 +91,55 @@ describe('FACTS: one source for every number', () => {
     expect(f['benchmarkBenignClean']).toBe(f['benchmarkBenign']);
   });
 });
-describe('m24-readme: Kiro spec counts as facts', () => {
-  type Counts = { kiroIdeSpecs: number; kiroCliSpecs: number; kiroSpecs: number };
+describe('Kiro spec counts as facts, from the evidence table docs/kiro-specs.json', () => {
+  type Counts = Record<'kiroIdeSpecs' | 'kiroCliSpecs' | 'kiroSpecs' | 'kiroBuiltSpecs' | 'kiroBuiltIde' | 'kiroBuiltCli' | 'kiroPartSpecs', number>;
   const loadCounts = async (): Promise<(root?: string) => Counts> =>
     ((await load()) as FactsModule & { kiroSpecCounts: (root?: string) => Counts }).kiroSpecCounts;
+  const fixture = (folders: string[], table: Record<string, { written: string; built: string; log: string }>): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'x98-ks-'));
+    mkdirSync(join(dir, '.kiro/specs'), { recursive: true });
+    for (const n of folders) mkdirSync(join(dir, '.kiro/specs', n), { recursive: true });
+    writeFileSync(join(dir, '.kiro/specs', 'm20-file.md'), 'a file, not a spec folder');
+    mkdirSync(join(dir, 'docs'), { recursive: true });
+    writeFileSync(join(dir, 'docs/kiro-specs.json'), JSON.stringify({ specs: table }));
+    return dir;
+  };
 
-  it('RM-3.1 RM-3.2 RM-3.3 counts Kiro IDE specs m0 to m4 and m6 to m16, Kiro CLI specs from m17, and their sum', async () => {
+  it('counts what the table says, not what a folder is called', async () => {
     const kiroSpecCounts = await loadCounts();
-    const dir = mkdtempSync(join(tmpdir(), 'x98-rm3-'));
+    const dir = fixture(['m0-a', 'm5-b', 'm17-c', 'm24-d', 'm99-e'], {
+      'm0-a': { written: 'ide', built: 'kiro', log: 'x' },
+      'm5-b': { written: 'outside', built: 'outside', log: 'x' },
+      'm17-c': { written: 'cli', built: 'kiro', log: 'x' },
+      'm24-d': { written: 'cli', built: 'part', log: 'x' },
+      'm99-e': { written: 'outside', built: 'outside', log: 'x' }, // a late folder number is not Kiro's by its name
+    });
     try {
-      const specs = join(dir, '.kiro/specs');
-      for (const n of ['m0-a', 'm4-b', 'm5-ouija', 'm5-canary', 'm6-c', 'm16-d', 'm17-e', 'm18-fixup', 'm23-kit', 'm100-f', 'm1x-not', 'notes']) {
-        mkdirSync(join(specs, n), { recursive: true });
-      }
-      writeFileSync(join(specs, 'm20-file.md'), 'a file, not a spec folder');
-      expect(kiroSpecCounts(dir)).toEqual({ kiroIdeSpecs: 4, kiroCliSpecs: 4, kiroSpecs: 8 });
-      expect(kiroSpecCounts(join(dir, 'missing'))).toEqual({ kiroIdeSpecs: 0, kiroCliSpecs: 0, kiroSpecs: 0 });
+      expect(kiroSpecCounts(dir)).toEqual({ kiroIdeSpecs: 1, kiroCliSpecs: 2, kiroSpecs: 3, kiroBuiltSpecs: 2, kiroBuiltIde: 1, kiroBuiltCli: 1, kiroPartSpecs: 1 });
+      expect(kiroSpecCounts(join(dir, 'missing')).kiroSpecs).toBe(0);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
-  it('RM-3.4 docs/facts.json carries the three counts and they agree with the repository', async () => {
+  it('refuses a folder missing from the table, an extra row, and a row built by Kiro but not written by it', async () => {
+    const kiroSpecCounts = await loadCounts();
+    const cases: [string[], Record<string, { written: string; built: string; log: string }>, RegExp][] = [
+      [['m30-new'], {}, /missing m30-new/],
+      [[], { 'm30-gone': { written: 'cli', built: 'kiro', log: 'x' } }, /extra m30-gone/],
+      [['m30-x'], { 'm30-x': { written: 'outside', built: 'kiro', log: 'x' } }, /not written by Kiro/],
+    ];
+    for (const [folders, table, err] of cases) {
+      const dir = fixture(folders, table);
+      try { expect(() => kiroSpecCounts(dir)).toThrow(err); } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  });
+
+  it('docs/facts.json carries the counts and they agree with the repository', async () => {
     const kiroSpecCounts = await loadCounts();
     const f = facts();
     const c = kiroSpecCounts();
-    expect({ kiroIdeSpecs: f['kiroIdeSpecs'], kiroCliSpecs: f['kiroCliSpecs'], kiroSpecs: f['kiroSpecs'] }).toEqual(c);
+    for (const k of Object.keys(c) as (keyof Counts)[]) expect(f[k], k).toBe(c[k]);
     expect(c.kiroSpecs).toBe(c.kiroIdeSpecs + c.kiroCliSpecs);
-    expect(c.kiroIdeSpecs).toBe(16); // m0 to m4 (5), m6 to m10 (5), m11 to m16 (6): the hand-written "15" had drifted
+    expect(c.kiroBuiltSpecs + c.kiroPartSpecs).toBe(c.kiroSpecs);
     expect(c.kiroSpecs).toBeLessThanOrEqual(f['specs'] as number);
   });
 });

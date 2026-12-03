@@ -1,0 +1,250 @@
+{
+  "_about": "Who wrote and who built each spec in .kiro/specs, from docs/KIRO_LOG.md (the 'log' date names a row that says so). written: ide = Kiro IDE, cli = Kiro CLI headless, outside = not written by Kiro. built: kiro = Kiro implemented it (outside Kiro only merges, releases, log rows or a few lines a hook kept Kiro from reading, as the rows say); part = Kiro wrote the spec and part of the code, the rest was written outside Kiro; outside = not built by Kiro (the M5 specs: Kiro CLI implemented parts of six M5 features, see the 2026-11-23 Kiro CLI row). scripts/facts.mjs counts this table; a test checks it against the folders and the log.",
+  "specs": {
+    "m0-foundation": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m1-engine": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m10-kiro-gate": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m11-config-tamper": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m12-audit-chain": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m13-kiro-evidence": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m14-first-five-minutes": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m15-kiro-under-attack": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m16-close-the-misses": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m17-plain-orders": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-fixup": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-fixup2": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-fixup3": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-fixup4": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-fixup5": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-30"
+    },
+    "m18-fixup6": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-30"
+    },
+    "m18-fixup7": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-30"
+    },
+    "m18-hooks": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-scanner": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m18-shield": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-30"
+    },
+    "m18-web": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-11-29"
+    },
+    "m19-home": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-11-30"
+    },
+    "m19-log": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-11-30"
+    },
+    "m19-scan": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-11-30"
+    },
+    "m2-ui": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m21-shield": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-12-02"
+    },
+    "m22-workflow": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-12-02"
+    },
+    "m23-kit": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-12-02"
+    },
+    "m24-ladder3": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-12-03"
+    },
+    "m24-quality": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-12-03"
+    },
+    "m24-readme": {
+      "written": "cli",
+      "built": "kiro",
+      "log": "2026-12-02"
+    },
+    "m24-rules": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-12-03"
+    },
+    "m24-wfretry": {
+      "written": "cli",
+      "built": "part",
+      "log": "2026-12-03"
+    },
+    "m3-shield": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m4-polish": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m5-byoa": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-canary": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-detonation": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-exorcise": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-liveupdate": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-lockfile": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-on-access": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-origin": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-ouija": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m5-trifecta": {
+      "written": "outside",
+      "built": "outside",
+      "log": "2026-11-23"
+    },
+    "m6-os-release": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m7-precision": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m8-incidents": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    },
+    "m9-adoption": {
+      "written": "ide",
+      "built": "kiro",
+      "log": "kiro-ide"
+    }
+  }
+}

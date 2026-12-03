@@ -88,14 +88,16 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
   to 0.30 per repository, a development number (tuned on that round), with every blind, held-out and benchmark score
   unchanged.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
-- <!--f:tests-->4,357<!--/f--> tests including <!--f:propertyTests-->232<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+- <!--f:tests-->4,371<!--/f--> tests including <!--f:propertyTests-->232<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
 ## How I used Kiro
 
-Of the <!--f:specs-->49<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->39<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->23<!--/f--> more in Kiro
-CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
+Of the <!--f:specs-->49<!--/f--> specs in `.kiro/specs/`, Kiro wrote <!--f:kiroSpecs-->39<!--/f--> (<!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE, <!--f:kiroCliSpecs-->23<!--/f--> in Kiro CLI, headless) and implemented
+<!--f:kiroBuiltSpecs-->31<!--/f--> of them itself; it left <!--f:kiroPartSpecs-->8<!--/f--> part-done, mostly at its monthly usage limit, and those were finished outside Kiro
+(spec by spec: `docs/kiro-specs.json`, checked against the log by a test). Up to `v0.3.13`, 46 of 339 commits carry a
+Claude Code co-author line (`node scripts/kiro-share.mjs`). The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
 my hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent I
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
 product did the work, and rows written outside Kiro say so: in some specs Kiro's run was finished or corrected

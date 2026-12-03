@@ -16,6 +16,13 @@
   attribution names the Kiro runs finished outside Kiro; the README's numbers are one table, held-out first; round 4's
   1.76 serious alerts per repository is shown beside 0.24; the demo video's workflow run is listed in `WORKFLOW.md`
   with its failed first attempt; two quoted attack phrases in the m0 design table were described instead of quoted.
+- EX-002 is now built from named phrase lists instead of one 13 KB line (its negated cues too); the expanded
+  pattern and cues are byte-identical to the old ones, so it matches exactly the same text (test: `m24-rules.test.ts`, RL-2.1).
+- The Kiro spec count comes from `docs/kiro-specs.json`, a per-spec table of who wrote and who built each spec,
+  checked against the dated rows of `docs/KIRO_LOG.md` by `kiro-specs.test.ts`, instead of from folder numbers (an
+  outside review found the old count credited every spec from m17 on to Kiro by its name). Kiro wrote 39 of 49 and
+  implemented 31 itself; 8 it left part-done were finished outside Kiro.
+- Known limitation L-103: EX-031 is slow on very long lines in agent-facing files (fails closed).
 
 ## 0.3.13 (2026-12-03)
 

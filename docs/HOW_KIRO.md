@@ -4,13 +4,13 @@
 
 This maps each Kiro feature to what I did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; open problems are in `docs/KNOWN_LIMITATIONS.md`.
 
-Kiro specified and implemented 39 of the 49 specs in `.kiro/specs/`: 16 in Kiro IDE (`m0` to `m4`, `m6` to `m16`) and 23 in Kiro CLI, headless, from written briefs (`m17` on). Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent I attacked (a pre-registered study, `docs/KIRO_UNDER_ATTACK.md`) and the runtime that cleans an infected folder (the `exorcise` workflow). This page describes only what Kiro did. In some of these specs Kiro's run was finished or corrected outside Kiro, most often after the account hit its monthly usage limit (m19-scan, m19-home, m19-log, m22-workflow and the four m24 runs of 2026-12-03); the blind-evaluation fixes (m20, m21-scan) and the last precision round (m25) had no Kiro spec and were done outside Kiro. Rows of `docs/KIRO_LOG.md` written outside Kiro say so.
+Kiro wrote 39 of the 49 specs in `.kiro/specs/`: 16 in Kiro IDE (`m0` to `m4`, `m6` to `m16`) and 23 in Kiro CLI, headless, from written briefs (`m17` on). It implemented 31 of them itself (all 16 Kiro IDE specs and 15 Kiro CLI specs); 8 it left part-done were finished outside Kiro. Spec by spec: `docs/kiro-specs.json`. Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent I attacked (a pre-registered study, `docs/KIRO_UNDER_ATTACK.md`) and the runtime that cleans an infected folder (the `exorcise` workflow). This page describes only what Kiro did. In some of these specs Kiro's run was finished or corrected outside Kiro, most often after the account hit its monthly usage limit (m19-scan, m19-home, m19-log, m22-workflow and the four m24 runs of 2026-12-03); the blind-evaluation fixes (m20, m21-scan) and the last precision round (m25) had no Kiro spec and were done outside Kiro. Rows of `docs/KIRO_LOG.md` written outside Kiro say so.
 
 ## Kiro features at a glance
 
 | Feature | Kiro product | Status |
 | --- | --- | --- |
-| [Specs](#specs) | Kiro IDE and Kiro CLI | 39 of 49 specs specified and implemented by Kiro: 16 in Kiro IDE, 23 in Kiro CLI; the M5 specs are in Kiro's spec format |
+| [Specs](#specs) | Kiro IDE and Kiro CLI | 39 of 49 specs written by Kiro (16 in Kiro IDE, 23 in Kiro CLI), 31 of them also implemented by Kiro; the M5 specs are in Kiro's spec format |
 | [Steering](#steering) | Kiro IDE | Four files written with Kiro IDE |
 | [Hooks](#hooks) | Kiro IDE | Used to build it; shipped to users by exorcist init |
 | [MCP](#mcp) | Kiro IDE | Run inside Kiro; shipped to users |
@@ -25,7 +25,7 @@ Kiro specified and implemented 39 of the 49 specs in `.kiro/specs/`: 16 in Kiro 
 
 ## Specs
 
-**Kiro IDE and Kiro CLI.** 39 of 49 specs specified and implemented by Kiro: 16 in Kiro IDE, 23 in Kiro CLI; the M5 specs are in Kiro's spec format.
+**Kiro IDE and Kiro CLI.** 39 of 49 specs written by Kiro (16 in Kiro IDE, 23 in Kiro CLI), 31 of them also implemented by Kiro; the M5 specs are in Kiro's spec format.
 
 **What I did**
 
@@ -34,7 +34,7 @@ Kiro specified and implemented 39 of the 49 specs in `.kiro/specs/`: 16 in Kiro 
 - The ten M5 specs (`.kiro/specs/m5-*`) are in Kiro's spec format. Kiro did not write them; Kiro CLI implemented parts of six of the features (see Kiro CLI). Each `NOTES.md` records where the build departed from the spec and why (for example, on-access allowances moved out of the repository because a repo could ship its own allow list).
 - Five more specs written and implemented with the Kiro IDE agent: `m6-os-release` (OS-verified release for the Session Guard with Touch ID), `m7-precision`, `m8-incidents` (the published Kiro attacks), `m9-adoption` (baseline and suppressions) and `m10-kiro-gate` (the gate and its Stop hook).
 - Then six more with the Kiro IDE agent, each from a written brief: `m11-config-tamper`, `m12-audit-chain` (the hash-chained Shield log), `m13-kiro-evidence`, `m14-first-five-minutes`, `m15-kiro-under-attack` (the pre-registered study of a real Kiro agent) and `m16-close-the-misses`. That makes 16 Kiro IDE specs.
-- 23 specs specified and implemented by Kiro CLI, headless, with the `exorcist-builder` agent, each from a written brief: `m17-plain-orders`, the four m18 areas (`m18-web`, `m18-scanner`, `m18-shield`, `m18-hooks`) and seven review rounds (`m18-fixup` to `m18-fixup7`), `m19-scan`, `m19-home`, `m19-log`, `m21-shield` (the last Shield gaps of the blind run), `m22-workflow` (the `exorcise` workflow), `m23-kit` (the demo, Kiro-share and link-check scripts), `m24-readme` (the README first screen and these counts), and `m24-quality`, `m24-rules`, `m24-wfretry` and `m24-ladder3` (code-quality fixes, rules as phrase lists, the workflow's retry, the held-out ladder), which Kiro left part-done at the account's monthly usage limit and which were finished outside Kiro. Several ran at the same time, one git worktree each.
+- 23 specs written by Kiro CLI, headless, with the `exorcist-builder` agent, each from a written brief (15 of them also implemented by it): `m17-plain-orders`, the four m18 areas (`m18-web`, `m18-scanner`, `m18-shield`, `m18-hooks`) and seven review rounds (`m18-fixup` to `m18-fixup7`), `m19-scan`, `m19-home`, `m19-log`, `m21-shield` (the last Shield gaps of the blind run), `m22-workflow` (the `exorcise` workflow), `m23-kit` (the demo, Kiro-share and link-check scripts), `m24-readme` (the README first screen and these counts), and `m24-quality`, `m24-rules`, `m24-wfretry` and `m24-ladder3` (code-quality fixes, rules as phrase lists, the workflow's retry, the held-out ladder), which Kiro left part-done at the account's monthly usage limit and which were finished outside Kiro. Several ran at the same time, one git worktree each.
 - One more spec in the Crew repository: `crew-app`.
 
 **Files**

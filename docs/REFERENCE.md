@@ -357,7 +357,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 
 ## Measured, not claimed
 
-- **Tests:** <!--f:tests-->4,357<!--/f--> tests in <!--f:testFiles-->249<!--/f--> files (unit, <!--f:propertyTests-->232<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
+- **Tests:** <!--f:tests-->4,371<!--/f--> tests in <!--f:testFiles-->251<!--/f--> files (unit, <!--f:propertyTests-->232<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
 - **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> look-alike ordinary files left alone. I wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
@@ -398,9 +398,9 @@ Open YAML in [`definitions/`](../definitions/), each with severity, the files it
 **Phrase lists (m24-rules).** A definition may name lists of regular-expression fragments under `phrases:` and use
 one in a pattern as `{{name}}`; the loader expands it to `(?:a|b|c)` in list order before the pattern is compiled, and
 LiveUpdate bundles are checked the same way. An unknown, unused or empty list, a list that refers to itself, and a
-reference inside a character class are load errors. EX-037 and EX-076 are written this way. Their expanded
-patterns were byte-identical to the one-line patterns they replaced (tested); EX-076 still is, and EX-037 was then
-changed on purpose by m25-precision (its cues and order words are still the same). EX-002, EX-030 and EX-075 are still one
+reference inside a character class are load errors. EX-002, EX-037 and EX-076 are written this way. Their expanded
+patterns were byte-identical to the one-line patterns they replaced (tested); EX-002 and EX-076 still are, and EX-037 was then
+changed on purpose by m25-precision (its cues and order words are still the same). EX-030 and EX-075 are still one
 long pattern each; a test stops any other rule from growing a line over 2,000 characters.
 
 | ID | Threat | Level |
