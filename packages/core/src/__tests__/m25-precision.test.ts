@@ -319,10 +319,10 @@ describe('PR-13 EX-003: a compiled module embedded as base64', () => {
 });
 
 describe('PR-12 latency: checks that must answer fast never retry (security review)', () => {
-  it('the Shield inspection and Bring Your Own Attack call scanText with retryFactor 1', async () => {
+  it('the Shield inspection, Bring Your Own Attack and the gate call scanText with retryFactor 1', async () => {
     const { readFileSync } = await import('node:fs');
     const { fromRoot } = await import('./repo-root.js');
-    for (const f of ['packages/shield/src/inspect.ts', 'packages/shield/src/byoa.ts']) {
+    for (const f of ['packages/shield/src/inspect.ts', 'packages/shield/src/byoa.ts', 'packages/core/src/gate.ts']) {
       const src = readFileSync(fromRoot(f), 'utf8');
       const calls = [...src.matchAll(/scanText\(([^)]*)\)/g)].map((m) => m[1] ?? '');
       expect(calls.length, f).toBeGreaterThan(0);

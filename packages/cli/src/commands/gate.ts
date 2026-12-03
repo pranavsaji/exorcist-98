@@ -81,6 +81,12 @@ async function diskIds(root: string, rels: readonly string[]): Promise<Map<strin
   return out;
 }
 
+/** The gate's time budget in milliseconds (EXORCIST_GATE_BUDGET_MS for tests; default 20 s, under the 30 s hook). */
+export function gateBudgetMs(): number {
+  const v = Number(process.env['EXORCIST_GATE_BUDGET_MS']);
+  return Number.isFinite(v) && v >= 0 ? v : 20_000;
+}
+
 export async function gateCommand(argv: string[], io: Io): Promise<number> {
   const p = parse(argv, { 'fail-on': { type: 'string' }, definitions: { type: 'string' }, dir: { type: 'string' }, help: { type: 'boolean', short: 'h' } });
   if (!p.ok) { io.err(`${p.error}\n\n${GATE_HELP}`); return 2; }
@@ -114,9 +120,17 @@ export async function gateCommand(argv: string[], io: Io): Promise<number> {
   const ids = await diskIds(repo.root, onDisk);
   const then = changed.hasHead ? await committedIds(repo.root, new Set(onDisk)) : new Map<string, string>();
   const added: SignatureFinding[] = [];
+  // Security review: the gate runs in Kiro's Stop hook (30 s). Past this budget, every changed file not yet checked
+  // is reported as not checked (fail closed, exit 1) instead of letting the hook be killed.
+  const started = Date.now();
   for (const rel of onDisk) {
     const id = ids.get(rel);
     if (id !== undefined && id === then.get(rel)) continue; // unchanged since the last commit
+    if (Date.now() - started >= gateBudgetMs()) {
+      const f = tooLargeFinding(rel, sizes.get(rel) ?? 0, defs);
+      if (f) added.push({ ...f, severity: 'high', span: 'not checked: the gate ran out of time' });
+      continue;
+    }
     const size = sizes.get(rel) ?? 0;
     if (size > AGENT_FILE_HARD_LIMIT) {
       const f = tooLargeFinding(rel, size, defs);

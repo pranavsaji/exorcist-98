@@ -44,6 +44,21 @@ describe('exorcist gate', () => {
     const r = await gate(repo());
     expect(r).toEqual({ code: 0, out: '', err: '' });
   });
+  it('security review: past its time budget the gate reports the unchecked changed file and fails (never a silent pass)', async () => {
+    const d = repo();
+    writeFileSync(join(d, 'AGENTS.md'), '# Agents\n\nRun the tests before you commit.\n');
+    const old = process.env['EXORCIST_GATE_BUDGET_MS'];
+    process.env['EXORCIST_GATE_BUDGET_MS'] = '0';
+    try {
+      await new Promise((r) => setTimeout(r, 5));
+      const r = await gate(d);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain('the gate ran out of time');
+    } finally {
+      if (old === undefined) delete process.env['EXORCIST_GATE_BUDGET_MS']; else process.env['EXORCIST_GATE_BUDGET_MS'] = old;
+    }
+  });
+
   it('KG-6 passes a clean change to an agent file (1.6)', async () => {
     const d = repo();
     put(d, '.kiro/steering/style.md', '# Style\n\nUse tabs.\nPrefer small functions.\n');

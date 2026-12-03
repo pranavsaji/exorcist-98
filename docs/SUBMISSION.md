@@ -84,7 +84,9 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 - **Field report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
   Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set. **A fourth round, held out, on 100 popular
   MCP servers with today's rules:** no real threat, and 0.96 false-alarm issues per repository, most of them from the
-  rules we added while chasing the blind set. We publish it as measured.
+  rules we added while chasing the blind set. We publish it as measured. The precision fixes it led to bring that set
+  to 0.30 per repository, a development number (tuned on that round), with every blind, held-out and benchmark score
+  unchanged.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
 - <!--f:tests-->4,357<!--/f--> tests including <!--f:propertyTests-->232<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,

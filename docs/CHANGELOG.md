@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- The gate never matches a time-out on a changed file against a time-out on the committed text, and keeps the
-  bounded retry (security review after 0.3.13).
+- The gate never matches a time-out on a changed file against a time-out on the committed text, and does not
+  retry, so it stays inside the Stop hook's deadline (security review after 0.3.13).
+- The gate has a 20-second budget (the Kiro Stop hook allows 30): past it, every changed agent file not yet checked
+  is reported at high as not checked, so the gate fails instead of being killed (`EXORCIST_GATE_BUDGET_MS` for tests).
 
 ## 0.3.13 (2026-12-03)
 
