@@ -10,6 +10,14 @@
 - Kiro spec counts are facts (`kiroIdeSpecs`, `kiroCliSpecs`, `kiroSpecs` in `scripts/facts.mjs`), so they cannot
   drift. `exorcist approve session` (removed earlier) is no longer documented, and every GitHub Action line names the
   current release tag; tests check both.
+### m24-quality
+
+- The web rate limiter chooses the client-address header by platform: `x-vercel-forwarded-for` then `x-real-ip` on
+  Vercel, `fly-client-ip` on Fly, or `EXORCIST_CLIENT_IP_HEADER`; on an unknown platform every request shares one
+  bucket. A header a client can send on that platform never picks the bucket.
+- The GitHub Action runs the published, provenance-signed `@exorcist-98/cli` at one exact version (input `version`,
+  default the CLI version released with the action) from an empty folder outside the workspace. It no longer installs
+  or builds anything at run time.
 
 ### m23-kit
 

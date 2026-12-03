@@ -324,9 +324,10 @@ describe('GitHub Action and workflows', () => {
     }
   });
 
-  it('builds from the action checkout and gates the job last', () => {
+  it('runs the published CLI (m24 QA-2) and gates the job last', () => {
     const text = read('action.yml');
-    expect(text).toContain('${{ github.action_path }}');
+    expect(text).toContain('npx -y -p "@exorcist-98/cli@$CLI_VERSION"');
+    expect(text).not.toContain('${{ github.action_path }}');
     const last = action.runs.steps.at(-1);
     expect(last?.name).toBe('Fail on findings');
     expect(last?.run).toContain('--fail-on "$FAIL_ON"');
@@ -370,7 +371,7 @@ describe('GitHub Action and workflows', () => {
     for (const s of lockSteps) expect(s.if, s.name).toMatch(/inputs\.lock-check != 'false' && inputs\.lock-check != ''/);
     // The steps that existed before lock-check are unchanged in order and condition.
     const others = action.runs.steps.filter((s) => !lockSteps.includes(s)).map((s) => s.name ?? s.uses);
-    expect(others).toEqual(['actions/setup-node@v7', 'Build Exorcist 98', 'Scan', 'Upload SARIF to code scanning', 'Comment on the pull request', 'Fail on findings']);
+    expect(others).toEqual(['actions/setup-node@v7', 'Get Exorcist 98', 'Scan', 'Upload SARIF to code scanning', 'Comment on the pull request', 'Fail on findings']);
     expect(lockSteps[0]?.run).toContain('lock --check');
     // The risk of a live check is spelled out where the input is chosen.
     expect(read('action.yml')).toMatch(/"live" runs only on push, schedule and workflow_dispatch events, only on the\s+repository's default branch/);
@@ -472,10 +473,11 @@ describe('GitHub Action and workflows', () => {
     });
   });
 
-  it('the action installs pnpm from packageManager, not from a hard-coded version', () => {
+  it('the action installs no pnpm and builds nothing (m24 QA-2: the published CLI replaced the build)', () => {
     const text = read('action.yml');
     expect(text).not.toContain('pnpm/action-setup'); // its package_json_file input failed on GitHub
-    expect(text).toContain("require('./package.json').packageManager");
+    expect(text).not.toMatch(/\bpnpm (?:install|--filter)\b/);
+    expect(text).not.toContain('packages/cli/dist');
     expect((JSON.parse(read('package.json')) as { packageManager: string }).packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/);
   });
 });

@@ -57,6 +57,7 @@ runs:
     # The published CLI at one pinned version, checked against its npm provenance
     # (npm audit signatures). Nothing is built and no install scripts run.
     - name: Install Exorcist 98 (@exorcist-98/cli@0.3.12)
+      id: cli
       shell: bash
       run: |
         dir="$RUNNER_TEMP/exorcist-cli"
@@ -64,12 +65,13 @@ runs:
         npm init -y >/dev/null
         npm install --no-fund --no-audit --ignore-scripts "@exorcist-98/cli@0.3.12"
         npm audit signatures
+        echo "path=$dir/node_modules/@exorcist-98/cli/dist/index.mjs" >> "$GITHUB_OUTPUT"
 
     - name: Scan
       id: report
       shell: bash
       env:
-        EXORCIST_CLI: ${{ runner.temp }}/exorcist-cli/node_modules/@exorcist-98/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         SCAN_PATH: ${{ inputs.path }}
         SCAN_IGNORE: ${{ inputs.ignore }}
         BASELINE: ${{ inputs.baseline }}
@@ -120,7 +122,7 @@ runs:
       if: ${{ inputs.lock-check != 'false' && inputs.lock-check != '' }}
       shell: bash
       env:
-        EXORCIST_CLI: ${{ runner.temp }}/exorcist-cli/node_modules/@exorcist-98/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         LOCK_CONFIG: ${{ inputs.lock-config }}
         LOCK_MODE: ${{ inputs.lock-check }}
         EVENT_NAME: ${{ github.event_name }}
@@ -212,7 +214,7 @@ runs:
     - name: Fail on findings
       shell: bash
       env:
-        EXORCIST_CLI: ${{ runner.temp }}/exorcist-cli/node_modules/@exorcist-98/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         SCAN_PATH: ${{ inputs.path }}
         SCAN_IGNORE: ${{ inputs.ignore }}
         BASELINE: ${{ inputs.baseline }}
