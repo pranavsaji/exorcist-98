@@ -63,6 +63,10 @@ else
   (cd "$TMP" && echo "+ node $CLI init --kiro" && node "$CLI" init --kiro) || exit 1
 fi
 
+header "Cache the MCP server (avoids cold-start failure on first workflow run)"
+MCP_VERSION="$(node -p "require('$REPO/packages/mcp-server/package.json').version")"
+step npx -y "@exorcist-98/mcp-server@$MCP_VERSION" --version
+
 header "BEFORE: scan of the demo folder"
 if [ "$DRY" = 1 ]; then
   echo "+ node $CLI scan demo --fail-on none   (run in $TMP)"

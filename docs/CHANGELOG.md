@@ -18,6 +18,11 @@
 - The GitHub Action runs the published, provenance-signed `@exorcist-98/cli` at one exact version (input `version`,
   default the CLI version released with the action) from an empty folder outside the workspace. It no longer installs
   or builds anything at run time.
+### m24-wfretry
+
+- The `exorcise` workflow no longer fails on a cold start (L-102): the cleaner retries `scan_repo`, then ends the round
+  with `STATUS: SCANNER UNAVAILABLE` without editing anything, so the loop tries again and finally pauses. The MCP
+  server takes `--version`, `init --kiro` prints a one-line warm-up, and the demo script runs it.
 
 ### m23-kit
 

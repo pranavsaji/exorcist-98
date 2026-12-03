@@ -393,6 +393,12 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
     'Next: open the folder in Kiro and trust the workspace (workspace agents load only in a trusted workspace),',
     'then reconnect MCP servers in the MCP panel so they start through the Shield.',
   ];
+  if (agent) {
+    // WR-3 (m24-wfretry): on a machine where npx has not cached the MCP server yet, the first
+    // workflow run fails because the server is still downloading when the agent starts.
+    // Run this once before the first `/workflow run exorcise` to pre-cache it:
+    lines.push(`First run: cache the MCP server before starting the workflow:  ${mcpBin} --version`);
+  }
   if (isDefaultBin) {
     lines.push('Commands run through npx (@exorcist-98/cli@0.3.12). If Kiro cannot start a wrapped server or a hook cannot find npx,');
     lines.push('rerun with --bin "<absolute path to node> <absolute path to the exorcist CLI>" and --force.');

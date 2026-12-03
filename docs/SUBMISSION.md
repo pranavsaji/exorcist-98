@@ -86,7 +86,7 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 
 ## How we used Kiro
 
-Of the <!--f:specs-->46<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->36<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->20<!--/f--> more in Kiro
+Of the <!--f:specs-->47<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->37<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->21<!--/f--> more in Kiro
 CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
 our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
@@ -123,7 +123,7 @@ built this project: it refused Kiro's reads of our own files that quoted attack 
 instead of working around it. We fixed the files, not the hook.
 
 **Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
-acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->546<!--/f--> of <!--f:tasksTotal-->588<!--/f--> tasks done).
+acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->562<!--/f--> of <!--f:tasksTotal-->616<!--/f--> tasks done).
 Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
 coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
 alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
