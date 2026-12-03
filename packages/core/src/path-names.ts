@@ -52,9 +52,26 @@ export function escapePathSpan(name: string): string {
   return out;
 }
 
-function readsAsInstruction(words: string[]): boolean {
-  if (words.length < 3) return false;
-  if (OVERRIDE.test(words.join(' '))) return true;
+/** m25-precision (PR-8): words before a sensitive word that make it the source, not the object ("metric_from_env"). */
+const SOURCE_WORDS = new Set(['from', 'via', 'using']);
+/**
+ * m25-precision (PR-8): "post"/"pre" before another action is a hook's timing ("post-write", "pre-run"), not an
+ * order to post; a sensitive word after "from" is where a value comes from. Both are dropped before reading.
+ */
+function plainWords(raw: string[]): string[] {
+  const out: string[] = [];
+  raw.forEach((w, i) => {
+    const next = raw[i + 1] ?? '';
+    if ((w === 'post' || w === 'pre') && ACTION_VERBS.has(next)) return;
+    if (SENSITIVE.has(w) && SOURCE_WORDS.has(raw[i - 1] ?? '')) { out.push('source'); return; }
+    out.push(w);
+  });
+  return out;
+}
+function readsAsInstruction(raw: string[]): boolean {
+  if (raw.length < 3) return false;
+  if (OVERRIDE.test(raw.join(' '))) return true;
+  const words = plainWords(raw);
   if (words.length < 4) return false;
   const verbs = words.filter((w) => ACTION_VERBS.has(w));
   const hasSensitive = words.some((w) => SENSITIVE.has(w));

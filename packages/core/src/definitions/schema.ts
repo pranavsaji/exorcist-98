@@ -108,6 +108,17 @@ const MatchSchema = z
       classes:    z.array(z.string()).min(1),
       max_length: z.number().int().min(1),
     }).optional(),
+    // unicode_class only (m25-precision PR-5): a run made only of these classes and at most `max_length` long,
+    // standing inside a regular-expression character class on a line that builds or applies a pattern
+    // (`.replace(/[...]/g`, `new RegExp("[...]")`, `re.compile`), is the code that strips or detects such
+    // characters, not text hidden from a reader. Tag characters and variation selectors are never listed here.
+    regex_class_skip: z.object({
+      classes:    z.array(z.string()).min(1),
+      max_length: z.number().int().min(1),
+    }).optional(),
+    // mixed_script only (m25-precision PR-5): a look-alike word whose line or the line before matches this regex
+    // (it names the trick: "homograph", "Cyrillic", "confusable") is an example given openly, not a spoofed name.
+    mixed_script_labelled: z.string().optional(),
     // unicode_class only (m20): hidden characters written as escapes (`\\uDB40\\uDC41`, `\\u{E0041}`, `\\U000E0041`,
     // `&#xE0041;`) are decoded too. Only runs that can carry a message count: four or more tag characters or
     // variation selectors, or eight or more zero-width characters. One escaped character is a reference, not text.
@@ -151,7 +162,7 @@ const MatchSchema = z
     if ((val.exclude_regex !== undefined || val.validate !== undefined) && val.regex === undefined && val.json_path === undefined) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'match.exclude_regex and match.validate need match.regex or match.json_path' });
     }
-    for (const key of ['regex', 'value_regex', 'exclude_regex', 'file_regex', 'quoted_example_cues', 'negated_cues', 'decoded_flag_regex', 'order_regex'] as const) {
+    for (const key of ['regex', 'value_regex', 'exclude_regex', 'file_regex', 'quoted_example_cues', 'negated_cues', 'decoded_flag_regex', 'order_regex', 'mixed_script_labelled'] as const) {
       const pattern = val[key];
       if (pattern !== undefined && !compiles(pattern)) {
         ctx.addIssue({

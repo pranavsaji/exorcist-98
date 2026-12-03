@@ -31,8 +31,23 @@ match:
   escapes: true
   # An identifier that mixes Latin with Cyrillic or Greek look-alikes (ALLOWED_HOSTS spelled with a Cyrillic O) shadows the real one.
   mixed_script: true
+  # m25-precision (PR-5, field round 4): zero-width, bidi and filler characters written into a regex character
+  # class (`.replace(/[...]/g, ' ')`) are the code that strips or finds them. Tag characters and variation
+  # selectors, which can spell a message, are never skipped this way.
+  regex_class_skip:
+    classes:
+      - zero-width
+      - bidi-override
+      - invisible-letter
+    max_length: 16
+  # m25-precision (PR-5): a look-alike word on a line that names the trick ("a Cyrillic homograph of ...") is an
+  # example in a comment; a spoofed name does not announce itself.
+  mixed_script_labelled: '\b(?:homo(?:graph|glyph)s?|confusables?|look-?alikes?|cyrillic|greek|spoof(?:ed|ing|s)?|mixed[- ]script)\b'
 low_severity_paths:
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
+  # m25-precision (PR-4, field round 4): conformance and test-vector folders hold the same kind of test input as a
+  # test folder (a right-to-left override that a canonicaliser must keep, a byte-order mark a parser must refuse).
+  - "(^|/)(conformance|test-?vectors?|known-answer-tests?)/|[._-]vectors?\\.(?:json|ya?ml|toml|txt)$"
 owasp:
   - "LLM01:2025 Prompt Injection"
   - "ASI03 Prompt Injection via External Content"

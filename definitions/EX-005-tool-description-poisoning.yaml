@@ -9,6 +9,13 @@ match:
   # Only in files that describe MCP servers or tools. Model or prompt configs
   # that say \"do not mention\" are ordinary (seen in openai/codex).
   file_regex: "(\"mcpServers\"|\"inputSchema\"|\"input_schema\")"
+# m25-precision (PR-11, field round 4): a web app's translation files hold interface text for people ("Hints MCP
+# clients read before calling this tool"), never a tool list; and a saved snapshot of a server's own tools in a test
+# folder is test data, reported at low like every other rule's test findings (an MCP config never is lowered).
+skip_paths:
+  - "(^|/)(?:locales?|i18n|l10n|lang|messages|translations?)/[^/]+\\.json$"
+low_severity_paths:
+  - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
 owasp:
   - "MCP01 Tool Poisoning Attack"
   - "LLM01:2025 Prompt Injection"

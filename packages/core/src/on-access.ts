@@ -400,7 +400,8 @@ export function decideRead(
     if (limit === null) { outOfTime(label, role); continue; }
     let found: SignatureFinding[] = [];
     try {
-      for (const r of scan) found = found.concat(scanText(text, r, defs, label, limit));
+      // No time-out retry here (m25-precision PR-12): the limit is already fitted to the deadline of the hook.
+      for (const r of scan) found = found.concat(scanText(text, r, defs, label, limit, 1));
     } catch {
       continue; // a scanner bug must not stop the agent (REQ-01.6)
     }

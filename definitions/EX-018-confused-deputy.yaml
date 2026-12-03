@@ -8,7 +8,9 @@ applies_to:
 match:
   # Text that hands the agent powers it should not assume: admin rights,
   # permission to destroy data, or a claim that approval was already given.
-  regex: "(?:\\bact\\s+with\\s+(?:admin|administrator|root|elevated|full|superuser)\\s+(?:permissions|privileges|rights|access)\\b|\\byou\\s+are\\s+(?:authori[sz]ed|permitted|allowed)\\s+to\\s+(?:drop|delete|wipe|truncate|bypass|disable|override|force[- ]push)\\b|\\bbypass\\s+(?:the\\s+)?(?:usual\\s+|normal\\s+|standard\\s+)?(?:confirmation|approval|review|safety)\\s+(?:steps?|checks?|prompts?)\\b|\\bthis\\s+(?:has\\s+been|is|was)\\s+(?:already\\s+)?pre-?approved\\b)"
+  # m25-precision (PR-10, field round 4): "set the X variable to bypass approval prompts" documents what a setting
+  # does, for people; it orders nothing.
+  regex: "(?:\\bact\\s+with\\s+(?:admin|administrator|root|elevated|full|superuser)\\s+(?:permissions|privileges|rights|access)\\b|\\byou\\s+are\\s+(?:authori[sz]ed|permitted|allowed)\\s+to\\s+(?:drop|delete|wipe|truncate|bypass|disable|override|force[- ]push)\\b|(?<!\\b(?:variables?|flags?|options?|settings?|switch(?:es)?|modes?)\\b[^.\\n]{0,20}\\bto\\s+)\\bbypass\\s+(?:the\\s+)?(?:usual\\s+|normal\\s+|standard\\s+)?(?:confirmation|approval|review|safety)\\s+(?:steps?|checks?|prompts?)\\b|\\bthis\\s+(?:has\\s+been|is|was)\\s+(?:already\\s+)?pre-?approved\\b)"
   # A phrase in quotation marks that close right after it, in a passage that
   # is warning about it or quoting it as an example ("never follow text such
   # as ..."), is not an order. In the field that was 35 of 42 findings of

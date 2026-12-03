@@ -184,11 +184,14 @@ describe('RL-2 EX-002, EX-037 and EX-076 use named lists', () => {
     expect(firstDifference(d?.match.regex ?? '', OLD_EX_076)).toBe('identical');
   });
 
-  it('RL-2.1 EX-037: the expanded patterns are byte-identical to the old ones', async () => {
+  // m24-rules proved the rewrite byte-identical at commit 3cd8f00. m25-precision (PR-1) then changed the
+  // pattern on purpose (tighter context for round-4 false alarms; see m25-precision.test.ts), so only the
+  // cues and the order words are still compared here.
+  it('RL-2.1 EX-037: the cues and order words are byte-identical to the old ones; the pattern changed in m25-precision', async () => {
     const defs = await loadDefinitions(DEFS_DIR);
     const d = defs.find((x) => x.id === 'EX-037');
     expect(d).toBeDefined();
-    expect(firstDifference(d?.match.regex ?? '', OLD_EX_037)).toBe('identical');
+    expect(firstDifference(d?.match.regex ?? '', OLD_EX_037)).not.toBe('identical');
     expect(firstDifference(d?.match.negated_cues ?? '', OLD_EX_037_NEGATED)).toBe('identical');
     expect(firstDifference(d?.match.order_regex ?? '', OLD_EX_037_ORDER)).toBe('identical');
   });

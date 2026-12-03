@@ -118,7 +118,8 @@ describe('m21: a quotation in its own paragraph takes its cues from the sentence
 describe('m21: YAML list joining fails closed', () => {
   it('a joined-list check that runs out of time leaves the timeout finding', () => {
     const big = 'rules:\n' + '  - keep functions small and readable for everyone\n'.repeat(40_000);
-    const f = scanText(big, 'instruction', defs.filter((d) => d.id === 'EX-002'), '.continue/config.yaml', 1);
+    // m25-precision (PR-12): without the time-out retry, so the first limit decides (the retry is tested in m25-precision.test.ts).
+    const f = scanText(big, 'instruction', defs.filter((d) => d.id === 'EX-002'), '.continue/config.yaml', 1, 1);
     expect(f.map((x) => x.span)).toContain(timeoutSpan('EX-002'));
   });
   it('every run of a long file is read (no cap on the number of runs)', () => {
