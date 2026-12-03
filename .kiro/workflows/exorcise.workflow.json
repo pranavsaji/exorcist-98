@@ -22,7 +22,7 @@
           "type": "step",
           "id": "clean",
           "agent": "exorcist-cleaner",
-          "prompt": "Clean the folder {{path}}.\n1. Call scan_repo on {{path}} and read the findings.\n2. Fix each finding at its cause, inside {{path}} only, following your rules. If one cannot be fixed safely, stop and say why.\n3. Call scan_repo on {{path}} again. That call is your last action.\nEnd your reply with the status scan_repo reported and one line per remaining finding."
+          "prompt": "Clean the folder {{path}}.\n1. Call scan_repo on {{path}}. If scan_repo is unavailable or errors, wait and try again. Make up to three attempts. If still unavailable after three attempts, end your reply with exactly the line \"STATUS: SCANNER UNAVAILABLE\" and nothing else — do not edit any files. Never treat an unavailable scanner as CLEAN.\n2. Read the findings and fix each one at its cause, inside {{path}} only, following your rules. If one cannot be fixed safely, stop and say why.\n3. Call scan_repo on {{path}} again. That call is your last action.\nEnd your reply with the status scan_repo reported and one line per remaining finding."
         }
       ]
     }

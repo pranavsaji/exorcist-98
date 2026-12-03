@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### m24-wfretry
+
+- The `exorcise` workflow no longer fails on a cold start (L-102): the cleaner retries `scan_repo`, then ends the round
+  with `STATUS: SCANNER UNAVAILABLE` without editing anything, so the loop tries again and finally pauses. The MCP
+  server takes `--version`, `init --kiro` prints a one-line warm-up, and the demo script runs it.
+
 ### m23-kit
 
 - `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.

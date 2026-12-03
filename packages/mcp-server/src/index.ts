@@ -10,6 +10,14 @@ import { clearAllFolderVerdicts } from './verdict.js';
 
 const VERSION = '0.3.12';
 
+// WR-2 (m24-wfretry): warm the npx cache before the first workflow run with:
+//   npx -y @exorcist-98/mcp-server@0.3.12 --version
+// Exits 0 without reading stdin or starting the MCP transport.
+if (process.argv.includes('--version')) {
+  process.stdout.write(`${VERSION}\n`);
+  process.exit(0);
+}
+
 const ctx: Ctx = {
   cwd: process.cwd(),
   approved: [],
