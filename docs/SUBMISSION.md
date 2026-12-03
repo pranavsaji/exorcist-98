@@ -76,7 +76,9 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 - **Broken on purpose** (`docs/BROKEN_ON_PURPOSE.md`): remove any group of rules and the score drops (without the
   rules for orders aimed at the AI: 59/94), and CI checks that on every change.
 - **Field report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
-  Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set.
+  Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set. **A fourth round, held out, on 100 popular
+  MCP servers with today's rules:** no real threat, and 0.96 false-alarm issues per repository, most of them from the
+  rules we added while chasing the blind set. We publish it as measured.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
 - <!--f:tests-->4,200<!--/f--> tests including <!--f:propertyTests-->230<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
@@ -84,7 +86,7 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 
 ## How we used Kiro
 
-Of the <!--f:specs-->45<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->35<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->19<!--/f--> more in Kiro
+Of the <!--f:specs-->46<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented <!--f:kiroSpecs-->36<!--/f-->: <!--f:kiroIdeSpecs-->16<!--/f--> in Kiro IDE and <!--f:kiroCliSpecs-->20<!--/f--> more in Kiro
 CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
 our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
@@ -121,7 +123,7 @@ built this project: it refused Kiro's reads of our own files that quoted attack 
 instead of working around it. We fixed the files, not the hook.
 
 **Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
-acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->546<!--/f--> of <!--f:tasksTotal-->584<!--/f--> tasks done).
+acceptance criteria (<!--f:shallLines-->298<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->546<!--/f--> of <!--f:tasksTotal-->588<!--/f--> tasks done).
 Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
 coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
 alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
