@@ -1,0 +1,5 @@
+# Design
+- `scripts/facts.mjs` gets a pure `kiroSpecCounts(root)`. It lists the directories in `.kiro/specs`, reads the milestone number with `/^m(\d+)-/`, and counts 0 to 4 and 6 to 16 as Kiro IDE specs and 17 and up as Kiro CLI specs. `compute()` spreads the result after `specs`. The documents carry `<!--f:kiroSpecs-->`, `<!--f:kiroIdeSpecs-->` and `<!--f:kiroCliSpecs-->` markers, which `--docs` rewrites and `--check` checks.
+- `apps/web/src/lib/how-kiro.ts` imports `./facts.json` (the web copy written by the script) and builds its intro and Specs status from the three numbers, so the page and `docs/HOW_KIRO.md` follow the facts.
+- The README's first 40 lines are the first screen. The rest of the README keeps its sections in the brief's order. The changelog and the long feature list move under a final "Also in this repository" section.
+- `packages/core/src/__tests__/m24-readme.test.ts` checks the first screen's order with string positions, the section order with `## ` headings, the line count, the absence of `approve session`, and the Action pin against `packages/cli/package.json`.

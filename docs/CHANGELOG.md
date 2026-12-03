@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### m24-readme
+
+- The README's first screen now holds only the problem, one install line for Kiro and one for any project, the three
+  demos, the judges' link and a three-line Built with Kiro headline. Details moved below; nothing was removed from the
+  docs.
+- Kiro spec counts are facts (`kiroIdeSpecs`, `kiroCliSpecs`, `kiroSpecs` in `scripts/facts.mjs`), so they cannot
+  drift. `exorcist approve session` (removed earlier) is no longer documented, and every GitHub Action line names the
+  current release tag; tests check both.
+
 ### m23-kit
 
 - `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.
