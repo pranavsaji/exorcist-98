@@ -548,7 +548,7 @@ Working and tested: everything described above runs from this repository and the
 
 Open, in plain words:
 
-- The Power was installed through Kiro's Powers panel on 2026-11-24, and the on-access hook was seen firing in Kiro IDE (see [`docs/KIRO_LOG.md`](KIRO_LOG.md)). The Shield's check-before-every-call fix has been tested with real processes and Kiro's restricted PATH but not re-run inside Kiro IDE, the Shield console has not been run inside Kiro, and the two custom agents have not been loaded in Kiro.
+- The Power was installed through Kiro's Powers panel on 2026-11-24, and the on-access hook was seen firing in Kiro IDE (see [`docs/KIRO_LOG.md`](KIRO_LOG.md)). The Shield's check-before-every-call fix has been tested with real processes and Kiro's restricted PATH but not re-run inside Kiro IDE, and the Shield console has not been run inside Kiro. Two of the custom agents have run in Kiro CLI: `exorcist-builder` built the m17 to m22 specs, and `exorcist-cleaner` runs the `exorcise` workflow (`docs/WORKFLOW.md`).
 - The release of a held session in the system prompt is macOS only. Elsewhere it falls back to a typed code in a terminal ([S-030](KNOWN_LIMITATIONS.md)).
 - Detection is mostly signatures; the AI judge caught 10 of 10 reworded attacks on each of our two small test sets, but it needs an AWS account and costs money to run. On the public website it is off until the operator turns it on ([`docs/WEB_AI.md`](WEB_AI.md)).
 

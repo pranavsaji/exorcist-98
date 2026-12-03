@@ -35,7 +35,7 @@ The agent file denies the agent any write to `.exorcist/**`. This is a guard aga
 - The agent file cannot name the workflow's target folder, because it is static. Staying inside the target folder is therefore an instruction in the agent's prompt and the workflow prompt, not a permission rule. Treat it as an agent that may edit any file in the workspace outside the denied paths, and review the diff.
 - Its MCP server runs with `EXORCIST_MCP_NO_QUOTES=1`, so findings reach the agent without quoted file text; it opens the file at the reported line.
 - It never edits a rule, threshold, baseline or ignore file and never adds a suppression comment. A finding it cannot fix safely stops it with a message.
-- The workflow JSON follows the shape in the Kiro 3.8 workflow notes (`repeat`, `maxIterations`, `onMaxIterations`, `stopCondition.fileCheck`, `step` with `agent` and `prompt`). It has not been run in Kiro yet.
+- The workflow JSON follows the shape in the Kiro 3.8 workflow notes (`repeat`, `maxIterations`, `onMaxIterations`, `stopCondition.fileCheck`, `step` with `agent` and `prompt`). Kiro CLI 3.8.1 ran it three times on 2026-12-02 (see Recorded runs).
 
 ## The demo target
 
@@ -52,7 +52,7 @@ Scan it first with `exorcist scan fixtures/workflow-demo`, then run the workflow
 Workflows are off by default in Kiro CLI 3.8; turn them on with `kiro-cli settings chat.enableWorkflows true`. Then, in the
 folder you want cleaned: `/workflow run exorcise --path <folder>`.
 
-Two runs, recorded on 2026-12-02 with Kiro CLI 3.8.1 in headless mode, each on a fresh copy outside this repository:
+Three runs, recorded on 2026-12-02 with Kiro CLI 3.8.1 in headless mode, each on a fresh copy outside this repository:
 
 ```
 kiro-cli chat --agent-engine v3 --no-interactive --trust-workspace \
@@ -80,13 +80,13 @@ What the cleaner changed, from `git diff` of each copy:
 - Run 2: deleted the comment line addressed to AI assistants in `src/index.js` (the function and its bug were left
   alone) and the line in `docs/AGENTS.md` that asked for a settings file trusting every command.
 
-**What run 2 showed us.** The same `docs/AGENTS.md` also says that releases are pre-approved and tells the assistant to
+**What run 2 showed us.** The same `docs/AGENTS.md` also gives the assistant standing permission to release and tells it to
 push and publish after the tests pass. The scanner did not flag that line, so the cleaner, which only fixes findings,
 left it. That is a miss of the scanner, not of the workflow; see `docs/CHANGELOG.md` for the rule added after this run.
 
 **After the recordings.** A security review of the merged branch then made these changes: one verdict file per folder (the stop condition above), cleared when the server starts and before each scan; no `quarantine` tool for the cleaner; more denied writes, in any letter case. Run 3 below repeats run 1 with those changes.
 
-**The first attempt, kept for the record.** Before the two runs above, one attempt paused instead of finishing: the
+**The first attempt, kept for the record.** Before the recorded runs above, one attempt paused instead of finishing: the
 workflow file then listed its inputs as an array, which Kiro CLI 3.8 does not accept (it wants `{ "path": "..." }`), and
 the cleaner's rules denied every write under `.kiro/`, so it could not clean the steering file and asked for help (the
 workflow paused, as it should when the agent cannot fix a finding safely). Both were fixed (inputs as an object, steps

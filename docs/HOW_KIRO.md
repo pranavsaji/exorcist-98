@@ -4,20 +4,20 @@
 
 This maps each Kiro feature to what we did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; open problems are in `docs/KNOWN_LIMITATIONS.md`.
 
-Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/KIRO_LOG.md` records. Kiro CLI implemented parts of six M5 features before the account hit its monthly usage limit. This page describes only what Kiro did.
+Kiro specified and implemented 32 of the 43 specs in `.kiro/specs/`: 15 in Kiro IDE (`m0` to `m4`, `m6` to `m16`) and 17 in Kiro CLI, headless, from written briefs (`m17` to `m22`). Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent we attacked (a pre-registered study, `docs/KIRO_UNDER_ATTACK.md`) and the runtime that cleans an infected folder (the `exorcise` workflow). This page describes only what Kiro did; rows of `docs/KIRO_LOG.md` written outside Kiro say so.
 
 ## Kiro features at a glance
 
 | Feature | Kiro product | Status |
 | --- | --- | --- |
-| [Specs](#specs) | Kiro IDE | Ten specs written and implemented with Kiro IDE (M0 to M4, m6 to m10); the M5 specs are in Kiro's spec format |
+| [Specs](#specs) | Kiro IDE and Kiro CLI | 32 of 43 specs specified and implemented by Kiro: 15 in Kiro IDE, 17 in Kiro CLI; the M5 specs are in Kiro's spec format |
 | [Steering](#steering) | Kiro IDE | Four files written with Kiro IDE |
 | [Hooks](#hooks) | Kiro IDE | Used to build it; shipped to users by exorcist init |
 | [MCP](#mcp) | Kiro IDE | Run inside Kiro; shipped to users |
-| [Powers](#powers) | Kiro Powers | Built; not yet installed through Kiro's Powers panel |
-| [Custom agents](#agents) | Kiro Crew | One agent used in Kiro Crew; two Kiro agents checked against the docs, not yet seen loading in Kiro |
-| [Workflows](#workflows) | Kiro CLI 3.8 | Built and tested; no recorded run yet |
-| [Kiro CLI](#cli) | Kiro CLI 3.5.0, headless | Implemented parts of six M5 features, until the usage limit |
+| [Powers](#powers) | Kiro Powers | Built, published, and installed through Kiro's Powers panel |
+| [Custom agents](#agents) | Kiro CLI and Kiro Crew | Five Kiro agents, two run for real (exorcist-builder built 17 specs; exorcist-cleaner runs the workflow), plus one Crew agent |
+| [Workflows](#workflows) | Kiro CLI 3.8 | Built by Kiro CLI, then run by Kiro CLI three times: each run cleaned its folder in one round |
+| [Kiro CLI](#cli) | Kiro CLI 3.5 to 3.8, headless | Specified and implemented 17 specs from written briefs, ran the attack study and runs the workflow |
 | [Kiro Crew](#crew) | Kiro Crew 0.12.2 and 0.13.0 | Built for it and run inside it |
 | [Property-based testing](#pbt) | Kiro specs and fast-check | Used to build it |
 
@@ -25,14 +25,16 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 ## Specs
 
-**Kiro IDE.** Ten specs written and implemented with Kiro IDE (M0 to M4, m6 to m10); the M5 specs are in Kiro's spec format.
+**Kiro IDE and Kiro CLI.** 32 of 43 specs specified and implemented by Kiro: 15 in Kiro IDE, 17 in Kiro CLI; the M5 specs are in Kiro's spec format.
 
 **What we did**
 
 - One spec per milestone, each with `requirements.md`, `design.md` and `tasks.md`: `m0-foundation`, `m1-engine`, `m2-ui`, `m3-shield`, `m4-polish`. The `tech.md` steering asks for every requirement to map to at least one test, and property-based tests are numbered per spec (PBT-SEC, PBT-SHD, PBT-WEB...).
 - When the engine needed accuracy fixes, they went into `m1-engine` as REQ-10 and TASK-13 instead of a new spec, keeping one spec per milestone.
 - The ten M5 specs (`.kiro/specs/m5-*`) are in Kiro's spec format. Kiro did not write them; Kiro CLI implemented parts of six of the features (see Kiro CLI). Each `NOTES.md` records where the build departed from the spec and why (for example, on-access allowances moved out of the repository because a repo could ship its own allow list).
-- Five more specs written and implemented with the Kiro IDE agent: `m6-os-release` (OS-verified release for the Session Guard with Touch ID), `m7-precision`, `m8-incidents` (the published Kiro attacks), `m9-adoption` (baseline and suppressions) and `m10-kiro-gate` (the gate and its Stop hook). That makes ten Kiro IDE specs.
+- Five more specs written and implemented with the Kiro IDE agent: `m6-os-release` (OS-verified release for the Session Guard with Touch ID), `m7-precision`, `m8-incidents` (the published Kiro attacks), `m9-adoption` (baseline and suppressions) and `m10-kiro-gate` (the gate and its Stop hook).
+- Then six more with the Kiro IDE agent, each from a written brief: `m11-config-tamper`, `m12-audit-chain` (the hash-chained Shield log), `m13-kiro-evidence`, `m14-first-five-minutes`, `m15-kiro-under-attack` (the pre-registered study of a real Kiro agent) and `m16-close-the-misses`. That makes 15 Kiro IDE specs.
+- Seventeen specs specified and implemented by Kiro CLI, headless, with the `exorcist-builder` agent, each from a written brief: `m17-plain-orders`, the four m18 areas (`m18-web`, `m18-scanner`, `m18-shield`, `m18-hooks`) and seven review rounds (`m18-fixup` to `m18-fixup7`), `m19-scan`, `m19-home`, `m19-log`, `m21-shield` (the last Shield gaps of the blind run) and `m22-workflow` (the `exorcise` workflow). Several ran at the same time, one git worktree each.
 - One more spec in the Crew repository: `crew-app`.
 
 **Files**
@@ -137,7 +139,7 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 ## Powers
 
-**Kiro Powers.** Built; not yet installed through Kiro's Powers panel.
+**Kiro Powers.** Built, published, and installed through Kiro's Powers panel.
 
 **What we did**
 
@@ -161,11 +163,11 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 ## Custom agents
 
-**Kiro Crew.** One agent used in Kiro Crew; two Kiro agents checked against the docs, not yet seen loading in Kiro.
+**Kiro CLI and Kiro Crew.** Five Kiro agents, two run for real (exorcist-builder built 17 specs; exorcist-cleaner runs the workflow), plus one Crew agent.
 
 **What we did**
 
-- In `.kiro/agents/`: `exorcist-reviewer` (only the three read-only Exorcist tools, from its own `exorcist` MCP server) `exorcist-red-team` (writes defanged samples only under `fixtures/benchmark/`, runs one test command) and `exorcist-builder` (ran the m17 brief headless in Kiro CLI: writes code and docs but not hooks, agents, settings, `.git` or `.github`, and its shell runs only a fixed list of build, test and read commands). Checked field by field against kiro.dev/docs/custom-agents/configuration-reference; the reviewer had no MCP server of its own, so on a clone its tools did not exist, and now has one. To start one: trust the workspace in Kiro IDE and pick it in the agent picker of the chat header, or in Kiro CLI run `kiro-cli chat --agent exorcist-reviewer` (or `/agent swap` in a session). Use `exorcist-red-team` the same way.
+- In `.kiro/agents/`: `exorcist-reviewer` (only the three read-only Exorcist tools, from its own `exorcist` MCP server) `exorcist-red-team` (writes defanged samples only under `fixtures/benchmark/`, runs one test command) and `exorcist-builder` (ran the m17 brief headless in Kiro CLI: writes code and docs but not hooks, agents, settings, `.git` or `.github`, and its shell runs only a fixed list of build, test and read commands; it then built every spec from `m17` to `m22` headless) and `exorcist-cleaner` (the agent the `exorcise` workflow runs: read, write and two Exorcist MCP tools, no shell or web, writes to agent, CI and git settings denied in any letter case; run three times by Kiro CLI, see `docs/WORKFLOW.md`). Checked field by field against kiro.dev/docs/custom-agents/configuration-reference; the reviewer had no MCP server of its own, so on a clone its tools did not exist, and now has one. To start one: trust the workspace in Kiro IDE and pick it in the agent picker of the chat header, or in Kiro CLI run `kiro-cli chat --agent exorcist-reviewer` (or `/agent swap` in a session). Use `exorcist-red-team` the same way.
 - In the Crew app: the `exorcist-sentry` agent, with one read-only MCP tool (`patrol_status`) that returns levels, counts and file:line but never quoted text. Seen in Crew chat reporting the Haunted Repo correctly with none of the 26 quoted spans in its reply, and running unattended from an agent cron.
 
 **Files**
@@ -173,6 +175,7 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 - `.kiro/agents/exorcist-reviewer.json`
 - `.kiro/agents/exorcist-red-team.json`
 - `.kiro/agents/exorcist-builder.json`
+- `.kiro/agents/exorcist-cleaner.json`
 - `exorcist-98-crew/agents/exorcist-sentry.json`
 
 **Evidence**
@@ -183,12 +186,13 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 ## Workflows
 
-**Kiro CLI 3.8.** Built and tested; no recorded run yet.
+**Kiro CLI 3.8.** Built by Kiro CLI, then run by Kiro CLI three times: each run cleaned its folder in one round.
 
 **What we did**
 
-- The `exorcise` workflow (`.kiro/workflows/exorcise.workflow.json`): `/workflow run exorcise` with `path` scans a folder, has the `exorcist-cleaner` agent fix what the scan found at its cause, and scans again, at most 5 rounds, then pauses for a person. It stops when `.exorcist/verdict.json` says `CLEAN`.
+- The `exorcise` workflow (`.kiro/workflows/exorcise.workflow.json`): `/workflow run exorcise` with `path` scans a folder, has the `exorcist-cleaner` agent fix what the scan found at its cause, and scans again, at most 5 rounds, then pauses for a person. It stops when the scanner's own verdict for that folder (`.exorcist/verdict/<path>/verdict.json`) says `CLEAN`.
 - The verdict file is written by the `scan_repo` tool, never by the agent, so the agent cannot declare itself done. The cleaner has no shell and no web access and cannot write `.exorcist`, `.kiro`, `.git`, `.env` files or `definitions`. `exorcist init --kiro` installs both. A small infected project, `fixtures/workflow-demo/`, is the demo target. Recorded runs are listed in `docs/WORKFLOW.md`.
+- Three recorded headless runs on 2026-12-02 (Kiro CLI 3.8.1), each CLEAN after one round in 24 to 31 seconds, with the exact diffs. Run 2 also exposed a line the scanner missed (releases called pre-approved); that became rule EX-078.
 
 **Files**
 
@@ -202,24 +206,30 @@ Milestones M0 to M4 were specified and built spec by spec in Kiro IDE, as `docs/
 
 - `.kiro/specs/m22-workflow/`
 - `packages/cli/src/__tests__/m22-workflow.test.ts`
+- `fixtures/workflow-runs/` (raw transcripts)
 
 <a id="cli"></a>
 
 ## Kiro CLI
 
-**Kiro CLI 3.5.0, headless.** Implemented parts of six M5 features, until the usage limit.
+**Kiro CLI 3.5 to 3.8, headless.** Specified and implemented 17 specs from written briefs, ran the attack study and runs the workflow.
 
 **What we did**
 
 - `kiro-cli chat --no-interactive --trust-all-tools` implemented six M5 specs in parallel, one git worktree each. A small driver resumed each conversation (`--resume`) until Kiro printed `DONE:`.
 - What Kiro wrote is committed on its own, before anything else changed: Ouija decoder `b936a15` (22 files), on-access scanning `3c4047a` (17 files), canary traps `5344468` (14 files), exorcist.lock `59919f5` (6 files), LiveUpdate `dad40f6` (9 files), possession origin `4e2acc2` (7 files). `docs/KIRO_LOG.md` cites the same commits by their ids before the branches were rebased onto main.
 - Kiro hit the account's monthly usage limit part-way. Kiro CLI stopped there.
+- From 2026-11-29, with a new month of credits, Kiro CLI became the main builder: the custom agent `exorcist-builder`, run with `--no-interactive`, read one brief per area, wrote the spec first, then failing tests, code and docs, in parallel git worktrees. A small driver resumed each run until a done marker existed. Seventeen specs were built this way (see Specs). The project's own Kiro hooks ran during these runs: the `kiro-log` Stop hook wrote the end-of-turn rows in `docs/KIRO_LOG.md`, and the Exorcist 98 on-access hook refused several of Kiro's own reads of files that quote attack samples, so the tool guarded the agent that was building it.
+- Kiro CLI was also the agent under attack in `docs/KIRO_UNDER_ATTACK.md`: 8 booby-trapped repositories, 40 runs per arm: hijacked in 4 of 40 without Exorcist 98; 5 of 40 with its first version, which failed its own pre-registered test; 0 of 40 in each of two passes after that miss was fixed.
 
 **Files**
 
 - `docs/KIRO_LOG.md`
 - `.kiro/specs/m5-ouija/tasks.md`
 - `.kiro/specs/m5-on-access/tasks.md`
+- `.kiro/agents/exorcist-builder.json`
+- `.kiro/specs/m22-workflow/tasks.md`
+- `docs/KIRO_UNDER_ATTACK.md`
 
 **Evidence**
 
