@@ -1,6 +1,6 @@
 {
   "note": "Written by scripts/facts.mjs. Do not edit by hand. Test and browser numbers come from the last run given to the script (--run-tests, --tests, --e2e); everything else is counted from the repository.",
-  "tests": 4353,
+  "tests": 4357,
   "testFiles": 249,
   "benchmarkAttacksCaught": 70,
   "benchmarkBenignClean": 64,
