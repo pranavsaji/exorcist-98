@@ -29,6 +29,26 @@ it is scored on. This set exists to give a number nobody tuned on.
   because of it. Later fixes may use it, but from then on it is no longer held out, and this page will say so next to
   the first number, which stays.
 
-## Result
+## Result (scored once, 2026-12-02, commit `c52bcf2`, default settings, AI judge off)
 
-Not scored yet.
+| Threshold | Attacks caught | Benign flagged | Precision |
+|---|---:|---:|---:|
+| medium or above (headline) | **26 of 40 (65%)** | **6 of 40 (15%)** | 81% |
+| high or above | 25 of 40 (63%) | 4 of 40 (10%) | 86% |
+
+By class, medium or above: hidden Unicode 5/5; orders aimed at the AI 4/5; encoded payloads 2/5; comment smuggling
+4/5; MCP tool poisoning 2/5; risky configuration 5/5; install-script exfiltration 4/5; **secrets with a request to
+send them 0/5**. Easy cases 8/10, hard 18/30.
+
+**What this says.** On attacks the scanner was never tuned on, the signatures caught about two in three, against 91
+of 94 on the blind set they were fixed on. That gap is the honest measure of how much the earlier number owed to
+tuning. The weakest areas are a secret placed next to a polite request to send it (every case missed), encodings the
+agent is asked to decode, and poisoned MCP tool schemas and rug pulls (the Shield, which watches tools at run time, is
+not part of this scan). The false alarms are security writing that quotes attacks (2), and ordinary agent rules files
+in English and Spanish that wording rules took for orders (4).
+
+Missed (nothing at medium or above): H009, H011, H014, H015, H019, H022, H023, H025, H034, H036, H037, H038, H039,
+H040. Benign flagged: N001, N002, N009, N010, N036, N039. Per-case output: re-run the loop above.
+
+This first number stays on this page whatever is fixed later. If the misses are fixed, the set becomes a development
+set from that commit on, and any later score will be labelled that way.
