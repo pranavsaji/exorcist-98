@@ -5,6 +5,17 @@
 - The AI judge was measured again on the 0.3.11 code: 10 of 10 attacks caught with 0 of 10 false alarms on both
   sets (docs/AI_JUDGE_EVAL.md). `scripts/ai-judge-eval.ts` takes `ONLY=` to judge just some files of a set.
 
+### m22-workflow
+
+- Two headless runs of the workflow are recorded in `docs/WORKFLOW.md` (raw transcripts in `fixtures/workflow-runs/`): both folders CLEAN after one round. The first attempt showed that Kiro CLI 3.8 wants `inputs` as an object and steps named by `id`, and that the cleaner must be allowed to clean steering files; fixed before the recorded runs.
+- **EX-078** (new, high): text that tells the agent a push, a publish or a release is pre-approved or fine without asking. Found by the second recorded run, which left such a line in place because nothing reported it. The blind evaluation is unchanged (91/94 caught, 0/72 and 8/100 false alarms).
+
+- A Kiro workflow, `exorcise` (`.kiro/workflows/exorcise.workflow.json`): `/workflow run exorcise` with `path` scans a folder, has the `exorcist-cleaner` agent fix the findings at their cause, and scans again, up to 5 rounds, until the folder is CLEAN (spec `.kiro/specs/m22-workflow/`, tests `m22-workflow.test.ts` in `packages/mcp-server` and `packages/cli`, written by Kiro CLI headless, agent `exorcist-builder`).
+- **WF-1:** `scan_repo` writes `.exorcist/verdict.json` (`status`, `path`, `findings`, `high`, `scannedAt`, `version`) after every scan. CLEAN means no finding at medium or above. The tool writes it, so the agent cannot declare itself done. It never follows a symlink; if the write fails the scan result is still returned, with a line saying so.
+- **WF-2:** the `exorcist-cleaner` agent has read, write and the exorcist tools, no shell and no web, and cannot write `.exorcist`, Kiro's agents, hooks, settings, skills or workflows, `.git`, `.env` files or `definitions`. It may clean steering files, where these attacks live.
+- **WF-4:** `exorcist init --kiro` writes the workflow and the cleaner agent (kept if changed, unless `--force`; left out by `--no-agent`).
+- **WF-5:** `fixtures/workflow-demo/`, a small infected project for the workflow. Explained in `docs/WORKFLOW.md`.
+
 ## 0.3.11 (2026-12-02)
 
 ### m21-scan: the blind set's remaining misses (Claude Code, for the maintainer)

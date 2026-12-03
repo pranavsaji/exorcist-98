@@ -14,6 +14,7 @@ const ctx: Ctx = {
   approved: [],
   definitionsDir: findDefinitionsDir(process.cwd()) ?? '',
   noQuotes: process.env['EXORCIST_MCP_NO_QUOTES'] === '1',
+  version: VERSION,
 };
 
 const reply = (r: ToolText) => ({ content: [{ type: 'text' as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
@@ -89,7 +90,8 @@ server.registerTool(
     title: 'Scan a folder for attacks on AI agents',
     description:
       'Scan a folder or file inside the project for hidden instructions, poisoned tool descriptions, dangerous hooks and leaked secrets. ' +
-      'Returns plain-language findings with file and line. Quoted text is left out unless includeQuotes is true.',
+      'Returns plain-language findings with file and line. Quoted text is left out unless includeQuotes is true. ' +
+      'It also records the result in .exorcist/verdict.json in the project folder.',
     inputSchema: {
       path: z.string().min(1).describe('Folder or file to scan, relative to the project folder (use "." for the whole project)'),
       maxFindings: z.number().int().min(1).max(100).optional().describe('How many findings to list (default 25)'),

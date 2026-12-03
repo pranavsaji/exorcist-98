@@ -67,7 +67,7 @@ describe('.kiro/agents: Kiro custom agents', () => {
   it('KG-21 every agent is a JSON file in the documented format; no Markdown file there (it would load as an agent)', () => {
     const files = readdirSync(AGENTS);
     expect(files.filter((f) => f.endsWith('.md'))).toEqual([]);
-    expect(files.filter((f) => f.endsWith('.json')).sort()).toEqual(['exorcist-auditor.json', 'exorcist-builder.json', 'exorcist-red-team.json', 'exorcist-reviewer.json']);
+    expect(files.filter((f) => f.endsWith('.json')).sort()).toEqual(['exorcist-auditor.json', 'exorcist-builder.json', 'exorcist-cleaner.json', 'exorcist-red-team.json', 'exorcist-reviewer.json']);
     for (const f of files) expect(agent(f.replace(/\.json$/, '')).name).toBe(f.replace(/\.json$/, ''));
   });
 

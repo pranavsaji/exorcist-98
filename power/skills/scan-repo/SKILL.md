@@ -13,6 +13,7 @@ Use this when the user asks whether a repository, an MCP config, a steering file
 2. Call `scan_mcp_config` for each MCP config file, again with absolute paths (`<project>/.kiro/settings/mcp.json`, `<project>/.cursor/mcp.json`, `<project>/.vscode/mcp.json`).
 3. For each finding, give the plain-language headline first, then where it is (file and line), then the fix. Call `explain_finding` with the rule id if the user wants more detail.
 4. Order the report worst first. Say plainly if nothing was found.
+5. To have the findings fixed and the folder scanned again until it is CLEAN, the user can run `/workflow run exorcise` with `path` set to the folder (installed by `exorcist init --kiro`).
 
 ## If the tool says no project folder is known
 The server may have been started outside the project (a Power runs in its own install folder) and the client shared no workspace folder. Nothing was scanned. Do not tell the user the project is clean. If the client can show a form, call the tool again with the absolute project path. Otherwise tell them to set `EXORCIST_ROOTS` to the absolute path of their project folder in the `env` of the exorcist MCP server, or to add the exorcist server to the workspace `.kiro/settings/mcp.json`, where Kiro starts it in the project folder, then try again.

@@ -116,6 +116,18 @@ export const SURFACES: Surface[] = [
     evidence: ['`docs/KIRO_LOG.md` rows dated 2026-11-19 (Crew)'],
   },
   {
+    id: 'workflows',
+    title: 'Workflows',
+    tool: 'Kiro CLI 3.8',
+    status: 'Built and tested; no recorded run yet',
+    did: [
+      'The `exorcise` workflow (`.kiro/workflows/exorcise.workflow.json`): `/workflow run exorcise` with `path` scans a folder, has the `exorcist-cleaner` agent fix what the scan found at its cause, and scans again, at most 5 rounds, then pauses for a person. It stops when `.exorcist/verdict.json` says `CLEAN`.',
+      'The verdict file is written by the `scan_repo` tool, never by the agent, so the agent cannot declare itself done. The cleaner has no shell and no web access and cannot write `.exorcist`, `.kiro`, `.git`, `.env` files or `definitions`. `exorcist init --kiro` installs both. A small infected project, `fixtures/workflow-demo/`, is the demo target. Recorded runs are listed in `docs/WORKFLOW.md`.',
+    ],
+    files: ['.kiro/workflows/exorcise.workflow.json', 'packages/cli/src/kiro-workflow.ts', 'packages/mcp-server/src/verdict.ts', 'fixtures/workflow-demo/README.md', 'docs/WORKFLOW.md'],
+    evidence: ['`.kiro/specs/m22-workflow/`', '`packages/cli/src/__tests__/m22-workflow.test.ts`'],
+  },
+  {
     id: 'cli',
     title: 'Kiro CLI',
     tool: 'Kiro CLI 3.5.0, headless',
