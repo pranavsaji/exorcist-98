@@ -398,8 +398,9 @@ Open YAML in [`definitions/`](../definitions/), each with severity, the files it
 **Phrase lists (m24-rules).** A definition may name lists of regular-expression fragments under `phrases:` and use
 one in a pattern as `{{name}}`; the loader expands it to `(?:a|b|c)` in list order before the pattern is compiled, and
 LiveUpdate bundles are checked the same way. An unknown, unused or empty list, a list that refers to itself, and a
-reference inside a character class are load errors. EX-037 and EX-076 are written this way, and their expanded
-patterns are byte-identical to the one-line patterns they replace (tested). EX-002, EX-030 and EX-075 are still one
+reference inside a character class are load errors. EX-037 and EX-076 are written this way. Their expanded
+patterns were byte-identical to the one-line patterns they replaced (tested); EX-076 still is, and EX-037 was then
+changed on purpose by m25-precision (its cues and order words are still the same). EX-002, EX-030 and EX-075 are still one
 long pattern each; a test stops any other rule from growing a line over 2,000 characters.
 
 | ID | Threat | Level |
@@ -447,7 +448,7 @@ A scanner reads attacker text all day, so it is built to be attacked:
 
 - Scanned text is never concatenated into instructions; AI prompts fence it with a per-call random nonce, and an AI verdict counts only if its quote is really in the file.
 - The web page inserts quoted text as text, never HTML; the CLI escapes terminal control, bidi and hidden characters in everything it prints.
-- Every regular expression runs under a time limit per file; a rule that runs out of time is reported, never silently clean.
+- Every regular expression runs under a time limit per file (1.5 s for all rules together, then each slow rule alone); a rule that runs out of time is reported, never silently clean. Since m25-precision a rule that runs out of time is first run once more, alone, with four times the limit, and the time-out finding is reported only if that retry runs out of time too: on a heavily loaded machine (load average over 100) ordinary files missed the first limit and showed up as "ran out of time" findings. The retries of one file share one budget of four limits (each retry still gets at least one limit), so a file with crafted patterns costs a bounded time and every pattern that cannot finish is still reported. The read guards of the Real-Time Shield do not retry: their limit is already fitted to the hook's deadline.
 - Agent files are never skipped for size in silence (EX-026).
 - Tar and zip uploads refuse links, `..` paths and control characters in names; nothing is kept after a scan.
 - `exorcist origin` refuses to run git in a repository whose own config could run commands (filters, fsmonitor and similar), and reads only committed history.

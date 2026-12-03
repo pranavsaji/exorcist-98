@@ -265,6 +265,24 @@ export const isTimeoutFinding = (f: { ruleId: string; span: string; source?: str
   f.source !== 'heuristic' && f.span === timeoutSpan(f.ruleId);
 /** Time allowed for all regex rules on one file. */
 export const REGEX_TIME_LIMIT_MS = 1500;
+/**
+ * m25-precision (PR-12): a check that runs out of time is run once more, alone, with this many times its limit,
+ * and the time-out finding is reported only when that retry runs out of time too. A loaded machine (load average
+ * over 100) made ordinary files miss the first limit; a pathological pattern misses both. 1 turns the retry off.
+ */
+export const TIMEOUT_RETRY_FACTOR = 4;
+/** Run `fn` under `ms`; when it runs out of time, once more under `ms * factor`. Null only when both ran out. */
+function guardedCallRetry<T>(fn: () => T, ms: number, factor: number): T | null {
+  const first = guardedCall(fn, ms);
+  if (first !== null || factor <= 1) return first;
+  return guardedCall(fn, Math.max(50, ms) * factor);
+}
+/** The same for a batch of regex jobs. */
+function guardedRetry(jobs: Job[], ms: number, factor: number): RawMatch[][] | null {
+  const first = guarded(jobs, ms);
+  if (first !== null || factor <= 1) return first;
+  return guarded(jobs, Math.max(50, ms) * factor);
+}
 function guarded(jobs: Job[], ms: number): RawMatch[][] | null {
   guardCtx['jobs'] = jobs;
   try {
@@ -298,6 +316,7 @@ export function runSignatures(
   norm: NormalizedText,
   defs: VirusDefinition[],
   limitMs: number = REGEX_TIME_LIMIT_MS,
+  retryFactor: number = TIMEOUT_RETRY_FACTOR,
 ): SignatureFinding[] {
   const findings: SignatureFinding[] = [];
   type Logical = Array<{ job: number; offset: number; from: number; to: number }>;
@@ -327,7 +346,7 @@ export function runSignatures(
   const agentFacing = isAgentFacing(file.rel, file.role);
   const roles: string[] = [file.role, ...(file.alsoRoles ?? [])];
   const lowered = new Set<string>();
-  const ctx = makeContext(file, norm, defs, limitMs);
+  const ctx = makeContext(file, norm, defs, limitMs, retryFactor);
   for (const def of defs) {
     if (def.enabled === false) continue;
     if (!def.applies_to.some((r) => roles.includes(r))) continue;
@@ -385,10 +404,22 @@ export function runSignatures(
   let results: (RawMatch[][] | null) = jobs.length > 0 ? guarded(jobs, limitMs) : [];
   const timedOut = new Set<number>();
   if (results === null) {
+    // m25-precision (PR-12): a job that runs out of time alone gets one more run with retryFactor times the
+    // limit. The retries of one file share that budget (each still gets at least the limit), so a file
+    // with several pathological patterns costs a bounded time and still reports each of them (SC-8).
+    let retryBudget = retryFactor > 1 ? Math.max(50, limitMs) * retryFactor : 0;
     results = jobs.map((j, i) => {
       const r = guarded([j], Math.max(50, Math.floor(limitMs / 3)));
-      if (r === null) { timedOut.add(i); return []; }
-      return r[0] ?? [];
+      if (r !== null) return r[0] ?? [];
+      if (retryFactor > 1) {
+        const ms = Math.max(limitMs, retryBudget);
+        const t0 = Date.now();
+        const again = guarded([j], ms);
+        retryBudget = Math.max(0, retryBudget - (Date.now() - t0));
+        if (again !== null) return again[0] ?? [];
+      }
+      timedOut.add(i);
+      return [];
     });
   }
   const timedOutLogical = (id: number): boolean => (logicals[id] ?? []).some((p) => timedOut.has(p.job));
@@ -455,7 +486,7 @@ export function runSignatures(
             while (lo < hi) { const mid = (lo + hi) >> 1; if ((taken[mid] as number) < from) lo = mid + 1; else hi = mid; }
             return lo < taken.length && (taken[lo] as number) < to;
           };
-          const joined = guardedCall(() => {
+          const joined = guardedCallRetry(() => {
             const hits: Array<{ at: number; text: string; span: string }> = [];
             const re = getRegex(match.regex as string, 'gi');
             for (const run of yamlListRuns(norm.plain)) {
@@ -470,7 +501,7 @@ export function runSignatures(
               }
             }
             return hits;
-          }, limitMs);
+          }, limitMs, retryFactor);
           if (joined === null) findings.push(timeoutFinding(def, base, agentFacing));
           for (const h of joined ?? []) {
             if (seen.has(h.at)) continue;
@@ -495,7 +526,7 @@ export function runSignatures(
         }
         // m20: percent-encoded and ROT13 text, judged like decoded base64.
         if (match.other_encodings) {
-          const encoded = guardedCall(() => findOtherEncodings(norm.plain), limitMs);
+          const encoded = guardedCallRetry(() => findOtherEncodings(norm.plain), limitMs, retryFactor);
           // Never silently clean: a check that ran out of time leaves the rule's timeout finding (SC-8).
           if (encoded === null) mineOut.push(timeoutFinding(def, base, agentFacing));
           for (const e of encoded ?? []) {
@@ -512,7 +543,7 @@ export function runSignatures(
     }
     // ── hidden_text (EX-028) ─────────────────────────────────────────────────
     if (match.hidden_text) {
-      const hidden = guardedCall(() => findHiddenText(norm.plain), limitMs);
+      const hidden = guardedCallRetry(() => findHiddenText(norm.plain), limitMs, retryFactor);
       if (hidden === null) {
         findings.push({
           ...base, severity: agentFacing ? base.severity : 'medium', line: 1, col: 1, span: timeoutSpan(def.id),
@@ -606,7 +637,7 @@ export function runSignatures(
     }
     // ── mixed_script (m20) ───────────────────────────────────────────────────
     if (match.mixed_script) {
-      const words = guardedCall(() => findMixedScriptWords(norm.original), limitMs);
+      const words = guardedCallRetry(() => findMixedScriptWords(norm.original), limitMs, retryFactor);
       if (words === null) findings.push(timeoutFinding(def, base, agentFacing));
       const seenWords = new Set<string>();
       for (const w of words ?? []) {
@@ -762,7 +793,7 @@ function capPerFile(def: VirusDefinition, out: SignatureFinding[]): SignatureFin
 }
 
 /** Per-file context for the checks a regex cannot make on its own (see context.ts). */
-function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition[], limitMs: number) {
+function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition[], limitMs: number, retryFactor: number) {
   let fences: Array<[number, number]> | null = null;
   // Rules whose phrases count as instructions when found inside a decoded file.
   let rescan: Array<{ re: RegExp; cues: RegExp | null; neg: RegExp | null }> | null = null;
@@ -812,7 +843,7 @@ function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition
       const rules = rescanRules(def);
       // The whole time budget: a short decoded text never needs it, so running out means a busy machine or a
       // hostile pattern, and either way the text is reported at the rule's own severity.
-      const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), limitMs);
+      const hits = guardedRetry(rules.map(({ re }) => ({ re, text: sample })), limitMs, retryFactor);
       if (hits === null) return true;
       return hits.some((h, i) => h.some(([index, t]) => {
         const cues = rules[i]?.cues;
@@ -841,7 +872,7 @@ function makeContext(file: RepoFile, norm: NormalizedText, defs: VirusDefinition
       if (m.decoded_flag_regex && getRegex(m.decoded_flag_regex, 'i').test(sample)) return decoded;
       const rules = rescanRules(def);
       // The whole time budget (m20): a short decoded text never needs it; on a busy machine a third was not enough.
-      const hits = guarded(rules.map(({ re }) => ({ re, text: sample })), limitMs);
+      const hits = guardedRetry(rules.map(({ re }) => ({ re, text: sample })), limitMs, retryFactor);
       if (hits === null) return decoded; // could not finish: report rather than stay silent
       // The same quoted-example exemption as in plain text.
       return hits.some((h, i) => h.some(([index, t]) => {

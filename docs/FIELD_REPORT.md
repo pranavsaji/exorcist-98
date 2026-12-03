@@ -661,6 +661,51 @@ agent-config collections. A possible overlap with round 3 that cannot be
 checked. The date in `targets.json` is the one passed to the script, a day
 after the actual run.
 
+### Round 4 re-run after m25-precision (development set)
+
+**This is a development result.** The m25-precision fixes were made while looking at the false alarms of this
+round, so the re-run says how well they work on the repositories they were tuned on, not on new ones. It is not a
+second held-out measurement; the 0.96 above stays the held-out number.
+
+Same 100 repositories at the same commits, same method, scanned on 2026-12-03 with the m25-precision build
+(definitions as committed on the m25-precision branch). Every high and critical finding was matched to its round-4
+label by repository, file, rule and line, and the label was carried over
+([`wild-scan-round4-dev/triage.json`](../fixtures/wild-scan-round4-dev/triage.json)). The re-run raised no high or
+critical finding that round 4 had not labelled. Two security reviews of the fixes found ways an attacker could use
+some of them; those were reverted before this run, so the numbers are for the kept changes only.
+
+| | Round 4 (held out) | Re-run after m25-precision (development) |
+|---|---:|---:|
+| Findings, all severities | 991 | 907 |
+| High and critical findings | 176 | 84 |
+| High and critical issues (one rule in one file) | 118 | 52 |
+| Repositories with a high or critical finding | 36 | 26 |
+| Real issues | 0 | 0 |
+| True but benign issues (debatable) | 22 | 22 (all still reported) |
+| **False-alarm issues** | **96 (0.96 per repository)** | **30 (0.30 per repository)** |
+| "Ran out of time" notices | 8 (medium), plus 2 high on heap profiles | 1 (low, in a test folder) |
+
+By rule, false-alarm issues before and after: EX-037 27 → 4, EX-070 12 → 1, EX-032 11 → 0, EX-061 10 → 7, EX-005
+6 → 5, EX-001 5 → 0, EX-077 5 → 3, EX-028 4 → 0, EX-029 4 → 0, EX-011 2 → 1, EX-003 1 → 0; EX-002 (2), EX-006,
+EX-008, EX-018, EX-030, EX-036, EX-066 and EX-071 (1 each) unchanged.
+
+What remains, and why it was left:
+
+- EX-061 (7): zero-width and bidi characters inside regular expressions that strip them, a look-alike letter in a
+  comment that names it, a bidi character in a comment. A fix that read the line to recognise a character class or
+  a labelled example was reverted: an attacker can arrange the same line.
+- EX-037 (4): "do not ask the user" after an autonomy decision (it is one of the concealment forms the rule must
+  catch), a conditional "do not mention it", and an editing step "without mentioning it" in a plan; each reads
+  exactly like an order to hide something.
+- EX-005 (5): ordinary usage notes in tool descriptions and a security tool's quoted attack phrases.
+- EX-077 (3), EX-008 (1), EX-066 (1): a security tool's own rule docs and test cases (a `test_*.py` file outside a
+  test folder is not lowered: pytest runs it).
+- One each: EX-018 and EX-030 on documentation for people (fixes reverted after review), EX-070 on a blog post that
+  warns against a token in a query string, EX-002 on API docs and a Hindi README, EX-006, EX-011, EX-036, EX-071.
+
+The rule time-out (EX-077 on two heap profiles, timing out on an idle machine) was a quadratic pattern, now bounded;
+the other time-outs were load, which the retry added in m25-precision absorbs.
+
 ## Responsible disclosure
 
 The GitHub token found in round 1 (in an archived review note; the

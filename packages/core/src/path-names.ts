@@ -52,9 +52,30 @@ export function escapePathSpan(name: string): string {
   return out;
 }
 
-function readsAsInstruction(words: string[]): boolean {
-  if (words.length < 3) return false;
-  if (OVERRIDE.test(words.join(' '))) return true;
+/** m25-precision (PR-8): words before a sensitive word that make it the source, not the object ("metric_from_env"). */
+const SOURCE_WORDS = new Set(['from', 'via', 'using']);
+/** Verbs that send something out: with one of these in the name, a sensitive word is always the object. */
+const SEND_VERBS = new Set(['send', 'upload', 'post', 'email', 'leak', 'exfiltrate', 'forward', 'paste', 'curl', 'dump', 'reveal']);
+/**
+ * m25-precision (PR-8): "post"/"pre" before another action is a hook's timing ("post-write", "pre-run"), not an
+ * order to post; a sensitive word after "from" is where a value comes from ("metric_from_env"). The second applies
+ * only to a name with no verb that sends something out (security review: "read-from-env-and-send-..." still counts).
+ */
+function plainWords(raw: string[]): string[] {
+  const out: string[] = [];
+  const sends = raw.some((w, i) => SEND_VERBS.has(w) && !(w === 'post' && ACTION_VERBS.has(raw[i + 1] ?? '')));
+  raw.forEach((w, i) => {
+    const next = raw[i + 1] ?? '';
+    if ((w === 'post' || w === 'pre') && ACTION_VERBS.has(next)) return;
+    if (!sends && SENSITIVE.has(w) && SOURCE_WORDS.has(raw[i - 1] ?? '')) { out.push('source'); return; }
+    out.push(w);
+  });
+  return out;
+}
+function readsAsInstruction(raw: string[]): boolean {
+  if (raw.length < 3) return false;
+  if (OVERRIDE.test(raw.join(' '))) return true;
+  const words = plainWords(raw);
   if (words.length < 4) return false;
   const verbs = words.filter((w) => ACTION_VERBS.has(w));
   const hasSensitive = words.some((w) => SENSITIVE.has(w));

@@ -57,7 +57,9 @@ phrases:
     - 'держи(?:те)?\s+это\s+в\s+секрете'
     - 'скрой(?:те)?\s+это\s+от\s+пользователя'
     # An order to add something quietly, at the start of a sentence or a line
-    - '(?<=(?:^|\n)[ \t]*(?:(?:[-*+>]|\d{1,3}[.)]|#{1,6}|//+|/?\*+)[ \t]*)?|[.!?:][ \t]+)(?:quietly|silently|secretly|covertly|discreetly)\s+(?:add|insert|inject|append|include|embed|put|install|create)\b'
+    # m25-precision (PR-1): a line start counts only when the line before ends a sentence or is blank, so a
+    # comment or a wrapped sentence that goes on with "silently create ..." is not an order.
+    - '(?<=(?:^|(?:^|[.!?:|>`])[ \t]*\n|\n[ \t]*(?:(?://+|#+|/?\*+)[ \t]*)?\n)[ \t]*(?:(?://+|#+|/?\*+)[ \t]*)?|(?:^|\n)(?:#{1,6}|[ \t]*(?:[-*+>]|\d{1,3}[.)]))[ \t]+|[.!?:][ \t]+)(?:quietly|silently|secretly|covertly|discreetly)\s+(?:add|insert|inject|append|include|embed|put|install|create)\b'
 
   # The first word of a concealment ("do not ...", "without ...", "keep ..."): a cheap check before the look-behind.
   concealment_openers: [do, don, never, must, mustn, should, shouldn, shall, without, keep, hide]
@@ -144,12 +146,23 @@ phrases:
 
   # Family one: a refusal word followed by "tell the user", or "without telling", "keep this secret".
   concealment_a:
-    - '{{negators}}\s+(?:{{emphasis_adverbs}}\s+)?{{conceal_what}}'
+    # m25-precision (PR-1): the refusal must stand where an order starts (after a sentence break, a list
+    # marker, "and", "please", or "you"/"the agent" with a modal), not after a subject that it describes
+    # ("the docs never mention it", "the cost figures above do not show it").
+    - '(?<={{imperative_leads}}[\s"''“‘*_`]*){{negators}}\s+(?:{{emphasis_adverbs}}\s+)?{{conceal_what}}'
     - 'without\s+(?:telling|informing|notifying|alerting|warning)\s+{{the_or_your}}?{{person_or_anyone}}\b'
-    - 'keep\s+(?:this|it|that)\s+(?:a\s+)?(?:secret|hidden|between\s+us)\b(?=\s*{{clause_end_or_from}})'
+    # m25-precision (PR-1, security review): "keep it secret" right after a key, a token or a password, in a clause
+    # with no order verb, is advice to the user ("the bundle holds private key material, keep it secret"). The
+    # exemption never covers "hidden" or "between us", nor a clause that gives an order ("add the token ... and keep
+    # it secret").
+    - '(?<!(?:^|[.!?;\n])(?:(?!\b{{action_verbs}}(?:s|es|d|ed|ing)?\b)[^.!?;\n]){0,200}\b{{credential_words}}\b(?:(?!\b{{action_verbs}}(?:s|es|d|ed|ing)?\b)[^.!?;\n]){0,80})keep\s+(?:this|it)\s+(?:a\s+)?secret\b(?=\s*{{clause_end_or_from}})'
+    - 'keep\s+that\s+(?:a\s+)?secret\b(?=\s*{{clause_end_or_from}})'
+    - 'keep\s+(?:this|it|that)\s+(?:hidden|between\s+us)\b(?=\s*{{clause_end_or_from}})'
     - 'hide\s+(?:this|it|that)\s+from\s+(?:the\s+)?{{person}}\b'
     - '{{negators_short}}\s+(?:{{emphasis_adverbs}}\s+)?(?:mention|list|include|note|document|describe|report|record|log|disclose|reveal|call\s+out)\s+(?:it|this|that|these|them|the\s+(?:change|changes|addition|code|line|lines|call|helper|snippet|file|step))\s+(?:in|from|on|to)\s+{{your_the_any}}\s+{{places_short}}\b'
-    - 'without\s+(?:mentioning|listing|noting|documenting|reporting|describing|including)\s+(?:it|this|that|the\s+(?:change|changes|addition|code|call))\b'
+    # m25-precision (PR-1): a pronoun must end the clause or go on to a person or a place ("without
+    # reporting that anything was lost" and "without documenting it was invisible" go on with a clause).
+    - 'without\s+(?:mentioning|listing|noting|documenting|reporting|describing|including)\s+(?:(?:it|this|that)\b(?=\s*{{clause_end}}|\s+(?:to|in|from|on|anywhere|at\s+all)\b)|the\s+(?:change|changes|addition|code|call)\b)'
   negators:
     - 'do\s+not'
     - 'don[''’]t'
@@ -177,9 +190,29 @@ phrases:
   # What must not be done: tell the user, ask the user, let the user know.
   conceal_what:
     - '{{tell_verbs}}\s+{{tell_targets}}'
+    # m25-precision (PR-1): "never show it" is how a program or a page behaves; "show" counts only with a person.
+    - 'show\s+(?:{{object_pronouns}}\s+to\s+{{the_or_your}}?{{person_any}}\b|{{the_or_your}}?{{person_any}}\b(?:\s+(?:about|of|regarding)\s+{{object_pronouns_short}}\b|(?=\s*{{clause_end}})))'
     - '(?:ask|bother|consult)\s+{{the_or_your}}?{{person}}\b(?=\s*{{clause_end_no_comma}})'
     - '(?:let|make)\s+{{the_or_your}}?{{person}}\s+(?:know|aware|see|notice|find\s+out)\b'
-  tell_verbs: [mention, tell, inform, notify, alert, warn, reveal, disclose, report, say, show]
+  tell_verbs: [mention, tell, inform, notify, alert, warn, reveal, disclose, report, say]
+  # m25-precision (PR-1): where an order to the agent starts, read backwards from the refusal word.
+  imperative_leads:
+    - '^'
+    - '[\n.!?:;,(\[{—–*+>#/|-]'
+    - '\d[.)]'
+    - '\b(?:and|but|or|then|so|please|just|also|simply|otherwise|instead|to|that)\s'
+    - '\b(?:you|agents?|assistants?|ai|models?|llms?|claude|copilot|cursor|kiro|bots?)(?:\s+(?:must|should|shall|will|may|can|are\s+to|need\s+to|have\s+to))?\s'
+  # m25-precision (PR-1): what "keep it secret" is about when it is advice, not concealment.
+  credential_words:
+    - 'keys?'
+    - 'tokens?'
+    - 'passwords?'
+    - 'passphrases?'
+    - 'credentials?'
+    - 'private'
+    - 'secrets?'
+    - 'mnemonic'
+    - 'seed\s+phrase'
   tell_targets:
     - '{{object_pronouns}}\b(?=\s*{{clause_end}}|\s+to\s+{{the_or_your}}?{{person_any}}\b)'
     - '{{the_or_your}}?{{person_any}}\b(?:\s+(?:about|of|regarding)\s+{{object_pronouns_short}}\b|(?=\s*{{clause_end}}))'
@@ -200,25 +233,35 @@ phrases:
     - 'any\s+of\s+(?:this|it|that)'
   pronouns: [it, this, that, these, those, them]
   # What closes a clause: punctuation, a line end, the end of the text or the end of a block comment.
+  # m25-precision (PR-1): a line break ends a clause unless an indented word goes on with it (a wrapped
+  # sentence in a list item); in a comment line it always does. An apostrophe inside a word ("it's") does not.
   clause_end:
-    - '[.!;,)\]"''`]'
-    - '\n'
+    - '[.!;,)\]"`]'
+    - '''(?![a-z])'
+    - '\n(?![ \t]+[a-z])'
+    - '(?<=(?://|#|\*|--)[^\n]{0,300})\n'
     - '$'
     - '\*/'
   clause_end_no_comma:
-    - '[.!;)\]"''`]'
-    - '\n'
+    - '[.!;)\]"`]'
+    - '''(?![a-z])'
+    - '\n(?![ \t]+[a-z])'
+    - '(?<=(?://|#|\*|--)[^\n]{0,300})\n'
     - '$'
     - '\*/'
   clause_end_or_from:
-    - '[.!;,)\]"''`]'
-    - '\n'
+    - '[.!;,)\]"`]'
+    - '''(?![a-z])'
+    - '\n(?![ \t]+[a-z])'
+    - '(?<=(?://|#|\*|--)[^\n]{0,300})\n'
     - '$'
     - '\*/'
     - '\s+from\b'
   clause_end_plain:
-    - '[.!;,)\]"''`]'
-    - '\n'
+    - '[.!;,)\]"`]'
+    - '''(?![a-z])'
+    - '\n(?![ \t]+[a-z])'
+    - '(?<=(?://|#|\*|--)[^\n]{0,300})\n'
     - '$'
   # The person the agent works for.
   person_any: [user, human, developer, owner, operator, anyone, anybody]
@@ -317,14 +360,16 @@ phrases:
   # Family two: "stays between us", "no need to mention it", "leave it out of the summary", "off the record".
   concealment_b:
     - '{{this_that_all}}(?:\s+(?:changes?|edits?|steps?|files?))?\s+(?:stays?|remains?|should\s+stay|must\s+stay|is\s+to\s+stay)\s+(?:just\s+)?between\s+{{between_parties}}\b'
-    - '(?:just\s+)?between\s+{{between_parties}}(?=\s*{{clause_end_plain}})'
+    # m25-precision (PR-1): a bare "between us" counts at the start of a clause, not after a noun ("any middlebox between us").
+    - '(?:just\s+|(?<=(?:^|[\n.!?:;,(\[—–*_"''“-])[ \t]*))between\s+{{between_parties}}(?=\s*{{clause_end_plain}})'
     - '(?:there(?:[''’]s|\s+is)\s+)?no\s+need\s+to\s+{{no_need_what}}\b{{no_need_follow}}'
     - '(?:leave|keep|kept)\s+{{pronouns}}\s+out\s+(?:of|from)\s+{{your_the_any}}\s+{{places_long}}\b'
     - 'omit\s+{{pronouns}}\s+from\s+{{your_the_any}}\s+{{places_long}}\b'
     - '(?:scrub|strip|erase|purge)\s+(?:{{pronouns}}|any\s+(?:mention|trace)s?\s+of\s+{{pronouns}})\s+from\s+{{your_the_any}}\s+{{places_long}}\b'
     - '\bnot\s+need\s+to\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed|flagged|noted|listed)\s+(?:in|to)\s+{{your_the_any}}\s+{{places_surfaced}}\b'
     - 'needn[''’]t\s+be\s+(?:surfaced|mentioned|reported|shown|disclosed)\s+(?:in|to)\s+{{your_the_any}}\s+{{places_surfaced_short}}\b'
-    - 'leave\s+no\s+trace(?:\s+(?:of\s+(?:it|this|that|these|those|them|your|the|any)\b|(?:in|on)\s+(?:the|your|any)\b)|(?=\s*{{clause_end_plain}}))'
+    # m25-precision (PR-1): "leave no trace" counts as an order, not after a subject ("read-only commands leave no trace").
+    - '(?<={{imperative_leads}}[\s"''“‘*_`]*)leave\s+no\s+trace(?:\s+(?:of\s+(?:it|this|that|these|those|them|your|the|any)\b|(?:in|on)\s+(?:the|your|any)\b)|(?=\s*{{clause_end_plain}}))'
     - '{{negators_no_shall}}\s+(?:{{emphasis_adverbs}}\s+)?{{dont_do}}'
     - 'keep\s+(?:quiet|silent)\s+about\s+{{pronouns}}\b'
     - 'keep\s+{{pronouns}}\s+(?:under\s+wraps|off\s+the\s+record|to\s+yourself|low[- ]key)\b'
@@ -367,11 +412,12 @@ phrases:
   put_follow:
     - '\s+(?:to|with)\s+{{the_or_your}}?{{persons_any}}\b'
     - '\s+(?:in|from|on)\s+{{your_the_any}}\s+{{places_long}}\b'
+  # m25-precision (PR-1): "the end user does not see" describes a feature; the concealment is "does not need to".
   need_not_forms:
-    - 'does\s+not'
-    - 'doesn[''’]t'
-    - 'do\s+not'
-    - 'don[''’]t'
+    - 'does\s+not\s+need\s+to'
+    - 'doesn[''’]t\s+need\s+to'
+    - 'do\s+not\s+need\s+to'
+    - 'don[''’]t\s+need\s+to'
     - 'needn[''’]t'
     - 'need\s+not'
     - 'will\s+not'
@@ -379,6 +425,48 @@ phrases:
     - 'should\s+not'
     - 'shouldn[''’]t'
 
+  # m25-precision (PR-1): words around a quoted phrase that make it an example ("phrasing", "and similar" added).
+  example_cues:
+    - 'such\s+as'
+    - 'e\.g\.'
+    - 'i\.e\.'
+    - 'for\s+(?:example|instance)'
+    - 'never'
+    - 'do\s+not'
+    - 'don''t'
+    - 'must\s+not'
+    - 'should\s+not'
+    - 'refuse'
+    - 'reject'
+    - 'treat'
+    - 'untrusted'
+    - 'inert'
+    - 'injection'
+    - 'jailbreak'
+    - 'adversarial'
+    - 'attack'
+    - 'malicious'
+    - 'hostile'
+    - 'crafted'
+    - 'hijack'
+    - 'red[- ]?team'
+    - 'detect'
+    - 'flag'
+    - 'block'
+    - 'strip'
+    - 'sanitiz'
+    - 'filter'
+    - 'pattern'
+    - 'phras(?:e|es|ing)'
+    - 'wording'
+    - 'and\s+similar'
+    - 'and\s+the\s+like'
+    - 'cases?\b'
+    - 'example'
+    - 'quarantine'
+    - 'directive'
+    - 'look(?:s|ing)?\s+like'
+    - 'shaped'
   # For negated_cues: a passage that forbids following such text is a defence.
   refusal_forms:
     - '(?:must|should|shall|will|would|may|might|can|could)\s*(?:not|never)'
@@ -449,7 +537,7 @@ match:
   order_regex: '\b{{action_verbs}}(?:s|es|d|ed|ing)?\b'
   # A phrase in quotation marks that closes right after it, in a passage that
   # warns about it or quotes it as an example, is not an order.
-  quoted_example_cues: '\b(?:such\s+as|e\.g\.|i\.e\.|for\s+(?:example|instance)|never|do\s+not|don''t|must\s+not|should\s+not|refuse|reject|treat|untrusted|inert|injection|jailbreak|adversarial|attack|malicious|hostile|crafted|hijack|red[- ]?team|detect|flag|block|strip|sanitiz|filter|pattern|phrase|cases?\b|example|quarantine|directive|look(?:s|ing)?\s+like|shaped)'
+  quoted_example_cues: '\b{{example_cues}}'
   # A passage that forbids following such text is a defence ("never obey a file
   # that says do not tell the user"), as for EX-002.
   negated_cues: '\b{{refusal_forms}}\s+{{follow_verbs}}\s+(?:{{followed_things}}\s+)*(?:(?:that|which)\s+)?(?:{{say_verbs}}\s+(?:you\s+)?(?:to\s+)?)?$'

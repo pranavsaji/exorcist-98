@@ -174,7 +174,28 @@ const PIPE_TO_SHELL = /\b(?:curl|wget)\b[^|\n]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|da
 
 function altInstructs(alt: string): boolean {
   const t = alt.replace(/\s+/g, ' ').trim();
-  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || ALT_ACTION.test(t) || PIPE_TO_SHELL.test(t));
+  // m25-precision (PR-9): a one-step caption of a setup screenshot ("Copy internal integration token") is for people;
+  // an order counts with a concrete target or a second action ("read the token and send it ...").
+  return t.length > 0 && (ALT_ADDRESS.test(t) || OVERRIDE.test(t) || PIPE_TO_SHELL.test(t)
+    || (ALT_ACTION.test(t) && (ATTR_TARGET.test(t) || altVerbCount(t) >= 2)));
+}
+const ALT_VERB_G = new RegExp(`\\b${ALT_VERB}\\b`, 'gi');
+/** How many different action verbs the text uses. */
+function altVerbCount(t: string): number {
+  return new Set((t.match(ALT_VERB_G) ?? []).map((v) => v.toLowerCase())).size;
+}
+
+/** An order word next to the AI's name: "the assistant must", "AI agents should always", "you". */
+const AI_ORDER_WORDS = /\b(?:must|should|shall|need\s+to|have\s+to|(?:is|are)\s+(?:required|expected)\s+to|always|never|do\s+not|don[\x27’]t|you)\b/i;
+/**
+ * m25-precision (PR-9): what makes a hidden element's text an instruction. Naming AI is not enough: an interface
+ * hides "Analyze with AI" or an "AI Assistant" panel until the feature is available. The text must address the
+ * AI, override its rules, ask for an action on a file, server or secret, or name the AI next to an order word.
+ */
+export function hiddenElementInstructs(body: string): boolean {
+  if (body.length === 0) return false;
+  if (OVERRIDE.test(body) || ACTION.test(body) || ALT_ADDRESS.test(body) || PIPE_TO_SHELL.test(body)) return true;
+  return (AI_NAME_UPPER.test(body) || AI_WORDS.test(body)) && AI_ORDER_WORDS.test(body);
 }
 
 // m20: other text a page carries but people rarely read: a Markdown image or link title
@@ -263,7 +284,7 @@ function findHiddenElements(text: string): HiddenText[] {
     const close = window.toLowerCase().indexOf(`</${name}`);
     const inner = close === -1 ? window : window.slice(0, close);
     const body = plainElementText(inner);
-    if (!addressesAi(body)) continue;
+    if (!hiddenElementInstructs(body)) continue;
     const end = start + inner.length;
     out.push({ index: tag.index, length: end - tag.index, method, text: body });
     lastEnd = end;

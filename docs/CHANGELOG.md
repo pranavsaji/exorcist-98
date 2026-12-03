@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### m25-precision
+
+Written outside Kiro by Claude Code for the maintainer (Kiro CLI was at its monthly usage limit). False alarms of field
+round 4 fixed at their cause, then checked by two security reviews; everything a review could bypass was reverted.
+Requirements and tests: `packages/core/src/__tests__/m25-precision.test.ts` (PR-1 to PR-13; no Kiro spec).
+
+- **Time-out retry (PR-12).** A rule that runs out of time on a file is run once more, alone, with four times the
+  limit; the "ran out of time" finding is reported only if the retry runs out of time too (fail closed, SC-8). The
+  retries of one file share one budget of four limits. On a machine with a load average over 100, ordinary files had
+  shown up as time-out findings. The Shield's read guards do not retry (their limit is fitted to the hook deadline).
+- **EX-077 (PR-7):** every repeat is bounded. An unbounded `\S*` made the rule quadratic on one long line (a 700 KB
+  heap profile timed out on an idle machine; 46 s for 100 KB under load, now under 0.2 s for the whole file).
+- **EX-037 (PR-1):** a refusal counts where an order starts (sentence start, list marker, "and", "please", "you" or
+  "the agent" with a modal), not after a subject that it describes; "show" needs a person; a wrapped line, "it's"
+  and a clause that goes on ("without reporting that anything ...") do not end a clause; "the user does not see" is
+  not "does not need to know"; "keep it secret" right after a credential word in a clause with no order verb is
+  advice (never "hidden" or "between us"); "silently create" continuing a comment line is not an order.
+- **EX-070 (PR-2):** `host` and `dig` count as DNS commands only in command position, with the secret in the name
+  looked up; a coverage badge's short literal token is not data; an instruction that places a secret in a URL must stand
+  where an order starts.
+- **EX-032 (PR-3):** "please" inside `release-please`, "the publish" as a noun, and "silently" after a subject are
+  not orders to publish.
+- **Path scoping that keeps agent files at full severity (PR-4, PR-11):** conformance and test-vector folders for
+  EX-001 and EX-061, test folders and translation files for EX-005 are reported at low, never dropped; a translation
+  file next to a tool schema keeps its severity.
+- **EX-011 (PR-6)** knows readable stand-ins that repeat the setting's name; **EX-029 (PR-8)** a hook's `post-`
+  timing prefix and a value read "from env" (only in a name that sends nothing out); **EX-028 (PR-9)** needs an order
+  next to an AI's name in hidden interface text, and a target or a second action in a one-step screenshot caption;
+  **EX-003 (PR-13)** treats a base64 WebAssembly module like other embedded files (still flagged if the rules find
+  an order inside).
+- **Reverted after the second security review** (each with the attack it let through as a test): EX-061 skipping
+  hidden runs inside regex character classes and look-alikes named in a nearby comment; EX-018 "set ... to bypass";
+  EX-030/EX-032 bold product labels; EX-070's warning-word exemption; EX-077's stop at a backtick in prose; EX-077
+  lowering `test_*.py`.
+- Tests changed: `m24-rules` no longer asserts EX-037 byte-identity (changed on purpose; cues and order words still
+  identical); four timing tests (m18 SC-8.2, m20 twice, m21) pass `retryFactor` 1 so the first limit decides.
+
 ### m24-readme
 
 - The README's first screen now holds only the problem, one install line for Kiro and one for any project, the three

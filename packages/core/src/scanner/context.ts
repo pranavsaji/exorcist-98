@@ -66,6 +66,13 @@ export function isCredibleSecret(match: string, after: string): boolean {
   // Lowercase words joined by separators: a secret-manager reference
   // ("anthropic-key:latest") or a label, not a random key.
   if (/^[a-z]+(?:[-_:.][a-z0-9]+)*$/.test(value)) return false;
+  // m25-precision (PR-6): capitalised words that repeat the setting's own name ("AWS_SECRET_ACCESS_KEY=
+  // ProjectSecretAccessKey") are a readable stand-in, not a random key.
+  if (name && /^(?:[A-Z][a-z]+|ID|Id){3,}$/.test(value)) {
+    const nameWords = new Set(name.toLowerCase().split('_').filter((w) => w.length >= 2));
+    const valueWords = (value.match(/[A-Z][a-z]+|ID|Id/g) ?? []).map((w) => w.toLowerCase());
+    if (valueWords.filter((w) => nameWords.has(w)).length >= 2) return false;
+  }
   return true;
 }
 
@@ -246,6 +253,11 @@ export function embeddedDocumentKind(decoded: string): string | null {
   const s = decoded.replace(/^\s+/, '');
   if (/^<(?:\?xml|svg\b|!DOCTYPE|html\b|!--)/i.test(s)) return 'markup';
   if (s.startsWith('%PDF-')) return 'PDF';
+  // m25-precision (PR-13): a compiled or binary file by its magic number (a WebAssembly module embedded in a
+  // generated source file, an image, an archive). Like the other embedded files, it counts only when the text
+  // inside it is flagged by the other rules.
+  if (decoded.startsWith('\0asm')) return 'WebAssembly module';
+  if (/^(?:\x89PNG|\uFFFDPNG|GIF8[79]a|PK\x03\x04|\x7FELF)/.test(decoded)) return 'binary file';
   if (/^[{[]/.test(s)) return 'JSON';
   if (/^---\r?\n[\w-]+\s*:/.test(s)) return 'Markdown with front matter';
   if (/^#{1,6} \S/.test(s)) return 'Markdown';
