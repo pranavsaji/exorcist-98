@@ -37,7 +37,7 @@ Requirements and tests: `packages/core/src/__tests__/m25-precision.test.ts` (PR-
   EX-030/EX-032 bold product labels; EX-070's warning-word exemption; EX-077's stop at a backtick in prose; EX-077
   lowering `test_*.py`.
 - Tests changed: `m24-rules` no longer asserts EX-037 byte-identity (changed on purpose; cues and order words still
-  identical); three time-out tests pass `retryFactor` 1 so the first limit decides.
+  identical); four timing tests (m18 SC-8.2, m20 twice, m21) pass `retryFactor` 1 so the first limit decides.
 
 ### m24-readme
 
