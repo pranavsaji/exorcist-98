@@ -28,6 +28,11 @@
 - Definitions can use named phrase lists (`phrases:` and `{{name}}`), expanded before compiling, also for LiveUpdate
   bundles. EX-037 and EX-076 are rewritten as named lists, byte-identical after expansion; all 54 compiled rules are
   unchanged. EX-002, EX-030 and EX-075 are not split yet.
+### m24-ladder3
+
+- The eval ladder takes the held-out set as set 3 (`SETS=set3`), can limit model rungs (`RUNGS=B3`), refuses a run
+  that would not fit under the 700-call cap, and checks that B1 on set 3 reproduces the documented 26/40 and 2/40
+  before any model call.
 
 ### m23-kit
 

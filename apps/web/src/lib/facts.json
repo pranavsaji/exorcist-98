@@ -8,16 +8,16 @@
   "browserAxeViolationTypes": 0,
   "propertyTests": 232,
   "definitions": 54,
-  "specs": 48,
+  "specs": 49,
   "kiroIdeSpecs": 16,
-  "kiroCliSpecs": 22,
-  "kiroSpecs": 38,
+  "kiroCliSpecs": 23,
+  "kiroSpecs": 39,
   "steering": 11,
   "hooks": 12,
   "agents": 6,
   "shallLines": 298,
-  "tasksDone": 562,
-  "tasksTotal": 621,
+  "tasksDone": 564,
+  "tasksTotal": 637,
   "kiroSessions": 27,
   "kiroCredits": 1540.57,
   "kiroToolCalls": 3766,
@@ -44,6 +44,6 @@
   "linesOfCode": {
     "code": 53000,
     "tests": 43000,
-    "total": 95000
+    "total": 96000
   }
 }
