@@ -40,6 +40,11 @@ inputs:
   lock-config:
     description: MCP config for lock-check, relative to the workspace (default .kiro/settings/mcp.json).
     default: ""
+  version:
+    description: >-
+      Version of the published @exorcist-98/cli to run, as an exact version (for example 1.2.3).
+      The default is the CLI version released with this action.
+    default: "0.3.12"
 
 outputs:
   sarif-file:
@@ -53,21 +58,35 @@ runs:
       with:
         node-version: "22"
 
-    # pnpm is installed from the action's own package.json ("packageManager"), so
-    # the version is the one this repo is tested with, wherever the action runs.
-    - name: Build Exorcist 98
+    # m24 (QA-2): the published, provenance-signed CLI from npm at one exact
+    # version (input "version"). Nothing is installed into the workspace and
+    # nothing is built. npx runs from an empty folder outside the workspace, so a
+    # node_modules folder in the scanned repository cannot stand in for the CLI.
+    - name: Get Exorcist 98
+      id: cli
       shell: bash
-      working-directory: ${{ github.action_path }}
+      env:
+        CLI_VERSION: ${{ inputs.version }}
       run: |
-        npm install --global --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
-        pnpm install --frozen-lockfile --filter "@exorcist-98/cli..."
-        pnpm --filter @exorcist-98/cli build
+        if ! [[ "$CLI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error title=Exorcist 98::version must be an exact version such as 1.2.3 (got '$CLI_VERSION')."
+          exit 2
+        fi
+        dir="$RUNNER_TEMP/exorcist-npx"
+        mkdir -p "$dir"
+        printf '{"private":true}\n' > "$dir/package.json"
+        cli="$(cd "$dir" && npx -y -p "@exorcist-98/cli@$CLI_VERSION" -c 'command -v exorcist')"
+        if [ -z "$cli" ] || [ ! -e "$cli" ]; then
+          echo "::error title=Exorcist 98::could not get @exorcist-98/cli@$CLI_VERSION from npm."
+          exit 2
+        fi
+        echo "path=$cli" >> "$GITHUB_OUTPUT"
 
     - name: Scan
       id: report
       shell: bash
       env:
-        EXORCIST_CLI: ${{ github.action_path }}/packages/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         SCAN_PATH: ${{ inputs.path }}
         SCAN_IGNORE: ${{ inputs.ignore }}
         BASELINE: ${{ inputs.baseline }}
@@ -118,7 +137,7 @@ runs:
       if: ${{ inputs.lock-check != 'false' && inputs.lock-check != '' }}
       shell: bash
       env:
-        EXORCIST_CLI: ${{ github.action_path }}/packages/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         LOCK_CONFIG: ${{ inputs.lock-config }}
         LOCK_MODE: ${{ inputs.lock-check }}
         EVENT_NAME: ${{ github.event_name }}
@@ -210,7 +229,7 @@ runs:
     - name: Fail on findings
       shell: bash
       env:
-        EXORCIST_CLI: ${{ github.action_path }}/packages/cli/dist/index.mjs
+        EXORCIST_CLI: ${{ steps.cli.outputs.path }}
         SCAN_PATH: ${{ inputs.path }}
         SCAN_IGNORE: ${{ inputs.ignore }}
         BASELINE: ${{ inputs.baseline }}

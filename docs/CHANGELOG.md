@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### m24-quality
+
+- The web rate limiter chooses the client-address header by platform: `x-vercel-forwarded-for` then `x-real-ip` on
+  Vercel, `fly-client-ip` on Fly, or `EXORCIST_CLIENT_IP_HEADER`; on an unknown platform every request shares one
+  bucket. A header a client can send on that platform never picks the bucket.
+- The GitHub Action runs the published, provenance-signed `@exorcist-98/cli` at one exact version (input `version`,
+  default the CLI version released with the action) from an empty folder outside the workspace. It no longer installs
+  or builds anything at run time.
+
 ### m23-kit
 
 - `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.

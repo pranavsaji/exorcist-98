@@ -45,9 +45,10 @@ The `Dockerfile` runs the same build as option 1 and starts the server as the
 Link the repository root with `vercel link`, then set the root directory to
 `apps/web` (`vercel project update exorcist-98 --root-directory apps/web
 --framework nextjs --node-version 22.x`). Keep the default install and build
-commands (pnpm is detected from `packageManager`). Set
-`EXORCIST_CLIENT_IP_HEADER=x-real-ip` so the rate limiter can tell visitors
-apart.
+commands (pnpm is detected from `packageManager`). The rate limiter tells
+visitors apart by `x-vercel-forwarded-for`, which Vercel sets, then
+`x-real-ip`; it knows it runs on Vercel from the `VERCEL` variable Vercel
+sets, so no setting is needed (m24-quality, QA-1).
 The tracing includes in `apps/web/next.config.mjs` should bring
 `definitions/` and the Haunted Repo along. GitHub scans write to the
 function's temporary disk, which serverless hosts allow.
@@ -58,7 +59,7 @@ function's temporary disk, which serverless hosts allow.
 |----------|--------|---------|
 | `PORT`, `HOSTNAME` | Optional | Where the server listens. |
 | `EXORCIST_ROOT` | Optional | Folder that contains `definitions/` and `fixtures/haunted-repo/`, if they are not next to the server. |
-| `EXORCIST_CLIENT_IP_HEADER` | Recommended | The header your host's proxy sets to the visitor's address, used by the rate limiter: `x-real-ip` on Vercel, `fly-client-ip` on Fly (the default). Without it every visitor shares one bucket. |
+| `EXORCIST_CLIENT_IP_HEADER` | Only off Vercel and Fly | The header your host's proxy sets to the visitor's address, used by the rate limiter. Without it the header is chosen by platform: `x-vercel-forwarded-for` then `x-real-ip` on Vercel (`VERCEL` set), `fly-client-ip` on Fly (`FLY_APP_NAME` set). On any other host, and with none of those set, every visitor shares one bucket, so a header a visitor sends never picks the bucket. |
 
 ## Before going public
 

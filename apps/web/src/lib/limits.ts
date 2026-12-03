@@ -8,9 +8,11 @@
  * - **At once:** a cap on scans running at the same time, so a burst cannot
  *   fill the disk or the CPU.
  *
- * The client address comes only from a header the host's proxy sets
- * (`EXORCIST_CLIENT_IP_HEADER`, default `fly-client-ip`). If that header is
- * missing, every request shares one bucket: stricter, never looser.
+ * The client address comes only from a header the host's proxy sets, chosen by
+ * platform (m24 QA-1): `x-vercel-forwarded-for` then `x-real-ip` on Vercel,
+ * `fly-client-ip` on Fly, or the header named in `EXORCIST_CLIENT_IP_HEADER`.
+ * With no known platform, or no such header, every request shares one bucket:
+ * stricter, never looser.
  *
  * m18-web (WB-2): an IPv6 visitor is keyed by its /64 and an IPv4-mapped
  * address by its IPv4 address. A full table drops only recovered buckets (each
@@ -175,11 +177,25 @@ export function normalizeClient(raw: string): string | null {
   return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
 }
 
-/** The client address, from the one header the hosting proxy sets. */
+/**
+ * The headers to read the client address from, by platform (m24 QA-1). A header is trusted only on the platform
+ * whose proxy sets it: on another platform any client could send it and pick its own bucket.
+ */
+export function clientHeaders(env: Record<string, string | undefined>): string[] {
+  const override = env['EXORCIST_CLIENT_IP_HEADER'];
+  if (override) return [override.toLowerCase()];
+  if (env['VERCEL']) return ['x-vercel-forwarded-for', 'x-real-ip'];
+  if (env['FLY_APP_NAME']) return ['fly-client-ip'];
+  return []; // unknown platform: fail closed
+}
+
+/** The client address, from a header the hosting proxy sets. `shared` when there is none (one bucket for everyone). */
 export function clientKey(headers: Headers, env: Record<string, string | undefined> = process.env): string {
-  const name = (env['EXORCIST_CLIENT_IP_HEADER'] ?? 'fly-client-ip').toLowerCase();
-  const raw = headers.get(name)?.split(',')[0]?.trim() ?? '';
-  return normalizeClient(raw) ?? 'shared';
+  for (const name of clientHeaders(env)) {
+    const key = normalizeClient(headers.get(name)?.split(',')[0]?.trim() ?? '');
+    if (key !== null) return key;
+  }
+  return 'shared';
 }
 
 /** One limiter per server process. */

@@ -36,9 +36,10 @@ describe('W-003 scan limits', () => {
     }));
   });
   it('reads the client address only from the proxy header, and shares one bucket without it', () => {
-    expect(clientKey(new Headers({ 'fly-client-ip': '203.0.113.7' }), {})).toBe('203.0.113.7');
-    expect(clientKey(new Headers({ 'x-forwarded-for': '203.0.113.7' }), {})).toBe('shared');
-    expect(clientKey(new Headers({ 'fly-client-ip': '<script>' }), {})).toBe('shared');
+    const fly = { FLY_APP_NAME: 'x' };
+    expect(clientKey(new Headers({ 'fly-client-ip': '203.0.113.7' }), fly)).toBe('203.0.113.7');
+    expect(clientKey(new Headers({ 'x-forwarded-for': '203.0.113.7' }), fly)).toBe('shared');
+    expect(clientKey(new Headers({ 'fly-client-ip': '<script>' }), fly)).toBe('shared');
     expect(clientKey(new Headers({ 'x-real-ip': '2001:db8::1' }), { EXORCIST_CLIENT_IP_HEADER: 'X-Real-IP' })).toBe('2001:db8:0:0::/64'); // WB-2: keyed by its /64
   });
 });
