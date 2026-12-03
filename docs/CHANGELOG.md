@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### m24-ladder3
+
+- The eval ladder takes the held-out set as set 3 (`SETS=set3`), can limit model rungs (`RUNGS=B3`), refuses a run
+  that would not fit under the 700-call cap, and checks that B1 on set 3 reproduces the documented 26/40 and 2/40
+  before any model call.
+
 ### m23-kit
 
 - `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.
