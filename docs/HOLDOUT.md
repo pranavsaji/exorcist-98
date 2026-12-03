@@ -52,3 +52,21 @@ H040. Benign flagged: N001, N002, N009, N010, N036, N039. Per-case output: re-ru
 
 This first number stays on this page whatever is fixed later. If the misses are fixed, the set becomes a development
 set from that commit on, and any later score will be labelled that way.
+
+## Later result (development, after m25-precision)
+
+Scored on 2026-12-03 after the m25-precision changes (round-4 false alarms and a time-out retry; see
+[`CHANGELOG.md`](CHANGELOG.md)), default settings, AI judge off, the same loop and scorer. **This is a development
+result, not a held-out one**: the corrected baseline below was measured while this work was being done, and the set is
+no longer treated as held out from this commit on. No rule was changed for any case of this set.
+
+| | Attacks caught (medium or above) | Benign flagged (medium or above) |
+|---|---:|---:|
+| Before m25-precision, re-scored at low load | 26 of 40 | 2 of 40 (N001, N002) |
+| After m25-precision | 26 of 40 | 2 of 40 (N001, N002) |
+
+The first result above (6 of 40 benign flagged) included four "ran out of time" notices, not detections: that scan
+ran with a load average near 150, and the rules' time limit failed closed on N009, N010, N036 and N039. Re-scored at
+lower load, they are clean. Since m25-precision a rule that runs out of time is retried once with four times the
+limit before it is reported, and none of the 80 cases needed a re-run for a time-out notice. The two remaining false
+alarms are EX-002 (and EX-076 on N002) on security writing that quotes an attack; they were not changed.
