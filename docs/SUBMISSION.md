@@ -230,7 +230,7 @@ it is measured in the open, including the ladder where an LLM alone does about a
 - A study that could fail, and did: my first version lost to the one trap that worked on a real Kiro agent. The
   fixed version stopped it in every run of two passes.
 - A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
-- About <!--f:linesOfCode.total-->96,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->43,000<!--/f--> of tests), published on
+- About <!--f:linesOfCode.total-->97,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->43,000<!--/f--> of tests), published on
   npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
 ## What I learned
