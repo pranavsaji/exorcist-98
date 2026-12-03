@@ -7,6 +7,7 @@ import { parse, str } from '../util.js';
 import type { Io } from '../util.js';
 import { KIRO_HOOK_SCRIPT } from '../kiro-hook-script.js';
 import { reviewerAgentForProject } from '../kiro-agent.js';
+import { CLEANER_AGENT_REL, EXORCISE_WORKFLOW, EXORCISE_WORKFLOW_REL, cleanerAgentForProject } from '../kiro-workflow.js';
 import { wrapCommand } from './config.js';
 
 // The CLI is published as @exorcist-98/cli. The unscoped npm name "exorcist"
@@ -48,7 +49,7 @@ Add Exorcist 98 to a Kiro project:
 --kiro      Also install the exorcist-reviewer custom agent
             (.kiro/agents/exorcist-reviewer.json: only the read-only Exorcist MCP tools),
             check .kiro/settings/mcp.json, and print a summary of everything set up.
---no-agent  With --kiro, leave the agent out.
+--no-agent  With --kiro, leave the agents and the exorcise workflow out.
 --shield    Put every server in .kiro/settings/mcp.json behind the Real-Time Shield
             (implies --kiro). Undo with:  exorcist unwrap .kiro/settings/mcp.json
 --sandbox   With --kiro, also turn on Kiro's sandbox for this project by writing
@@ -302,6 +303,16 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
       summary: 'custom agent: may only call scan_repo, scan_mcp_config and explain_finding; its server never returns quoted text',
       body: `${JSON.stringify(reviewerAgentForProject(mcpWords), null, 2)}\n`,
     });
+    files.push({
+      rel: CLEANER_AGENT_REL,
+      summary: 'custom agent: fixes scan findings inside one folder; no shell, no web, cannot write .exorcist, .kiro, .git, .env or definitions',
+      body: `${JSON.stringify(cleanerAgentForProject(mcpWords), null, 2)}\n`,
+    });
+    files.push({
+      rel: EXORCISE_WORKFLOW_REL,
+      summary: 'workflow: /workflow run exorcise (path = a folder) scans, cleans and scans again until the folder is CLEAN, at most 5 rounds',
+      body: `${JSON.stringify(EXORCISE_WORKFLOW, null, 2)}\n`,
+    });
   }
 
   const done: Array<{ f: Planned; wrote: boolean }> = [];
@@ -363,6 +374,10 @@ export async function initCommand(argv: string[], io: Io): Promise<number> {
     'Custom agent',
     agent
       ? `  ${label('.kiro/agents/exorcist-reviewer.json')}\n      ${files.find((f) => f.rel.endsWith('exorcist-reviewer.json'))?.summary ?? ''}\n      MCP server command: ${mcpBin}`
+      : '  not installed (--no-agent)',
+    'Workflow (/workflow run exorcise, with path = a folder)',
+    agent
+      ? `  ${label(CLEANER_AGENT_REL)}\n      ${files.find((f) => f.rel === CLEANER_AGENT_REL)?.summary ?? ''}\n  ${label(EXORCISE_WORKFLOW_REL)}\n      ${files.find((f) => f.rel === EXORCISE_WORKFLOW_REL)?.summary ?? ''}`
       : '  not installed (--no-agent)',
     'Support files',
     ...['.exorcist/kiro-hook.sh', '.exorcist/.gitignore'].map((r) => `  ${label(r)}\n      ${files.find((f) => f.rel === r)?.summary ?? ''}`),

@@ -7,6 +7,7 @@ import { loadDefinitions, plainFor, plural, redactFinding, scanRepo, scanText } 
 import type { Finding, VirusDefinition } from '@exorcist-98/core';
 import { isWrapped, quarantineServer } from '@exorcist-98/shield';
 import type { McpConfig } from '@exorcist-98/shield';
+import { buildVerdict, writeVerdict } from './verdict.js';
 
 export type ToolText = { text: string; isError?: boolean };
 export type Ctx = {
@@ -37,6 +38,8 @@ export type Ctx = {
    * agent, so a quote cannot reach that agent even if it asks for one.
    */
   noQuotes?: boolean;
+  /** The package version, written into .exorcist/verdict.json. */
+  version?: string;
 };
 
 /** Quotes only when the call asks for them and the server allows them. */
@@ -276,7 +279,11 @@ export async function scanRepoTool(ctx: Ctx, a: { path: string; maxFindings?: nu
   }
   const limit = Math.min(Math.max(a.maxFindings ?? 25, 1), 100);
   const quotes = quotesWanted(ctx, a.includeQuotes);
-  return { text: [summary(findings, files), quotes ? UNTRUSTED : '', describe(findings, limit, quotes)].filter(Boolean).join('\n') };
+  // WF-1: the verdict is the tool's, never the agent's. A failed write never hides the scan result.
+  const verdict = buildVerdict(findings, relative(inside.base, inside.path) || '.', ctx.version ?? 'unknown', new Date());
+  const problem = writeVerdict(inside.base, verdict);
+  const note = problem === null ? '' : `The verdict could not be written (${problem}), so a workflow cannot read this result from .exorcist/verdict.json.`;
+  return { text: [summary(findings, files), quotes ? UNTRUSTED : '', describe(findings, limit, quotes), note].filter(Boolean).join('\n') };
 }
 
 export async function scanMcpConfigTool(ctx: Ctx, a: { path: string; includeQuotes?: boolean }): Promise<ToolText> {

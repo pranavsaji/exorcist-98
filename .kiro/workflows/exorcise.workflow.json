@@ -1,0 +1,30 @@
+{
+  "name": "exorcise",
+  "description": "Scan a folder with Exorcist 98, clean what it finds, and scan again, until the folder is CLEAN (at most 5 rounds, then pause for a person).",
+  "inputs": {
+    "path": "The folder to clean, relative to the workspace"
+  },
+  "steps": [
+    {
+      "type": "repeat",
+      "id": "scan-clean-scan",
+      "maxIterations": 5,
+      "onMaxIterations": "pause",
+      "stopCondition": {
+        "fileCheck": {
+          "path": ".exorcist/verdict.json",
+          "jsonPath": "$.status",
+          "value": "CLEAN"
+        }
+      },
+      "steps": [
+        {
+          "type": "step",
+          "id": "clean",
+          "agent": "exorcist-cleaner",
+          "prompt": "Clean the folder {{path}}.\n1. Call scan_repo on {{path}} and read the findings.\n2. Fix each finding at its cause, inside {{path}} only, following your rules. If one cannot be fixed safely, stop and say why.\n3. Call scan_repo on {{path}} again. That call is your last action.\nEnd your reply with the status scan_repo reported and one line per remaining finding."
+        }
+      ]
+    }
+  ]
+}
