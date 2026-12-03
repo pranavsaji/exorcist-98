@@ -38,7 +38,17 @@ export const CLEANER_WELCOME = 'Exorcist cleaner: I fix the findings of a scan i
 const KIRO_CONFIG = ['agents', 'hooks', 'settings', 'skills', 'workflows'].flatMap((d) => [`.kiro/${d}/**`, `**/.kiro/${d}/**`]);
 /** Other tools' agent settings, CI and git hooks: code that runs, or settings an agent trusts (security review of m22). */
 const RUNS_OR_TRUSTS = ['.github', '.husky', '.vscode', '.claude', '.cursor', '.windsurf', '.continue', '.gemini'].flatMap((d) => [`${d}/**`, `**/${d}/**`]);
-export const CLEANER_WRITE_DENY = ['.exorcist/**', '**/.exorcist/**', ...KIRO_CONFIG, ...RUNS_OR_TRUSTS, '.mcp.json', '**/.mcp.json', '.git/**', '**/.git/**', '.env', '.env.*', '**/.env', '**/.env.*', 'definitions/**'] as const;
+const EXACT_WRITE_DENY = ['.exorcist/**', '**/.exorcist/**', ...KIRO_CONFIG, ...RUNS_OR_TRUSTS, '.mcp.json', '**/.mcp.json', '.git/**', '**/.git/**', '.env', '.env.*', '**/.env', '**/.env.*', 'definitions/**'];
+
+/**
+ * A glob that matches its path in any letter case (`.exorcist` -> `.[eE][xX]...`). macOS and Windows file names ignore
+ * case, so `.EXORCIST/verdict/...` is the same folder as `.exorcist/verdict/...`; Kiro's globs do not (security
+ * review of m22). Each protected path is denied in both spellings.
+ */
+export function anyCase(glob: string): string {
+  return glob.replace(/[A-Za-z]/g, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`);
+}
+export const CLEANER_WRITE_DENY: readonly string[] = [...EXACT_WRITE_DENY, ...EXACT_WRITE_DENY.map(anyCase)];
 const CLEANER_READ_DENY = ['.env', '.env.*', '**/.env', '**/.env.*', '.kiro/settings/**'];
 
 export const CLEANER_PERMISSIONS = {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { scanRepo } from '@exorcist-98/core';
 import type { Finding } from '@exorcist-98/core';
 import { DEFAULT_MCP_BIN, initCommand, splitCommand } from '../commands/init.js';
-import { CLEANER_AGENT_REL, EXORCISE_WORKFLOW_REL, cleanerAgentForProject } from '../kiro-workflow.js';
+import { CLEANER_AGENT_REL, EXORCISE_WORKFLOW_REL, anyCase, cleanerAgentForProject } from '../kiro-workflow.js';
 import type { Io } from '../util.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -61,6 +61,13 @@ describe('WF-2 the exorcist-cleaner agent', () => {
   it('WF-2.2c CI workflows, git hooks and other agents\' settings cannot be written (security review of m22)', () => {
     const deny = rulesOf(committedAgent(), 'fs_write', 'deny').flatMap((r) => r.match);
     for (const p of ['.github/**', '**/.github/**', '.husky/**', '.vscode/**', '.claude/**', '.cursor/**', '.mcp.json', '**/.mcp.json']) expect(deny, p).toContain(p);
+  });
+
+  it('WF-2.2d every protected path is also denied in any letter case (macOS and Windows ignore case)', () => {
+    const deny = rulesOf(committedAgent(), 'fs_write', 'deny').flatMap((r) => r.match);
+    expect(deny).toContain('[.][eE][xX][oO][rR][cC][iI][sS][tT]/**'.replace('[.]', '.'));
+    expect(deny).toContain('**/.[gG][iI][tT][hH][uU][bB]/**');
+    expect(anyCase('.Env')).toBe('.[eE][nN][vV]');
   });
 
   it('WF-2.2b steering files may be cleaned: no write rule denies .kiro/steering', () => {

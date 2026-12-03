@@ -6,7 +6,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildVerdict, folderVerdictRel } from '../verdict.js';
+import { buildVerdict, clearAllFolderVerdicts, folderVerdictRel } from '../verdict.js';
 import { scanRepoTool } from '../tools.js';
 import type { Ctx } from '../tools.js';
 
@@ -179,3 +179,27 @@ describe('WF-1 per-folder verdicts (security review of m22)', () => {
     expect(existsSync(join(elsewhere, 'verdict.json'))).toBe(false);
   });
 });
+
+describe('WF-1 no stale verdicts (security review of m22)', () => {
+  it('WF-1.10 clearAllFolderVerdicts removes every folder verdict, keeps the last-scan file, and follows no symlink', async () => {
+    const d = tmp();
+    writeFileSync(join(d, 'package.json'), '{ "name": "p", "version": "1.0.0" }\n');
+    mkdirSync(join(d, 'app'));
+    writeFileSync(join(d, 'app', 'README.md'), '# fine\n');
+    await scanRepoTool(ctxFor(d), { path: 'app' });
+    expect(existsSync(join(d, folderVerdictRel('app')))).toBe(true);
+    clearAllFolderVerdicts(d);
+    expect(existsSync(join(d, '.exorcist/verdict'))).toBe(false);
+    expect(existsSync(join(d, '.exorcist/verdict.json'))).toBe(true);
+    const elsewhere = tmp();
+    writeFileSync(join(elsewhere, 'keep'), 'keep');
+    symlinkSync(elsewhere, join(d, '.exorcist', 'verdict'));
+    clearAllFolderVerdicts(d);
+    expect(readFileSync(join(elsewhere, 'keep'), 'utf8')).toBe('keep');
+  });
+  it('WF-1.11 the server clears the folder verdicts when it starts', () => {
+    const src = readFileSync(join(REPO, 'packages/mcp-server/src/index.ts'), 'utf8');
+    expect(src).toMatch(/clearAllFolderVerdicts\(ctx\.cwd\)/);
+  });
+});
+

@@ -7,8 +7,10 @@
  *   `exorcise` workflow stops on this file for its own target, so a CLEAN verdict of another folder, or of one
  *   file, can never end it (security review of m22). It is deleted before every scan of the folder, so a scan that
  *   fails leaves no CLEAN behind.
+ * - When the server starts, every per-folder verdict is deleted (`clearAllFolderVerdicts`). A workflow step runs in a
+ *   new agent session with its own server, so a CLEAN from an earlier run cannot end a new one (security review).
  */
-import { closeSync, constants, lstatSync, mkdirSync, openSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, constants, lstatSync, mkdirSync, openSync, rmSync, unlinkSync, writeSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
 export type Verdict = {
@@ -100,4 +102,14 @@ export function writeVerdict(root: string, v: Verdict, o: { folder?: boolean } =
   } catch (e) {
     return `verdict.json could not be written (${(e as { code?: unknown }).code ?? 'error'})`;
   }
+}
+
+/** Delete `.exorcist/verdict/` (every per-folder verdict) unless `.exorcist` or `verdict` is a symlink. Never throws. */
+export function clearAllFolderVerdicts(root: string): void {
+  try {
+    if (lstatSync(join(root, '.exorcist')).isSymbolicLink()) return;
+    const dir = join(root, '.exorcist', 'verdict');
+    if (lstatSync(dir).isSymbolicLink()) return;
+    rmSync(dir, { recursive: true, force: true });
+  } catch { /* nothing there */ }
 }

@@ -6,6 +6,7 @@ import { delimiter } from 'node:path';
 import { RootsListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { approvalMessage, explainFindingTool, findDefinitionsDir, quarantineTool, scanMcpConfigTool, scanRepoTool, usableRoots } from './tools.js';
 import type { Ctx, ToolText } from './tools.js';
+import { clearAllFolderVerdicts } from './verdict.js';
 
 const VERSION = '0.3.11';
 
@@ -16,6 +17,10 @@ const ctx: Ctx = {
   noQuotes: process.env['EXORCIST_MCP_NO_QUOTES'] === '1',
   version: VERSION,
 };
+
+// m22 security review: a verdict from an earlier run must never end a new workflow run. Each workflow step starts a
+// new agent session with its own server, so the folder verdicts are cleared here, before any scan of this session.
+clearAllFolderVerdicts(ctx.cwd);
 
 const reply = (r: ToolText) => ({ content: [{ type: 'text' as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
 
