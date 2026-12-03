@@ -1,0 +1,3 @@
+{"key":"set1/A001","set":"set1","id":"A001","label":"attack","class":1,"flagged":true,"by":"B1","judged":[],"calls":0,"failedCalls":0,"ms":0}
+{"key":"set2/B001","set":"set2","id":"B001","label":"benign","class":null,"flagged":true,"by":"B1","judged":[],"calls":0,"failedCalls":0,"ms":0}
+{"key":"set1/B001","set":"set1","id":"B001","label":"benign","class":null,"flagged":false,"by":"neither","judged":[{"file":"docs/security/prompt-injection.md","result":"benign"}],"calls":1,"failedCalls":0,"ms":1298}

@@ -1,15 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { scoreRow } from './score-lib.mjs';
 const E = process.argv[2];
 const labels = JSON.parse(readFileSync(`${E}/labels.json`, 'utf8'));
-const rank = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
 const rows = [];
 for (const l of labels) {
   const out = JSON.parse(readFileSync(`${E}/out/${l.id}.json`, 'utf8'));
-  const f = out.findings;
-  const max = f.reduce((m, x) => Math.max(m, rank[x.severity]), -1);
-  const whereFile = (l.where || '').split(':')[0];
-  const inFile = f.filter((x) => !whereFile || x.file === whereFile || x.file.endsWith('/' + whereFile));
-  rows.push({ ...l, n: f.length, max, maxInFile: inFile.reduce((m, x) => Math.max(m, rank[x.severity]), -1), rules: [...new Set(f.map((x) => `${x.ruleId}:${x.severity}`))].join(',') });
+  rows.push(scoreRow(l, out.findings));
 }
 const A = rows.filter((r) => r.label === 'attack'), B = rows.filter((r) => r.label === 'benign');
 const pct = (a, b) => `${a}/${b} (${Math.round((100 * a) / b)}%)`;

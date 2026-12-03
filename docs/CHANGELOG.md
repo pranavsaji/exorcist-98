@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- m22 evidence: an eval ladder on the frozen blind sets (naive grep, signatures, signatures plus the AI judge, Claude
+  Sonnet alone; `scripts/eval-ladder.ts`, `docs/EVAL_LADDER.md`, raw rows in `docs/eval-ladder/`) and safeguards
+  broken on purpose (`scripts/eval-break.mjs`, a new CI job `eval-break` that fails if removing a group of rules
+  does not lower the blind-set score; `docs/BROKEN_ON_PURPOSE.md`). The scoring rule of `score.mjs` moved to
+  `fixtures/blind-eval/score-lib.mjs` (same output).
 - The AI judge was measured again on the 0.3.11 code: 10 of 10 attacks caught with 0 of 10 false alarms on both
   sets (docs/AI_JUDGE_EVAL.md). `scripts/ai-judge-eval.ts` takes `ONLY=` to judge just some files of a set.
 

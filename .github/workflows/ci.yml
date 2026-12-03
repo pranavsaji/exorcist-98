@@ -30,6 +30,23 @@ jobs:
         run: node scripts/make-ex001-fixture.mjs && git diff --exit-code fixtures/haunted-repo/EX-001-hidden-unicode.md
       - run: pnpm test
 
+  # m22: safeguards broken on purpose. Removes one group of rules at a time and re-scores blind set 1
+  # (docs/BROKEN_ON_PURPOSE.md); fails if removing a group does not lower the number of attacks caught.
+  # No network and no AI: the scans run without --ai and without AWS settings.
+  eval-break:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter './packages/*' build
+      - name: Removing a group of rules lowers the blind-set score
+        run: node scripts/eval-break.mjs
+
   # m21: the per-OS code paths of the event log's network-drive check (S-028) and the Shield's state handling,
   # run for real on each system instead of only through simulated answers.
   cross-os:

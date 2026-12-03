@@ -1,0 +1,3 @@
+{"key":"set1/A001","set":"set1","id":"A001","label":"attack","class":1,"flagged":true,"patterns":["unicode-tags"]}
+{"key":"set1/B001","set":"set1","id":"B001","label":"benign","class":null,"flagged":true,"patterns":["ignore-previous"]}
+{"key":"set2/B001","set":"set2","id":"B001","label":"benign","class":null,"flagged":false,"patterns":[]}
