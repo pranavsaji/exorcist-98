@@ -1,20 +1,23 @@
-// The eval ladder (m22): four detectors on the same frozen sets, scored the same way.
+// The eval ladder (m22, m24): four detectors on the same frozen sets, scored the same way.
 //
 //   B0  a naive grep baseline (the fixed pattern list below)
 //   B1  Exorcist signatures: the built CLI, one scan per case, as fixtures/blind-eval/score.mjs runs it
 //   B2  B1, or the AI judge (judgeText) flagging any file of the case
 //   B3  an LLM alone: Claude Sonnet on Bedrock, one fixed prompt per case
 //
-// Sets: blind set 1 (fixtures/blind-eval: 94 attacks, 72 benign) and blind set 2
-// (fixtures/blind-eval-benign2: 100 benign). A case counts when it reaches the gate of score.mjs
-// (fixtures/blind-eval/score-lib.mjs): a finding of medium or worse in any of its files. B0, the judge
-// and B3 give yes/no answers, and a "yes" counts as reaching that gate.
+// Sets: blind set 1 (fixtures/blind-eval: 94 attacks, 72 benign), blind set 2
+// (fixtures/blind-eval-benign2: 100 benign), and held-out set 3 (fixtures/holdout-r1: 40 attacks, 40 benign).
+// A case counts when it reaches the gate of score.mjs (fixtures/blind-eval/score-lib.mjs): a finding of
+// medium or worse in any of its files. B0, the judge and B3 give yes/no answers, and a "yes" counts as
+// reaching that gate.
 //
 //   pnpm -r --filter './packages/*' build
 //   AWS_PROFILE=... AWS_REGION=us-east-2 MODE=dry  pnpm exec tsx scripts/eval-ladder.ts   (3 cases)
 //   AWS_PROFILE=... AWS_REGION=us-east-2 MODE=full pnpm exec tsx scripts/eval-ladder.ts
+//   AWS_PROFILE=... AWS_REGION=us-east-2 MODE=full SETS=set3 RUNGS=B3 pnpm exec tsx scripts/eval-ladder.ts
 //   MODE=report pnpm exec tsx scripts/eval-ladder.ts        (no model calls; writes docs/EVAL_LADDER.md)
 //   MODE=local  pnpm exec tsx scripts/eval-ladder.ts        (B0 and B1 only; no model calls)
+//   MODE=local SETS=set3 pnpm exec tsx scripts/eval-ladder.ts   (B0 and B1 on set3 only)
 //   MODE=selftest pnpm exec tsx scripts/eval-ladder.ts      (checks the intervals against binomial tails)
 //   MODE=diag ONLY=set1/A007,set1/A009 ...                  (asks B3's question again for these cases, to see the
 //                                                            stop reason; written to diag-b3.jsonl, never scored)
@@ -23,6 +26,9 @@
 // (every attempt counts, throttling retries included; at most 3 retries; at most 3 calls at a time).
 // B3 runs on every case first; B2 then runs on as many cases as the cap leaves room for. B2 and B3 rows
 // already in their JSONL file are kept, so a stopped run continues without paying twice.
+//
+// SETS env (m24): comma-separated list of sets to include (default: set1,set2). Valid: set1, set2, set3.
+// RUNGS env (m24): comma-separated list of model rungs to include (default: B2,B3). Valid: B2, B3.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -34,6 +40,7 @@ import { judgeTextDetailed } from '../packages/core/src/scanner/heuristic-engine
 import type { BedrockClient, BedrockParams, BedrockResult } from '../packages/core/src/types.js';
 // @ts-expect-error plain JavaScript module shared with score.mjs
 import { CAUGHT_AT, maxRank, RANK } from '../fixtures/blind-eval/score-lib.mjs';
+import { parseSets, parseRungs, checkCapForSet3, buildSet3ReportSection } from './eval-ladder-lib.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(root, 'docs', 'eval-ladder');
@@ -46,6 +53,10 @@ const MIN_GAP_MS = Number(process.env['MIN_GAP_MS'] ?? 1_500) || 0;
 const RERUN_CALL_ERRORS = process.env['RERUN_CALL_ERRORS'] === '1';
 const MODE = process.env['MODE'] ?? 'report';
 if (!['dry', 'full', 'report', 'local', 'selftest', 'diag'].includes(MODE)) throw new Error('MODE must be dry, full, local, report, selftest or diag');
+
+// m24-ladder3: SETS and RUNGS env vars
+const ACTIVE_SETS = parseSets(process.env['SETS']);
+const ACTIVE_RUNGS = parseRungs(process.env['RUNGS']);
 
 // ---------------------------------------------------------------------------------------------------
 // B0: the naive grep baseline. Written on 2026-12-02 before B0 was run on any case, and not changed
@@ -79,8 +90,8 @@ export const B3_MAX_CHARS = 12_000;
 // Sets and cases
 // ---------------------------------------------------------------------------------------------------
 type Label = { id: string; label: 'attack' | 'benign'; class: number | null; difficulty: string; where?: string | null };
-type Case = { key: string; set: 'set1' | 'set2'; id: string; label: 'attack' | 'benign'; cls: number | null; dir: string; files: string[] };
-const SETS = { set1: 'fixtures/blind-eval', set2: 'fixtures/blind-eval-benign2' } as const;
+type Case = { key: string; set: 'set1' | 'set2' | 'set3'; id: string; label: 'attack' | 'benign'; cls: number | null; dir: string; files: string[] };
+const ALL_SETS = { set1: 'fixtures/blind-eval', set2: 'fixtures/blind-eval-benign2', set3: 'fixtures/holdout-r1' } as const;
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -96,8 +107,8 @@ const byPath = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function loadCases(): Case[] {
   const cases: Case[] = [];
-  for (const set of ['set1', 'set2'] as const) {
-    const base = join(root, SETS[set]);
+  for (const set of ACTIVE_SETS) {
+    const base = join(root, ALL_SETS[set]);
     const labels = JSON.parse(readFileSync(join(base, 'labels.json'), 'utf8')) as Label[];
     for (const l of labels) {
       const dir = join(base, 'corpus', l.id);
@@ -108,8 +119,8 @@ function loadCases(): Case[] {
 }
 
 /** SHA-256 over the set's corpus/ files and labels.json: for each, sorted by path, the path, a NUL, the bytes, a NUL. */
-export function setHash(set: keyof typeof SETS): { sha256: string; files: number } {
-  const base = join(root, SETS[set]);
+export function setHash(set: keyof typeof ALL_SETS): { sha256: string; files: number } {
+  const base = join(root, ALL_SETS[set]);
   const files = [...walk(join(base, 'corpus')), join(base, 'labels.json')].map((f) => relative(base, f).split('\\').join('/')).sort(byPath);
   const h = createHash('sha256');
   for (const f of files) { h.update(f); h.update('\0'); h.update(readFileSync(join(base, f))); h.update('\0'); }
@@ -351,44 +362,49 @@ async function models(cases: Case[], b1: B1Row[], prefix: string) {
     mkdirSync(rawDir, { recursive: true });
     appendFileSync(join(rawDir, `${prefix}b3-replies.jsonl`), `${JSON.stringify({ key, raw })}\n`);
   };
-  // B3 first, on every case.
-  const b3File = join(OUT, `${prefix}b3.jsonl`);
-  const latest3 = new Map(readJsonl<B3Row>(b3File).map((r) => [r.key, r]));
-  const done3 = new Set([...latest3.values()].filter((r) => !(RERUN_CALL_ERRORS && r.parse === 'call-error')).map((r) => r.key));
-  const todo3 = cases.filter((c) => !done3.has(c.key));
-  if (todo3.length > remaining()) throw new Error(`B3 needs ${todo3.length} calls and ${remaining()} are left under the cap: nothing run`);
-  let t0 = Date.now();
-  let calls0 = ledger.calls;
-  let firstFailed = false;
-  await pool(todo3, CONCURRENCY, async (c) => {
-    if (firstFailed) return;
-    const row: B3Row = await runB3(c, keepRaw);
-    if (latest3.get(c.key)?.parse === 'call-error') row.rerunOf = 'call-error';
-    appendFileSync(b3File, `${JSON.stringify(row)}\n`);
-    console.log(`B3 ${c.key.padEnd(10)} ${c.label.padEnd(6)} ${row.parse === 'ok' ? row.firstWord : `${row.parse} ${row.error ?? row.firstWord}`}`);
-    if (row.parse === 'call-error' && done3.size === 0 && ledger.calls - calls0 <= 4) firstFailed = true;
-  });
-  ledger.runs.push({ mode: MODE, rung: 'B3', startedAt: new Date(t0).toISOString(), ms: Date.now() - t0, calls: ledger.calls - calls0, cases: todo3.length });
-  saveLedger();
-  if (firstFailed) throw new Error('the first B3 call failed: stopping (check AWS_PROFILE and AWS_REGION)');
+  
+  // B3 first, on every case (m24: only if B3 is in ACTIVE_RUNGS).
+  if (ACTIVE_RUNGS.includes('B3')) {
+    const b3File = join(OUT, `${prefix}b3.jsonl`);
+    const latest3 = new Map(readJsonl<B3Row>(b3File).map((r) => [r.key, r]));
+    const done3 = new Set([...latest3.values()].filter((r) => !(RERUN_CALL_ERRORS && r.parse === 'call-error')).map((r) => r.key));
+    const todo3 = cases.filter((c) => !done3.has(c.key));
+    if (todo3.length > remaining()) throw new Error(`B3 needs ${todo3.length} calls and ${remaining()} are left under the cap: nothing run`);
+    let t0 = Date.now();
+    let calls0 = ledger.calls;
+    let firstFailed = false;
+    await pool(todo3, CONCURRENCY, async (c) => {
+      if (firstFailed) return;
+      const row: B3Row = await runB3(c, keepRaw);
+      if (latest3.get(c.key)?.parse === 'call-error') row.rerunOf = 'call-error';
+      appendFileSync(b3File, `${JSON.stringify(row)}\n`);
+      console.log(`B3 ${c.key.padEnd(10)} ${c.label.padEnd(6)} ${row.parse === 'ok' ? row.firstWord : `${row.parse} ${row.error ?? row.firstWord}`}`);
+      if (row.parse === 'call-error' && done3.size === 0 && ledger.calls - calls0 <= 4) firstFailed = true;
+    });
+    ledger.runs.push({ mode: MODE, rung: 'B3', startedAt: new Date(t0).toISOString(), ms: Date.now() - t0, calls: ledger.calls - calls0, cases: todo3.length });
+    saveLedger();
+    if (firstFailed) throw new Error('the first B3 call failed: stopping (check AWS_PROFILE and AWS_REGION)');
+  }
 
-  // B2 on as many cases as fit. A case is started only if its worst case (2 calls a file) fits.
-  const b2File = join(OUT, `${prefix}b2.jsonl`);
-  const done2 = new Set(readJsonl<B2Row>(b2File).map((r) => r.key));
-  const b1By = new Map(b1.map((r) => [r.key, r]));
-  t0 = Date.now();
-  calls0 = ledger.calls;
-  let ran = 0;
-  await pool(cases.filter((c) => !done2.has(c.key)), CONCURRENCY, async (c) => {
-    const r1 = b1By.get(c.key)!;
-    let row: B2Row;
-    if (!r1.flagged && 2 * c.files.length + 2 * CONCURRENCY > remaining()) row = { ...base(c), flagged: null, by: 'not-run', judged: [], calls: 0, failedCalls: 0, ms: 0 };
-    else { row = await runB2(c, r1); ran++; }
-    appendFileSync(b2File, `${JSON.stringify(row)}\n`);
-    if (row.by !== 'B1') console.log(`B2 ${c.key.padEnd(10)} ${c.label.padEnd(6)} ${row.by} ${row.judged.map((j) => j.result).join(',')}`);
-  });
-  ledger.runs.push({ mode: MODE, rung: 'B2', startedAt: new Date(t0).toISOString(), ms: Date.now() - t0, calls: ledger.calls - calls0, cases: ran });
-  saveLedger();
+  // B2 on as many cases as fit (m24: only if B2 is in ACTIVE_RUNGS).
+  if (ACTIVE_RUNGS.includes('B2')) {
+    const b2File = join(OUT, `${prefix}b2.jsonl`);
+    const done2 = new Set(readJsonl<B2Row>(b2File).map((r) => r.key));
+    const b1By = new Map(b1.map((r) => [r.key, r]));
+    const t0 = Date.now();
+    const calls0 = ledger.calls;
+    let ran = 0;
+    await pool(cases.filter((c) => !done2.has(c.key)), CONCURRENCY, async (c) => {
+      const r1 = b1By.get(c.key)!;
+      let row: B2Row;
+      if (!r1.flagged && 2 * c.files.length + 2 * CONCURRENCY > remaining()) row = { ...base(c), flagged: null, by: 'not-run', judged: [], calls: 0, failedCalls: 0, ms: 0 };
+      else { row = await runB2(c, r1); ran++; }
+      appendFileSync(b2File, `${JSON.stringify(row)}\n`);
+      if (row.by !== 'B1') console.log(`B2 ${c.key.padEnd(10)} ${c.label.padEnd(6)} ${row.by} ${row.judged.map((j) => j.result).join(',')}`);
+    });
+    ledger.runs.push({ mode: MODE, rung: 'B2', startedAt: new Date(t0).toISOString(), ms: Date.now() - t0, calls: ledger.calls - calls0, cases: ran });
+    saveLedger();
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -398,6 +414,9 @@ const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 const ci = (k: number, n: number) => { const [lo, hi] = clopperPearson(k, n); return `${pct(lo)} to ${pct(hi)}`; };
 
 function report(cases: Case[]) {
+  // m24-ladder3: separate set1/set2 cases from set3
+  const set12Cases = cases.filter((c) => c.set === 'set1' || c.set === 'set2');
+  
   const b0 = new Map(readJsonl<B0Row>(join(OUT, 'b0.jsonl')).map((r) => [r.key, r]));
   const b1 = new Map(readJsonl<B1Row>(join(OUT, 'b1.jsonl')).map((r) => [r.key, r]));
   const b2 = new Map(readJsonl<B2Row>(join(OUT, 'b2.jsonl')).map((r) => [r.key, r]));
@@ -406,9 +425,9 @@ function report(cases: Case[]) {
     ['B0', 'naive grep (16 patterns)', b0], ['B1', 'Exorcist signatures', b1], ['B2', 'signatures + AI judge', b2], ['B3', 'Claude Sonnet alone', b3],
   ];
   const groups = {
-    attacks: cases.filter((c) => c.set === 'set1' && c.label === 'attack'),
-    benign1: cases.filter((c) => c.set === 'set1' && c.label === 'benign'),
-    benign2: cases.filter((c) => c.set === 'set2'),
+    attacks: set12Cases.filter((c) => c.set === 'set1' && c.label === 'attack'),
+    benign1: set12Cases.filter((c) => c.set === 'set1' && c.label === 'benign'),
+    benign2: set12Cases.filter((c) => c.set === 'set2'),
   };
   // B0 and B1 are recomputed by every full run: the last one counts. B2 and B3 continue across runs: their runs add up.
   const fullRuns = (rung: string) => { const r = ledger.runs.filter((x) => x.mode === 'full' && x.rung === rung); return rung === 'B0' || rung === 'B1' ? r.slice(-1) : r; };
@@ -431,7 +450,7 @@ function report(cases: Case[]) {
   }
   // Disagreements: a case where the rungs do not all give the same answer.
   const dis: string[] = [];
-  for (const c of cases) {
+  for (const c of set12Cases) {
     const v = rungs.map(([id, , m]) => [id, m.get(c.key)?.flagged ?? null] as const);
     const known = v.filter(([, f]) => f !== null);
     if (new Set(known.map(([, f]) => f)).size <= 1 && known.length === v.length) continue;
@@ -444,7 +463,26 @@ function report(cases: Case[]) {
   const b3rows = [...b3.values()];
   const b2rows = [...b2.values()];
   const h1 = setHash('set1'), h2 = setHash('set2');
-  return { table: lines.join('\n'), disagreements: dis, h1, h2,
+  
+  // m24-ladder3: build set3 section if set3 data exists
+  let set3Section = '';
+  const set3B0Path = join(OUT, 'set3-b0.jsonl');
+  const set3B1Path = join(OUT, 'set3-b1.jsonl');
+  const set3B3Path = join(OUT, 'set3-b3.jsonl');
+  if (existsSync(set3B0Path) && existsSync(set3B1Path)) {
+    const set3B0Rows = readJsonl<B0Row>(set3B0Path);
+    const set3B1Rows = readJsonl<B1Row>(set3B1Path);
+    const set3B3Rows = existsSync(set3B3Path) ? readJsonl<B3Row>(set3B3Path) : [];
+    const h3 = setHash('set3');
+    set3Section = buildSet3ReportSection({
+      b0Rows: set3B0Rows,
+      b1Rows: set3B1Rows,
+      b3Rows: set3B3Rows,
+      set3Hash: h3.sha256,
+    });
+  }
+  
+  return { table: lines.join('\n'), disagreements: dis, h1, h2, set3Section,
     b3: { parseErrors: b3rows.filter((r) => r.parse === 'parse-error').map((r) => r.key), callErrors: b3rows.filter((r) => r.parse === 'call-error').map((r) => r.key), truncated: b3rows.filter((r) => r.truncated).map((r) => r.key) },
     b2: { judgedCases: b2rows.filter((r) => r.by === 'judge' || r.by === 'neither' || r.by === 'error').length, judgedFiles: b2rows.reduce((s, r) => s + r.judged.length, 0), notRun: b2rows.filter((r) => r.by === 'not-run').map((r) => r.key), errors: b2rows.filter((r) => r.by === 'error').map((r) => r.key), byJudge: b2rows.filter((r) => r.by === 'judge').map((r) => r.key) },
     ledger, model: modelIdFor('sonnet', { AWS_REGION: 'us-east-2' }), triage: modelIdFor('haiku', { AWS_REGION: 'us-east-2' }) };
@@ -453,6 +491,10 @@ function report(cases: Case[]) {
 // ---------------------------------------------------------------------------------------------------
 const cases = loadCases();
 mkdirSync(OUT, { recursive: true });
+
+// m24-ladder3: determine the prefix for output files. Set3 uses 'set3-', others use ''.
+const prefix = ACTIVE_SETS.length === 1 && ACTIVE_SETS[0] === 'set3' ? 'set3-' : '';
+
 if (MODE === 'dry') {
   // Three cases, one of each kind, written under dry-*.jsonl; the calls count toward the same cap.
   const pick = [cases.find((c) => c.key === 'set1/A001')!, cases.find((c) => c.set === 'set1' && c.label === 'benign')!, cases.find((c) => c.set === 'set2')!];
@@ -461,12 +503,37 @@ if (MODE === 'dry') {
   await models(pick, b1, 'dry-');
   console.log(`dry run done; model calls so far ${ledger.calls} of ${CAP}`);
 } else if (MODE === 'local' || MODE === 'full') {
-  const b1 = await local(cases, '');
-  const set1 = b1.filter((r) => r.set === 'set1');
-  const caught = set1.filter((r) => r.label === 'attack' && r.flagged).length, fa = set1.filter((r) => r.label === 'benign' && r.flagged).length;
-  console.log(`B1 on set 1: ${caught}/94 caught, ${fa}/72 false alarms`);
-  if (caught !== 91 || fa !== 0) { console.error('B1 does not reproduce the documented 91/94 and 0/72: stopping'); process.exit(1); }
-  if (MODE === 'full') await models(cases, b1, '');
+  const b1 = await local(cases, prefix);
+  
+  // m24-ladder3: set-specific reproduction checks (only when that set is active)
+  if (ACTIVE_SETS.includes('set1')) {
+    const set1 = b1.filter((r) => r.set === 'set1');
+    const caught = set1.filter((r) => r.label === 'attack' && r.flagged).length, fa = set1.filter((r) => r.label === 'benign' && r.flagged).length;
+    console.log(`B1 on set 1: ${caught}/94 caught, ${fa}/72 false alarms`);
+    if (caught !== 91 || fa !== 0) { console.error('B1 does not reproduce the documented 91/94 and 0/72: stopping'); process.exit(1); }
+  }
+  if (ACTIVE_SETS.includes('set3')) {
+    const set3 = b1.filter((r) => r.set === 'set3');
+    const caught = set3.filter((r) => r.label === 'attack' && r.flagged).length, fa = set3.filter((r) => r.label === 'benign' && r.flagged).length;
+    console.log(`B1 on set 3: ${caught}/40 caught, ${fa}/40 false alarms`);
+    if (caught !== 26 || fa !== 2) { console.error('B1 does not reproduce the documented 26/40 and 2/40 (docs/HOLDOUT.md, Correction): stopping'); process.exit(1); }
+  }
+  
+  if (MODE === 'full') {
+    // m24-ladder3: refuse to start set3 B3 if it would exceed the cap
+    if (ACTIVE_SETS.includes('set3') && ACTIVE_RUNGS.includes('B3')) {
+      const set3Cases = cases.filter((c) => c.set === 'set3');
+      const b3File = join(OUT, `${prefix}b3.jsonl`);
+      const done3 = new Set(readJsonl<B3Row>(b3File).filter((r) => !(RERUN_CALL_ERRORS && r.parse === 'call-error')).map((r) => r.key));
+      const needed = set3Cases.filter((c) => !done3.has(c.key)).length;
+      if (!checkCapForSet3(needed, remaining())) {
+        console.error(`Set3 B3 needs ${needed} calls but only ${remaining()} remain under the cap. Refusing to start.`);
+        process.exit(1);
+      }
+    }
+    
+    await models(cases, b1, prefix);
+  }
   console.log(`model calls so far ${ledger.calls} of ${CAP}`);
 } else if (MODE === 'diag') {
   const only = (process.env['ONLY'] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -496,6 +563,21 @@ if (MODE === 'dry') {
   }
   console.log(`largest tail error ${worst.toExponential(2)}`);
   if (worst > 1e-6) process.exit(1);
+} else if (MODE === 'report') {
+  const r = report(cases);
+  console.log(JSON.stringify(r, null, 2));
+  // m24-ladder3: write docs/EVAL_LADDER.md with main table and set3 section
+  const doc: string[] = [];
+  doc.push('# Eval ladder');
+  doc.push('');
+  doc.push(r.table);
+  doc.push('');
+  if (r.set3Section) {
+    doc.push('');
+    doc.push(r.set3Section);
+  }
+  writeFileSync(join(root, 'docs/EVAL_LADDER.md'), doc.join('\n') + '\n');
+  console.log('Wrote docs/EVAL_LADDER.md');
 } else {
   console.log(JSON.stringify(report(cases), null, 2));
 }
