@@ -65,8 +65,8 @@ risked it.
 
 ## How Kiro shaped it
 
-**Kiro built most of the specs.** Of the <!--f:specs-->44<!--/f--> specs in the repo, Kiro specified and implemented 33. The first 15 were
-in Kiro IDE: requirements, design and tasks, then every task, with steering and hooks firing as it went. The next 18
+**Kiro built most of the specs.** Of the <!--f:specs-->45<!--/f--> specs in the repo, Kiro specified and implemented <!--f:kiroSpecs-->35<!--/f-->. The first <!--f:kiroIdeSpecs-->16<!--/f--> were
+in Kiro IDE: requirements, design and tasks, then every task, with steering and hooks firing as it went. The next <!--f:kiroCliSpecs-->19<!--/f-->
 were in Kiro CLI, headless. Each area got a written brief, and a custom agent, `exorcist-builder`, wrote the spec, then
 failing tests, then the code, in parallel git worktrees while I reviewed. That agent can't touch hooks, agent files,
 settings, `.git` or CI, and its shell runs only a fixed list of build and test commands, which is what made long

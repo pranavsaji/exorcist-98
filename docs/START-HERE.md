@@ -12,7 +12,7 @@ Prefer to watch first? The README opens with a 21-second recording of the rug pu
 Needs Node 20 or newer.
 1. **Scan a project:** `npx -y @exorcist-98/cli scan .` prints each finding with its file, line, quoted text and fix, then a verdict (`CLEAN`, `HAUNTED` or `POSSESSED`). The exit code is 1 when it finds threats.
 2. **Add it to Kiro as a Power:** in Kiro, open the Powers panel, choose *Add Custom Power*, then *Import power from a repository URL*, and paste `https://github.com/pranavsaji/exorcist-98/tree/main/power`.
-3. **Set up a Kiro project:** `npx -y @exorcist-98/cli init --kiro` adds Kiro hooks, a steering file and a read-only reviewer agent, and prints each file it writes. Note that npm has an older release than this repository (see the limits below).
+3. **Set up a Kiro project:** `npx -y @exorcist-98/cli init --kiro` adds Kiro hooks, a steering file and a read-only reviewer agent, and prints each file it writes.
 ## Check each claim
 Each row can be run, and each has an expected result. "Web" rows use the live site; "terminal" rows run from a clone after `pnpm install` and `pnpm --filter @exorcist-98/cli build`.
 | Scenario | How to run it | What Exorcist 98 does | Expected result |
@@ -31,7 +31,7 @@ If your shell sets `PYTHONSTARTUP`, the Shield refuses to start the demo server 
 | Question | Where to look |
 |---|---|
 | **Potential impact:** who is hurt and how much it helps | [`FIELD_REPORT.md`](FIELD_REPORT.md) (<!--f:fieldReport.repos-->483<!--/f--> public repositories scanned), [`BENCHMARK.md`](BENCHMARK.md) (attacks caught and look-alikes left alone), [`INCIDENTS.md`](INCIDENTS.md) (two published attacks on Kiro and the rules they led to), [`THREATS.md`](THREATS.md) |
-| **How Kiro was used** | [`HOW_KIRO.md`](HOW_KIRO.md) (feature by feature, with what surprised us), [`KIRO_LOG.md`](KIRO_LOG.md) (the dated record, including what Kiro did not do), [`.kiro/specs/`](../.kiro/specs) (<!--f:specs-->44<!--/f--> specs), [`.kiro/steering/`](../.kiro/steering), [`.kiro/hooks/`](../.kiro/hooks), [`.kiro/agents/`](../.kiro/agents), [`power/`](../power) |
+| **How Kiro was used** | [`HOW_KIRO.md`](HOW_KIRO.md) (feature by feature, with what surprised us), [`KIRO_LOG.md`](KIRO_LOG.md) (the dated record, including what Kiro did not do), [`.kiro/specs/`](../.kiro/specs) (<!--f:specs-->45<!--/f--> specs), [`.kiro/steering/`](../.kiro/steering), [`.kiro/hooks/`](../.kiro/hooks), [`.kiro/agents/`](../.kiro/agents), [`power/`](../power) |
 | **Design** | The live site; [`apps/web/src/components/`](../apps/web/src/components) (the desktop, windows and scan log); [`.kiro/steering/ui.md`](../.kiro/steering/ui.md) (the rules: infection levels in words, keyboard use, contrast); screenshots in [`docs/media/`](media) |
 | **What is new** | [How this differs from tools that already exist](REFERENCE.md#how-this-differs-from-tools-that-already-exist) (with sources, and where others do more); [`definitions/`](../definitions) (open virus definitions); [`packages/shield/src/session.ts`](../packages/shield/src/session.ts) (the Session Guard); [`INCIDENTS.md`](INCIDENTS.md) |
 ## The honest limits

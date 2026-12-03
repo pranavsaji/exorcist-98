@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -89,6 +89,35 @@ describe('FACTS: one source for every number', () => {
     expect(fr.repos).toBe(fr.round1Repos + fr.round2Repos + fr.round3Repos);
     expect(f['benchmarkAttacksCaught']).toBe(f['benchmarkAttacks']);
     expect(f['benchmarkBenignClean']).toBe(f['benchmarkBenign']);
+  });
+});
+describe('m24-readme: Kiro spec counts as facts', () => {
+  type Counts = { kiroIdeSpecs: number; kiroCliSpecs: number; kiroSpecs: number };
+  const loadCounts = async (): Promise<(root?: string) => Counts> =>
+    ((await load()) as FactsModule & { kiroSpecCounts: (root?: string) => Counts }).kiroSpecCounts;
+
+  it('RM-3.1 RM-3.2 RM-3.3 counts Kiro IDE specs m0 to m4 and m6 to m16, Kiro CLI specs from m17, and their sum', async () => {
+    const kiroSpecCounts = await loadCounts();
+    const dir = mkdtempSync(join(tmpdir(), 'x98-rm3-'));
+    try {
+      const specs = join(dir, '.kiro/specs');
+      for (const n of ['m0-a', 'm4-b', 'm5-ouija', 'm5-canary', 'm6-c', 'm16-d', 'm17-e', 'm18-fixup', 'm23-kit', 'm100-f', 'm1x-not', 'notes']) {
+        mkdirSync(join(specs, n), { recursive: true });
+      }
+      writeFileSync(join(specs, 'm20-file.md'), 'a file, not a spec folder');
+      expect(kiroSpecCounts(dir)).toEqual({ kiroIdeSpecs: 4, kiroCliSpecs: 4, kiroSpecs: 8 });
+      expect(kiroSpecCounts(join(dir, 'missing'))).toEqual({ kiroIdeSpecs: 0, kiroCliSpecs: 0, kiroSpecs: 0 });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('RM-3.4 docs/facts.json carries the three counts and they agree with the repository', async () => {
+    const kiroSpecCounts = await loadCounts();
+    const f = facts();
+    const c = kiroSpecCounts();
+    expect({ kiroIdeSpecs: f['kiroIdeSpecs'], kiroCliSpecs: f['kiroCliSpecs'], kiroSpecs: f['kiroSpecs'] }).toEqual(c);
+    expect(c.kiroSpecs).toBe(c.kiroIdeSpecs + c.kiroCliSpecs);
+    expect(c.kiroIdeSpecs).toBe(16); // m0 to m4 (5), m6 to m10 (5), m11 to m16 (6): the hand-written "15" had drifted
+    expect(c.kiroSpecs).toBeLessThanOrEqual(f['specs'] as number);
   });
 });
 describe('m11 config tamper: documentation and record', () => {

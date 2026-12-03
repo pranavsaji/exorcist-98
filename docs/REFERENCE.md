@@ -229,9 +229,9 @@ A `deny` or `ask` rule is never a finding. A file in an unknown shape prints one
 
 **What a person has to do to release a held call.** Releasing is only ever done by a person, and a code or a release cannot be reused:
 
-- **Typed code (no OS prompt available).** The one-time code shown by `exorcist approve session` and `exorcist allow-read` is valid for a **fixed 15 minutes** and works **once**. Typing it late prints "That code has expired (it is valid for 15 minutes). Nothing was allowed. Run the command again."; typing it a second time prints "That code was already used. Nothing was allowed." A wrong answer is just "That does not match" and never says whether a code was expired or used.
+- **Typed code (no OS prompt available).** The one-time code shown by `exorcist approve call <id>` and `exorcist allow-read` is valid for a **fixed 15 minutes** and works **once**. Typing it late prints "That code has expired (it is valid for 15 minutes). Nothing was allowed. Run the command again."; typing it a second time prints "That code was already used. Nothing was allowed." A wrong answer is just "That does not match" and never says whether a code was expired or used.
 - **OS release (macOS).** A successful Touch ID or login-password check releases **one** held call, grants nothing, and the next call is held again. The call is **re-checked in full** at that moment against the current state: a tool withheld while the prompt was open (a rug pull or a poisoned description) is still refused, and a call to a host that is not allowed still goes through the unknown-host check (EX-016).
-- **Every outcome is in the log.** Each approval, refusal and expiry is written as an event, so it is chained like any other: accepted, declined, expired, already used, and a timed-out or cancelled OS prompt. The CLI commands (`approve session`, `allow-read`, `guard-mcp-write`) write theirs without file text, codes or reasons.
+- **Every outcome is in the log.** Each approval, refusal and expiry is written as an event, so it is chained like any other: accepted, declined, expired, already used, and a timed-out or cancelled OS prompt. The CLI commands (`approve call`, `allow-read`, `guard-mcp-write`) write theirs without file text, codes or reasons.
 
 **Try it (macOS, with you at the keyboard).** `pnpm --filter @exorcist-98/cli build && node scripts/demo-touchid.mjs` makes a temporary project with a fake `.env`, starts real Shields in front of fake servers, and plays the trifecta: an issue that hides an instruction, the `.env` read, then an email to a host allowed by a user-level policy in a temporary folder (`EXORCIST_USER_DIR`; your own user-level folder is not touched). The email is held and the system prompt asks for Touch ID (or your login password); Cancel it to see the call refused. A recording is in `docs/media/session-guard-touchid.gif`. It prints the `exorcist console` command to watch it live, and refuses to run in tests, in CI or off macOS.
 
@@ -294,7 +294,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pranavsaji/exorcist-98@main
+      - uses: pranavsaji/exorcist-98@v0.3.12
         with:
           fail-on: high
           lock-check: true   # optional: fail if MCP tools drift from exorcist.lock (never starts a PR's servers)

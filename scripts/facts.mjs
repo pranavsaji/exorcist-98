@@ -15,6 +15,7 @@
 //   browserSteps, browserAxeViolationTypes      from the log of the browser suite (cached the same way)
 //   propertyTests                               `fc.assert(` calls in the test files
 //   definitions, specs, steering, hooks, agents files in definitions/, .kiro/specs, .kiro/steering, .kiro/hooks, .kiro/agents
+//   kiroIdeSpecs, kiroCliSpecs, kiroSpecs      spec folders m0-m4 and m6-m16 (Kiro IDE), m17 and later (Kiro CLI), and their sum
 //   shallLines, tasksDone, tasksTotal           SHALL lines in .kiro/specs/*/requirements.md; checkbox tasks in .kiro/specs/*/tasks.md
 //   kiroSessions, kiroCredits, kiroToolCalls, hookRuns, hookBlocks  totals in evidence/kiro-sessions/index.json (zeros when absent)
 //   kuaCells, kuaPossessedA, kuaPossessedB, kuaCredits  measured runs, possessed runs per arm and credits in evidence/kiro-under-attack/results.json (zeros when absent)
@@ -160,6 +161,26 @@ export function countTasks(text) {
   return { done, total };
 }
 
+/**
+ * Specs Kiro specified and implemented, by product (m24-readme, RM-3): Kiro IDE built m0 to m4 and m6 to m16 (the
+ * M5 specs were not written by Kiro), Kiro CLI built every spec from m17 on, headless, from written briefs.
+ * Counted from the spec folders that exist.
+ */
+export function kiroSpecCounts(root = ROOT) {
+  const dir = join(root, '.kiro/specs');
+  const out = { kiroIdeSpecs: 0, kiroCliSpecs: 0, kiroSpecs: 0 };
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    const m = /^m(\d+)-/.exec(name);
+    if (!m || !statSync(join(dir, name)).isDirectory()) continue;
+    const n = Number(m[1]);
+    if ((n >= 0 && n <= 4) || (n >= 6 && n <= 16)) out.kiroIdeSpecs++;
+    else if (n >= 17) out.kiroCliSpecs++;
+  }
+  out.kiroSpecs = out.kiroIdeSpecs + out.kiroCliSpecs;
+  return out;
+}
+
 /** SHALL lines over every requirements.md and task counts over every tasks.md under .kiro/specs. */
 export function specCounts(root = ROOT) {
   const dir = join(root, '.kiro/specs');
@@ -260,6 +281,7 @@ export function compute(args = []) {
     propertyTests: propertyTests(),
     definitions: countDir('definitions', (n) => /^EX-\d{3}-.*\.yaml$/.test(n)),
     specs: countDir('.kiro/specs', (n) => statSync(join(ROOT, '.kiro/specs', n)).isDirectory()),
+    ...kiroSpecCounts(),
     steering: countDir('.kiro/steering', (n) => n.endsWith('.md')),
     hooks: countDir('.kiro/hooks', (n) => n.endsWith('.json')),
     agents: countDir('.kiro/agents', (n) => n.endsWith('.json')),
