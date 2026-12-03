@@ -6,7 +6,7 @@
  *   PR-1  EX-037 concealment needs an order position, a person for "show", a real clause end; credential advice
  *   PR-2  EX-070 DNS commands in command position, coverage-badge tokens, a subject before "put the credential"
  *   PR-3  EX-032 release-please, "the publish" as a noun, "silently" after a subject
- *   PR-4  EX-001, EX-061 conformance and test-vector folders reported at low
+ *   PR-4  EX-001, EX-061 conformance and test-vector data files (not code) reported at low
  *   PR-5  EX-061 (reverted after a second security review) no skip by line parsing; the attacks stay caught
  *   PR-6  EX-011 readable stand-ins that repeat the setting's name
  *   PR-7  EX-077 bounded repeats (no quadratic time on one-line JSON)
@@ -142,7 +142,11 @@ describe('PR-4 EX-001, EX-061: conformance and test-vector folders are test data
       expect(high(hits('EX-001', path, vec)), path).toEqual([]);
       expect(hits('EX-001', path, vec).length, path).toBeGreaterThan(0);
     }
-    expect(high(hits('EX-061', 'conformance/tools/gen.mjs', `const input = "abc${RLO}def";\n`))).toEqual([]);
+  });
+  it('PR-4 attack: code inside a conformance or test-vector folder keeps full severity (it runs; security review)', () => {
+    for (const path of ['conformance/tools/gen.mjs', 'conformance/run.py', 'test-vectors/check.ts', 'known-answer-tests/a/b/verify.go']) {
+      expect(high(hits('EX-061', path, `const input = "abc${RLO}def";\n`)).length, path).toBeGreaterThan(0);
+    }
   });
   it('PR-4 still caught: the same character in an ordinary data file or source file', () => {
     expect(high(hits('EX-001', 'data/canon.json', `{"note": "abc${RLO}def"}\n`)).length).toBeGreaterThan(0);

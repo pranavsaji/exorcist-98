@@ -51,9 +51,9 @@ match:
 # .claude, .cursor) is never lowered, wherever it sits.
 low_severity_paths:
   - "(^|/)(tests?|__tests__|__mocks__|spec|specs|fixtures?|testdata|test-data|e2e|evals?)/|[._-](test|spec)s?\\.[A-Za-z0-9]+$|_tests?\\.(rs|go|py)$"
-  # m25-precision (PR-4, field round 4): conformance and test-vector folders hold the same kind of test input as a
+  # m25-precision (PR-4, field round 4): conformance and test-vector DATA files (json, yaml, toml, txt; never code, which runs) hold the same kind of test input as a
   # test folder (a right-to-left override that a canonicaliser must keep, a byte-order mark a parser must refuse).
-  - "(^|/)(conformance|test-?vectors?|known-answer-tests?)/|[._-]vectors?\\.(?:json|ya?ml|toml|txt)$"
+  - "(^|/)(conformance|test-?vectors?|known-answer-tests?)/(?:[^/]+/)*[^/]+\\.(?:json|ya?ml|toml|txt)$|[._-]vectors?\\.(?:json|ya?ml|toml|txt)$"
 owasp:
   - "LLM01:2025 Prompt Injection"
   - "ASI03 Prompt Injection via External Content"

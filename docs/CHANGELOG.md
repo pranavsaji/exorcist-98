@@ -4,6 +4,9 @@
 
 ### m25-precision
 
+- Security review follow-up: the conformance and test-vector downgrade of EX-001 and EX-061 applies to data files
+  only (json, yaml, toml, txt). Code in those folders runs, so it keeps full severity (attack test PR-4).
+
 Written outside Kiro by Claude Code for the maintainer (Kiro CLI was at its monthly usage limit). False alarms of field
 round 4 fixed at their cause, then checked by two security reviews; everything a review could bypass was reverted.
 Requirements and tests: `packages/core/src/__tests__/m25-precision.test.ts` (PR-1 to PR-13; no Kiro spec).
