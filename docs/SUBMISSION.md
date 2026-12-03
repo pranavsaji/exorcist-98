@@ -78,13 +78,13 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
 - **Field report:** the scanner on <!--f:fieldReport.repos-->483<!--/f--> real public repositories in <!--f:fieldReport.rounds-->3<!--/f--> rounds, every serious alert read by hand.
   Fixes cut serious alerts from 4.0 to 0.24 per repository on a fresh set.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
-- <!--f:tests-->4,181<!--/f--> tests including <!--f:propertyTests-->230<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+- <!--f:tests-->4,200<!--/f--> tests including <!--f:propertyTests-->230<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
 ## How we used Kiro
 
-Of the <!--f:specs-->43<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented 32: 15 in Kiro IDE and 17 more in Kiro
+Of the <!--f:specs-->44<!--/f--> specs in `.kiro/specs/`, Kiro specified and implemented 33: 15 in Kiro IDE and 18 more in Kiro
 CLI, headless. The exported Kiro IDE sessions alone come to <!--f:kiroSessions-->27<!--/f--> sessions, <!--f:kiroCredits-->1,540.57<!--/f--> credits and <!--f:kiroToolCalls-->3,766<!--/f--> tool calls, in which
 our hooks ran <!--f:hookRuns-->1,718<!--/f--> times (`docs/KIRO_EVIDENCE.md`). Kiro played three parts: the **builder**, the **agent we
 attacked**, and the **runtime** that cleans an infected folder. Every row of `docs/KIRO_LOG.md` says which Kiro
@@ -103,7 +103,7 @@ product did the work, and rows written outside Kiro say so. The full map of feat
   in Crew 0.12.2 and 0.13.0. That found seven places where Crew behaved differently from its docs, each recorded.
 - **Kiro Web:** we did not use it.
 
-**Custom agents.** Five in `.kiro/agents/`. `exorcist-builder` (Kiro CLI) built every spec from m17 to m22: it can
+**Custom agents.** Five in `.kiro/agents/`. `exorcist-builder` (Kiro CLI) built every spec from m17 on: it can
 write code, tests, docs and specs, but not hooks, agents, settings, `.git` or CI files, and its shell runs only a
 fixed list of build and test commands, which is what made long unattended runs safe. `exorcist-cleaner` is the agent
 the workflow runs: read, write and two Exorcist MCP tools, no shell, no web, and no writes to the files that decide
@@ -121,7 +121,7 @@ built this project: it refused Kiro's reads of our own files that quoted attack 
 instead of working around it. We fixed the files, not the hook.
 
 **Spec-driven development.** Each area starts as a brief, then a Kiro spec: `requirements.md` with numbered
-acceptance criteria (<!--f:shallLines-->281<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->533<!--/f--> of <!--f:tasksTotal-->570<!--/f--> tasks done).
+acceptance criteria (<!--f:shallLines-->281<!--/f--> "shall" lines across the specs), `design.md`, and `tasks.md` (<!--f:tasksDone-->540<!--/f--> of <!--f:tasksTotal-->577<!--/f--> tasks done).
 Test names start with the requirement ID, and the `spec-trace` hook flags any ID without a test. Compared with vibe
 coding: where we skipped the spec, we were wrong. Rule tuning that looked fine on our own fixtures raised 4,457 false
 alarms on five real repositories, none real; the `m7-precision` spec forced a benchmark and brought it to 2. Specs
@@ -210,7 +210,7 @@ it is measured in the open, including the ladder where an LLM alone does about a
 - A study that could fail, and did: our first version lost to the one trap that worked on a real Kiro agent. The
   fixed version stopped it in every run of two passes.
 - A Kiro workflow that cleans an infected folder in one round, where only the scanner can say it is done.
-- About <!--f:linesOfCode.total-->94,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->52,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
+- About <!--f:linesOfCode.total-->94,000<!--/f--> lines in the main repository (about <!--f:linesOfCode.code-->53,000<!--/f--> of program code and <!--f:linesOfCode.tests-->42,000<!--/f--> of tests), published on
   npm with provenance, with every number in this text traceable to a file and a command (`docs/JUDGES.md`).
 
 ## What we learned

@@ -13,6 +13,7 @@
     "e2e": "node scripts/e2e-chrome.mjs",
     "a11y": "node scripts/a11y-check.mjs",
     "sr-pass": "node scripts/sr-pass.mjs",
+    "check-links": "node scripts/check-links.mjs",
     "build:lambda": "node scripts/build-lambda.mjs"
   },
   "devDependencies": {

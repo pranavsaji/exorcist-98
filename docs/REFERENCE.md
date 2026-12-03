@@ -357,7 +357,7 @@ Before any text reaches a model, every credential-shaped value is masked at the 
 
 ## Measured, not claimed
 
-- **Tests:** <!--f:tests-->4,181<!--/f--> tests in <!--f:testFiles-->241<!--/f--> files (unit, <!--f:propertyTests-->230<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
+- **Tests:** <!--f:tests-->4,200<!--/f--> tests in <!--f:testFiles-->242<!--/f--> files (unit, <!--f:propertyTests-->230<!--/f--> fast-check properties and real-process tests), plus a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an axe accessibility scan on every window: <!--f:browserAxeViolationTypes-->0<!--/f--> violation types.
 - **Labelled corpus** (`fixtures/benchmark/`): <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> defanged attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> look-alike ordinary files left alone. We wrote this corpus, so it shows coverage of known patterns, not real-world recall.
 - **Published Kiro attacks** ([`docs/INCIDENTS.md`](INCIDENTS.md)): defanged replicas of CVE-2026-10591 (hidden web text rewrites the MCP config) and the Mindgard file-name attack are in the corpus, with the rule, Shield or hook layer that stops each and what is not covered.
 - **Held-out public repositories** ([`docs/BENCHMARK.md`](BENCHMARK.md), held-out set C): on 5 repos never used for tuning (about 9,500 files) the scanner raised 1 finding, and it is correct.
@@ -548,7 +548,7 @@ Working and tested: everything described above runs from this repository and the
 
 Open, in plain words:
 
-- The Power was installed through Kiro's Powers panel on 2026-11-24, and the on-access hook was seen firing in Kiro IDE (see [`docs/KIRO_LOG.md`](KIRO_LOG.md)). The Shield's check-before-every-call fix has been tested with real processes and Kiro's restricted PATH but not re-run inside Kiro IDE, and the Shield console has not been run inside Kiro. Two of the custom agents have run in Kiro CLI: `exorcist-builder` built the m17 to m22 specs, and `exorcist-cleaner` runs the `exorcise` workflow (`docs/WORKFLOW.md`).
+- The Power was installed through Kiro's Powers panel on 2026-11-24, and the on-access hook was seen firing in Kiro IDE (see [`docs/KIRO_LOG.md`](KIRO_LOG.md)). The Shield's check-before-every-call fix has been tested with real processes and Kiro's restricted PATH but not re-run inside Kiro IDE, and the Shield console has not been run inside Kiro. Two of the custom agents have run in Kiro CLI: `exorcist-builder` built the specs from m17 on, and `exorcist-cleaner` runs the `exorcise` workflow (`docs/WORKFLOW.md`).
 - The release of a held session in the system prompt is macOS only. Elsewhere it falls back to a typed code in a terminal ([S-030](KNOWN_LIMITATIONS.md)).
 - Detection is mostly signatures; the AI judge caught 10 of 10 reworded attacks on each of our two small test sets, but it needs an AWS account and costs money to run. On the public website it is off until the operator turns it on ([`docs/WEB_AI.md`](WEB_AI.md)).
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### m23-kit
+
+- `scripts/demo-workflow.sh`: one command for the video. It copies `fixtures/workflow-demo/` into a fresh git folder, runs `init --kiro`, scans, runs the recorded `/workflow run exorcise --path demo` command with workflows switched on (and always off again, in an exit trap), then prints the verdict file, the diff and the scan after. `--dry-run` prints the commands and runs none. `scripts/demo-workflow-filter.mjs` shows one line per tool call.
+- `scripts/kiro-share.mjs`: from `git log`, counts commits (and lines added and removed) that carry a non-Kiro AI `Co-Authored-By` line against all others. "Other" does not prove Kiro wrote a commit; `docs/KIRO_LOG.md` is the record.
+- `scripts/check-links.mjs` (`pnpm check-links`): offline check of the links in the README and the judge docs: relative files, heading anchors and GitHub blob and tree paths. Exit 1 with one line per broken link.
+- Spec `.kiro/specs/m23-kit/`, tests `packages/cli/src/__tests__/m23-kit.test.ts` (KIT-1 to KIT-3).
+
 ## 0.3.12 (2026-12-02)
 
 The `exorcise` Kiro workflow (the MCP server's per-folder verdict files), EX-078, the eval ladder, the broken-on-purpose
