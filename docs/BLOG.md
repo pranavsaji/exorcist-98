@@ -110,12 +110,11 @@ A separate Kiro Crew app patrols your folders every night and shows each folder'
 page. The scan itself is deterministic. The Sentry agent only starts it and reports file, line and rule, never the
 quoted text.
 
-## What's not done
+## What's next
 
-I keep a public list of limitations in the repo. Releasing a held session through the system prompt (Touch ID) is
-macOS only. The AI judge on Amazon Bedrock catches reworded attacks the signatures miss, but it costs money per call,
-so it is off unless you turn it on. And I haven't benchmarked other scanners on my sets, so I make no claims about
-them.
+Releasing a held call with Touch ID works on macOS today; Linux and Windows are next. The AI judge on Amazon Bedrock
+catches reworded attacks the signatures miss, and it stays optional because it costs money per call. And I want to
+benchmark other scanners on shared sets; until then I make no claims about them.
 
 Try it in the browser, nothing to install: https://exorcist-98.vercel.app. In Kiro: `npx @exorcist-98/cli init --kiro`.
 Code: https://github.com/pranavsaji/exorcist-98.
