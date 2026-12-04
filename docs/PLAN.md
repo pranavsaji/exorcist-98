@@ -13,7 +13,7 @@ Remember when your PC got viruses from floppy disks? Your AI agent now gets them
 
 Coding agents read and act on text that anyone can write: a README, a steering file, an MCP tool description, a code comment. Attackers hide instructions in those places (prompt injection), poison MCP tool descriptions, or ship hooks that run remote code. Exorcist 98 brings back the classic antivirus model, virus definitions, full system scan, quarantine and real-time shield, and points it at the files and tools an AI agent trusts.
 
-## 2. Judging criteria (each 20%) and how we hit them
+## 2. Judging criteria (each 20%) and how I hit them
 
 | Criterion | How Exorcist 98 scores |
 | --- | --- |
@@ -161,13 +161,13 @@ The scanner reads attacker-written text, so:
 
 ## 7. Kiro usage plan (log everything in `docs/KIRO_LOG.md`)
 
-| Kiro feature | How we use it | Evidence |
+| Kiro feature | How I use it | Evidence |
 | --- | --- | --- |
 | Specs | One spec per part: scanner, signatures, heuristics, shield, quarantine, web UI, CLI, Power | `.kiro/specs/*` |
 | Property-based testing | e.g. "for any input containing a secret pattern, the shield never forwards it"; "scanning is idempotent"; "a zero-width payload is detected at any position" | fast-check tests mapped to requirements |
 | Steering | product, tech, security, ui (already in `.kiro/steering/`) | files |
 | Hooks | on save of `definitions/*.yaml` run signature tests; on change to MCP config run a scan; on spec change update THREATS.md; pre-commit secrets check | `.kiro/hooks/*` + a clip of one firing |
-| MCP | our own `exorcist` MCP server used during development; Context7 for docs; GitHub MCP | `.kiro/settings/mcp.json` |
+| MCP | my own `exorcist` MCP server used during development; Context7 for docs; GitHub MCP | `.kiro/settings/mcp.json` |
 | Custom agents | "Red Teamer" writes new defanged samples; "Rule Smith" turns a sample into a signature plus tests | agent configs |
 | Powers | ship Exorcist as a Kiro Power | `power/` |
 | CLI | headless Kiro CLI in GitHub Actions on every PR | workflow file |

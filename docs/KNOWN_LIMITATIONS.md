@@ -9,7 +9,7 @@ its old name, `KNOWN_LIMITATIONS.md`, because tests and links point to it.
 
 | ID | Priority | What is still open |
 |----|----------|--------------------|
-| L-054 | Medium | m21 (2026-12-02, by Claude Code for the maintainer): |
+| L-054 | Medium | A plainly worded order that no rule matches can still pass. On the blind set, 21 of 22 such orders are now caught. |
 | L-103 | Low | EX-031 is slow on very long lines in agent-facing files. |
 | S-014 | Low | Restoring an MCP server flips only its `disabled` flag, so changes to that server's other settings made while it was quarantined are kept, and a server whose entry was deleted is recreated from the ba |
 | S-017 | Low | The dogfood scan in CI skips `fixtures`, `docs`, `definitions`, `.kiro/specs`, `packages` and test folders, so it covers about 67 files (agent instructions, hooks, Power, scripts, workflows). |

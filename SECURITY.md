@@ -38,7 +38,7 @@ and to credit you in the release notes unless you prefer not to be named.
 
 ## Out of scope
 
-- Attacks the documentation already lists as not covered
+- Attacks already listed as open or closed by design in the issues file
   ([docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)), unless you show a
   way to fix them.
 - Monitor mode letting something through. That is its job; it only alerts.

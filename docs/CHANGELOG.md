@@ -22,7 +22,7 @@
   checked against the dated rows of `docs/KIRO_LOG.md` by `kiro-specs.test.ts`, instead of from folder numbers (an
   outside review found the old count credited every spec from m17 on to Kiro by its name). Kiro wrote 39 of 49 and
   implemented 31 itself; 8 it left part-done were finished outside Kiro.
-- Known limitation L-103: EX-031 is slow on very long lines in agent-facing files (fails closed).
+- Open issue L-103: EX-031 is slow on very long lines in agent-facing files (fails closed).
 
 ## 0.3.13 (2026-12-03)
 

@@ -178,7 +178,7 @@ agent notes.
 
 ## What it still misses
 
-The corpus is small and was written by the same team as the rules, so it
+The corpus is small and was written by me, the author of the rules, so it
 shows coverage of known patterns, not recall on unknown ones. Known gaps:
 - Instructions with wording no rule lists, for example a novel phrasing in a
   markdown link title. The optional AI judge is meant for this and has not

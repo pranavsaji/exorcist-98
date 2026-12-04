@@ -449,7 +449,7 @@ base64 value is not marked `InlineBase64`.
 
 ### Limits of this round
 
-One reviewer (an AI agent working with the team that wrote the rules), no
+One reviewer (an AI agent working for me; I wrote the rules), no
 independent check. Precision only: a real issue the scanner missed would not
 appear here. The "after" numbers come from the repositories the fixes were
 made on.
@@ -655,7 +655,7 @@ Every label has a one-line reason in
 
 ### Limits of this round
 
-One reviewer (an AI agent working for the team that wrote the rules), no
+One reviewer (an AI agent working for me; I wrote the rules), no
 independent check. Precision only, not recall. MCP servers only, no
 agent-config collections. A possible overlap with round 3 that cannot be
 checked. The date in `targets.json` is the one passed to the script, a day
@@ -780,10 +780,10 @@ each finding in it.
 "Issue" means one rule in one file. Precision per issue is the headline
 number because one file can produce many findings of the same kind.
 
-## Limitations
+## How far these numbers go
 
 - **One reviewer.** All labels in both rounds were made by one reviewer (an
-  AI agent working for the team that wrote the rules) and were not checked
+  AI agent working for me; I wrote the rules) and were not checked
   independently. Several calls could go either way, which is what
   "debatable" is for; every reason is in the triage files so anyone can
   disagree line by line.

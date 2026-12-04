@@ -117,7 +117,7 @@ export function TamperDemoView({ state, onVerify, onRewrite, onReset }: ViewProp
         </p>
         <p className="m-0 mt-1 text-xs">
           Everything here runs in your browser; nothing is sent anywhere. The chain shows that the log was edited; it
-          cannot stop someone who can rewrite every file in the Shield&apos;s state folder (see Known limitations).
+          cannot stop someone who can rewrite every file in the Shield&apos;s state folder, which takes a program running with your own rights (issue S-031).
         </p>
       </section>
     </div>

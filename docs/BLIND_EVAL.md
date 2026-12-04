@@ -86,7 +86,7 @@ critical finding compared with m20, and no check that ran out of time.
 |---|---:|---:|---:|
 | Pass | 67 | 79 | 83 |
 | Fail (a documented promise broken) | 5 | 0 | 0 |
-| Gap, admitted in KNOWN_LIMITATIONS | 7 | 4 | 0 |
+| Gap, logged in the issues file | 7 | 4 | 0 |
 | Gap, neither promised nor admitted | 4 | 0 | 0 |
 | Not applicable | 1 | 1 | 1 |
 
