@@ -93,7 +93,7 @@ await step('first screen: one focused window with the hero line, one primary act
   const trifecta = hero.getByRole('link', { name: /Lethal Trifecta/ });
   if ((await trifecta.getAttribute('href')) !== '/?demo=trifecta') throw new Error('trifecta link: ' + (await trifecta.getAttribute('href')));
   for (const name of ['Possession Lab', 'Bring your own attack', 'Field report']) await hero.getByRole('button', { name, exact: true }).waitFor();
-  const kiro = hero.getByRole('link', { name: /^How we used Kiro/ });
+  const kiro = hero.getByRole('link', { name: /^How I used Kiro/ });
   if ((await kiro.getAttribute('href')) !== '/how-kiro') throw new Error('How Kiro link: ' + (await kiro.getAttribute('href')));
   if ((await page.locator('main .desktop-icons a[href="/how-kiro"]').count()) !== 1) throw new Error('no How Kiro desktop icon');
   // Focus starts inside the window; the window is clear of the icon column and fits the screen.
@@ -871,13 +871,13 @@ await step('unknown encyclopedia id gives a 404 page', async () => {
   return '404';
 });
 
-await step('How we used Kiro (/how-kiro): every Kiro feature, the surprises, the check commands; passes axe, fits 390px', async () => {
+await step('How I used Kiro (/how-kiro): every Kiro feature, the surprises, the check commands; passes axe, fits 390px', async () => {
   await page.goto(`${BASE}/how-kiro`, { waitUntil: 'networkidle' });
   const h1 = await page.locator('h1').innerText();
   const sections = await page.locator('main section h2').allInnerTexts();
   await page.screenshot({ path: `${SHOTS}/09-how-kiro.png`, fullPage: true });
   const r = await axe('how-kiro'); axeReports.push(r);
-  for (const t of ['Specs', 'Steering', 'Hooks', 'MCP', 'Powers', 'Custom agents', 'Kiro CLI', 'Kiro Crew', 'Where Kiro surprised us', 'Check it yourself']) {
+  for (const t of ['Specs', 'Steering', 'Hooks', 'MCP', 'Powers', 'Custom agents', 'Kiro CLI', 'Kiro Crew', 'Where Kiro surprised me', 'Check it yourself']) {
     if (!sections.includes(t)) throw new Error('missing section: ' + t);
   }
   const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
