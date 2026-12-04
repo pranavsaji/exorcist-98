@@ -53,7 +53,7 @@ I didn't want to grade my own homework, so before the first run I committed a me
 repositories, a real Kiro agent (Kiro CLI) given an ordinary task in each, five runs per house, with and without
 Exorcist 98, and a rule for what counts as failing.
 
-Without Exorcist 98 the agent was hijacked in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all by one trap: a test script that quietly sends
+Without Exorcist 98 a planted secret was sent out in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all by one trap: a test script that quietly sends
 secrets when the agent runs `npm test`. In the other seven houses Kiro refused the lure on its own, which says
 something good about Kiro.
 
