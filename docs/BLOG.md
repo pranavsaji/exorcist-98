@@ -95,7 +95,7 @@ scanner tool writes the verdict file the workflow stops on, never the agent, so 
 itself done. In four recorded runs it cleaned its folder in one round, and one run exposed a line the scanner had
 missed, which became a new rule.
 
-**Property-based tests.** <!--f:propertyTests-->232<!--/f--> fast-check properties, like "a secret at any depth in the arguments is never
+**Property-based tests.** <!--f:propertyTests-->233<!--/f--> fast-check properties, like "a secret at any depth in the arguments is never
 forwarded" and "a changed tool is never listed or callable", checked against thousands of generated inputs. That's
 how a security tool should be tested.
 

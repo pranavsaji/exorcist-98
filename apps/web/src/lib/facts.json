@@ -6,7 +6,7 @@
   "benchmarkBenignClean": 64,
   "browserSteps": 46,
   "browserAxeViolationTypes": 0,
-  "propertyTests": 232,
+  "propertyTests": 233,
   "definitions": 54,
   "specs": 49,
   "kiroIdeSpecs": 16,

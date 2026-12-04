@@ -41,7 +41,7 @@ Exorcist 98 adds a scan of the repository's own agent files, Kiro hooks and a on
 
 ## Measured
 
-- <!--f:tests-->4,371<!--/f--> tests in <!--f:testFiles-->251<!--/f--> files (<!--f:propertyTests-->232<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
+- <!--f:tests-->4,371<!--/f--> tests in <!--f:testFiles-->251<!--/f--> files (<!--f:propertyTests-->233<!--/f--> fast-check properties), and a <!--f:browserSteps-->46<!--/f-->-step Chrome run with an accessibility scan.
 - A corpus I wrote: <!--f:benchmarkAttacksCaught-->70<!--/f--> of <!--f:benchmarkAttacks-->70<!--/f--> attacks caught, <!--f:benchmarkBenignClean-->64<!--/f--> of <!--f:benchmarkBenign-->64<!--/f--> ordinary look-alikes left alone. It shows coverage of known patterns, not real-world recall. On 5 public repositories never used for tuning (about 9,500 files) the scanner raised 1 finding, and it was correct, with the rules of 2026-11-23 ([`docs/BENCHMARK.md`](docs/BENCHMARK.md)); the field report's round 4, below, measures today's rules.
 - Detection, on attacks written by agents that could not read the rules. On attacks nobody tuned for, a strong model alone does better than the signatures; the signatures need no model, no network and no per-file cost, and the optional AI judge adds the model. The Shield passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
 
@@ -92,7 +92,7 @@ node scripts/facts.mjs                                         # recount the num
 | | |
 |---|---|
 | [`docs/REFERENCE.md`](docs/REFERENCE.md) | Every feature, the Shield table, CLI commands, definitions list, architecture, how the scanner protects itself |
-| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | Every issue found while building it, and how each was fixed (172 of 174 closed) |
+| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | Every issue found while building it, and how each was fixed (all 174 closed) |
 | [`docs/FIELD_REPORT.md`](docs/FIELD_REPORT.md), [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | The measurements and how to repeat them |
 | [`docs/EXTENSION.md`](docs/EXTENSION.md), [`docs/WEB_AI.md`](docs/WEB_AI.md) | The editor extension and the optional AI layer |
 | [`docs/SUBMISSION.md`](docs/SUBMISSION.md), [`docs/VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md) | The hackathon submission text and video script |

@@ -100,7 +100,7 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
   to 0.30 per repository, a development number (tuned on that round), with every blind, held-out and benchmark score
   unchanged.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
-- <!--f:tests-->4,371<!--/f--> tests including <!--f:propertyTests-->232<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+- <!--f:tests-->4,371<!--/f--> tests including <!--f:propertyTests-->233<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
@@ -170,7 +170,7 @@ workflow's key property possible: the `scan_repo` tool, not the agent, writes th
 so a possessed or mistaken agent cannot declare itself done. Running my MCP firewall inside Kiro also found that Kiro
 caches the tool list, so the Shield now checks every tool against its pin before every call.
 
-**Property-based testing.** <!--f:propertyTests-->232<!--/f--> fast-check properties, enabled for the requirements where one example proves
+**Property-based testing.** <!--f:propertyTests-->233<!--/f--> fast-check properties, enabled for the requirements where one example proves
 little: "a secret at any depth is never forwarded", "a changed tool is never listed or callable", "a zero-width
 character is detected at any position", "no tar entry writes outside the target folder", "quarantine then restore
 returns the exact bytes". PBT caught a crash on import in M0 that example tests missed, and pinned the fix when the
