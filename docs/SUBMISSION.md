@@ -6,7 +6,7 @@ from the repository and the last test run); a test fails if this file disagrees
 with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 
 - **Project name:** Exorcist 98
-- **Tagline:** The 90s desktop antivirus, resurrected to protect AI coding agents from the text they read.
+- **Tagline:** Your AI agent will run anything a repo hands it. Exorcist 98 resurrects the 1998 antivirus inside the agent's loop, checking for hidden orders, booby-trapped scripts and rug-pulled MCP tools.
 - **Category:** Resurrection
 - **Bonus prizes:** Best Kiro Crew App, Best Demo (automatic), Bonus Blog and Social Blitz if posted. **[you]** Best Startup Project only if you are the founder of a real startup and can give your LinkedIn and startup website; otherwise leave it out (the rules require both).
 - **For judges (start here):** https://github.com/pranavsaji/exorcist-98/blob/main/docs/JUDGES.md (60 seconds, nothing to install)
