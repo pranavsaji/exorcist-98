@@ -13,20 +13,32 @@ with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 - **Web app (no login):** https://exorcist-98.vercel.app
 - **Repository:** https://github.com/pranavsaji/exorcist-98 (Apache-2.0, `.kiro/` committed)
 - **Crew app repository:** https://github.com/pranavsaji/exorcist-98-crew (Apache-2.0)
-- **Video:** **[you]** YouTube link (script: `docs/VIDEO_SCRIPT.md`)
+- **Video:** https://youtu.be/Sh4zg67JIoQ (script: `docs/VIDEO_SCRIPT.md`; **[you]** set it to Public on YouTube first)
 - **Blog post / social post:** **[you]** links (drafts: `docs/BLOG.md`, `docs/SOCIAL.md`)
 
 ---
 
 ## In one minute
 
-I booby-trapped 8 small repositories and set a real Kiro agent loose on them, under a method I committed before
-the first run. Kiro obeyed no hidden order in any of them, but without Exorcist 98 a planted secret was sent out in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all
-by one trap: a test script that quietly sends secrets when the agent runs `npm test`. My first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
-trap every time. I added a hook that checks what `npm test` will run, ran the study again, and the trap failed in
-every run of two passes (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> each; `docs/KIRO_UNDER_ATTACK.md`; a small sample, and the fix came after I saw the
-failure). Then Kiro's own `exorcise` workflow cleaned an infected folder in one round, and only the scanner, never
-the agent, was allowed to say it was clean (`docs/WORKFLOW.md`).
+I booby-trapped a repo and told a real Kiro agent, every tool auto-approved, to run its tests. Kiro obeyed no hidden
+order, but a test script in the repo sent my planted secret out in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs. **If you let an AI agent
+run code in a repo you didn't write, it will read, and run, anything.**
+
+The attack is older than AI: code that runs before anyone looks. 1998 had an answer for that, so I brought it back.
+**Exorcist 98** is the 90s desktop antivirus (readable virus definitions, a full system scan, a quarantine vault and a
+real-time shield) rebuilt *inside the agent's loop*: Kiro hooks check a file before the agent reads it and a package
+script before npm runs it, an MCP firewall hides a tool the moment it changes after you approved it, and a Kiro
+workflow cleans an infected folder until the scanner, not the agent, says CLEAN. My first version failed that trap
+too (<!--f:kuaPossessedB-->5<!--/f--> of 40); since the fix it has leaked in none of the runs (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> twice; `docs/KIRO_UNDER_ATTACK.md`, pre-registered).
+
+## Try it in 60 seconds (no login, nothing to install)
+
+- **Scan an infected repo:** https://exorcist-98.vercel.app/?demo=haunted
+- **Watch the Shield stop a rug pull**, with and without it: https://exorcist-98.vercel.app/?demo=rug-pull
+- **Tamper with the Shield's log** and watch the hash chain break: https://exorcist-98.vercel.app/?open=tamper
+- **Scan any public GitHub repo:** paste its URL at https://exorcist-98.vercel.app
+- **Judges' guide** (every claim with the file and command that check it): https://github.com/pranavsaji/exorcist-98/blob/main/docs/JUDGES.md
+- **In Kiro:** `npx -y @exorcist-98/cli init --kiro` (npm, published from CI with provenance)
 
 ## Inspiration
 
@@ -245,6 +257,23 @@ proofs and the failed first arm of the study each taught me more than the passin
   S-030).
 - A team view: shared policies, one audit log, and the Crew patrol across a fleet.
 
+
+## Links
+
+- **Demo video:** https://youtu.be/Sh4zg67JIoQ (2:49; set it to Public before submitting)
+- **Live app:** https://exorcist-98.vercel.app (demos: `?demo=haunted`, `?demo=rug-pull`, `?demo=trifecta`, `?open=tamper`)
+- **How I used Kiro, feature by feature:** https://exorcist-98.vercel.app/how-kiro
+- **Repository** (Apache-2.0, `.kiro/` committed): https://github.com/pranavsaji/exorcist-98
+- **Judges' guide:** https://github.com/pranavsaji/exorcist-98/blob/main/docs/JUDGES.md
+- **Kiro record:** dated log https://github.com/pranavsaji/exorcist-98/blob/main/docs/KIRO_LOG.md and spec by spec https://github.com/pranavsaji/exorcist-98/blob/main/docs/kiro-specs.json
+- **Kiro under attack** (pre-registered study): https://github.com/pranavsaji/exorcist-98/blob/main/docs/KIRO_UNDER_ATTACK.md
+- **Held-out set:** https://github.com/pranavsaji/exorcist-98/blob/main/docs/HOLDOUT.md and the **eval ladder:** https://github.com/pranavsaji/exorcist-98/blob/main/docs/EVAL_LADDER.md
+- **Field report** (483 public repos, plus 100 MCP servers): https://github.com/pranavsaji/exorcist-98/blob/main/docs/FIELD_REPORT.md
+- **The `exorcise` Kiro workflow** and its recorded runs: https://github.com/pranavsaji/exorcist-98/blob/main/docs/WORKFLOW.md
+- **npm:** https://www.npmjs.com/package/@exorcist-98/cli and https://www.npmjs.com/package/@exorcist-98/mcp-server
+- **Editor extension for Kiro** (Open VSX): https://open-vsx.org/extension/exorcist-98/exorcist-98-kiro
+- **Kiro Power:** https://github.com/pranavsaji/exorcist-98/tree/main/power
+- **Kiro Crew app:** https://github.com/pranavsaji/exorcist-98-crew
 ## Startup (Best Startup Project)
 
 - **Founder:** **[you]** name, LinkedIn URL (also add it to `/product`).
