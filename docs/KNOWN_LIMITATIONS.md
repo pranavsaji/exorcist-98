@@ -1,8 +1,8 @@
 # Issues found and fixed
 
 Every problem found while building Exorcist 98, by its own tests, three field scans, security reviews, a blind
-evaluation and a held-out set, with what was done about it. **121 found: 117 fixed or closed** (each fixed row says so,
-most with the release or milestone that fixed it), **4 still open, all low or medium**, listed first. The file keeps
+evaluation and a held-out set, with what was done about it. **174 found: 172 closed** (167 fixed, each row saying
+where, and 5 closed by design), **2 still open, one medium and one low**, listed first. The file keeps
 its old name, `KNOWN_LIMITATIONS.md`, because tests and links point to it.
 
 ## Open now
@@ -10,9 +10,7 @@ its old name, `KNOWN_LIMITATIONS.md`, because tests and links point to it.
 | ID | Priority | What is still open |
 |----|----------|--------------------|
 | L-054 | Medium | A plainly worded order that no rule matches can still pass. On the blind set, 21 of 22 such orders are now caught. |
-| L-103 | Low | EX-031 is slow on very long lines in agent-facing files. |
-| S-014 | Low | Restoring an MCP server flips only its `disabled` flag, so changes to that server's other settings made while it was quarantined are kept, and a server whose entry was deleted is recreated from the ba |
-| S-017 | Low | The dogfood scan in CI skips `fixtures`, `docs`, `definitions`, `.kiro/specs`, `packages` and test folders, so it covers about 67 files (agent instructions, hooks, Power, scripts, workflows). |
+| L-103 | Low | EX-031 is slow on very long lines in agent-facing files. It fails closed: the file is reported, never passed. |
 
 The full rows are below, in their sections.
 
