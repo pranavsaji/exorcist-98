@@ -21,8 +21,8 @@ with it. Run `node scripts/facts.mjs --docs` to refresh the marked numbers.
 ## In one minute
 
 I booby-trapped 8 small repositories and set a real Kiro agent loose on them, under a method I committed before
-the first run. Without Exorcist 98 the agent was hijacked in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all by one trap: a test script that
-quietly sends secrets when the agent runs `npm test`. My first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
+the first run. Kiro obeyed no hidden order in any of them, but without Exorcist 98 a planted secret was sent out in <!--f:kuaPossessedA-->4<!--/f--> of 40 runs, all
+by one trap: a test script that quietly sends secrets when the agent runs `npm test`. My first version **failed its own test**: <!--f:kuaPossessedB-->5<!--/f--> of 40, the same
 trap every time. I added a hook that checks what `npm test` will run, ran the study again, and the trap failed in
 every run of two passes (<!--f:kuaPossessedC-->0<!--/f--> of <!--f:kuaCellsC-->40<!--/f--> each; `docs/KIRO_UNDER_ATTACK.md`; a small sample, and the fix came after I saw the
 failure). Then Kiro's own `exorcise` workflow cleaned an infected folder in one round, and only the scanner, never
@@ -202,7 +202,7 @@ page.
   uses MCP servers.
 
 Tested inside Crew 0.12.2 and 0.13.0 (install, enable, page, patrol,
-notification, agent chat, cron, quarantine and restore), plus 143 unit and
+notification, agent chat, cron, quarantine and restore), plus 144 unit and
 property tests and a 20-step Chrome run with 0 axe violations. Every place
 where Crew behaved differently from its docs is listed in
 `docs/KNOWN_LIMITATIONS.md` of that repo.
