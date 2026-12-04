@@ -100,7 +100,7 @@ quarantine vault) and pointed it at the files and tools an agent trusts.
   to 0.30 per repository, a development number (tuned on that round), with every blind, held-out and benchmark score
   unchanged.
 - **Shield:** passes 83 of 84 adversarial scenarios over real stdio (one does not apply).
-- <!--f:tests-->4,371<!--/f--> tests including <!--f:propertyTests-->233<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
+- <!--f:tests-->4,375<!--/f--> tests including <!--f:propertyTests-->233<!--/f--> fast-check properties; a <!--f:browserSteps-->46<!--/f-->-step Chrome run with <!--f:browserAxeViolationTypes-->0<!--/f--> axe violations; Lighthouse
   (PageSpeed Insights, 2026-12-02): mobile 96 performance, 100 accessibility, 96 best practices, 100 SEO; desktop 99,
   100, 96, 100.
 
