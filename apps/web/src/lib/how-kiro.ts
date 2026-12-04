@@ -33,7 +33,7 @@ const { specs: SPECS, kiroSpecs: KIRO_SPECS, kiroIdeSpecs: IDE_SPECS, kiroCliSpe
 export const HOW_KIRO_TITLE = 'How I used Kiro on Exorcist 98';
 
 export const HOW_KIRO_INTRO = [
-  'This maps each Kiro feature to what I did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; open problems are in `docs/KNOWN_LIMITATIONS.md`.',
+  'This maps each Kiro feature to what I did with it, the exact files, and evidence you can check in the repository. The dated record is `docs/KIRO_LOG.md`; every issue found and how it was fixed is in `docs/KNOWN_LIMITATIONS.md`.',
   `Kiro wrote ${KIRO_SPECS} of the ${SPECS} specs in \`.kiro/specs/\`: ${IDE_SPECS} in Kiro IDE (\`m0\` to \`m4\`, \`m6\` to \`m16\`) and ${CLI_SPECS} in Kiro CLI, headless, from written briefs (\`m17\` on). It implemented ${BUILT} of them itself (all ${IDE_SPECS} Kiro IDE specs and ${BUILT_CLI} Kiro CLI specs); ${PART} it left part-done were finished outside Kiro. Spec by spec: \`docs/kiro-specs.json\`. Kiro CLI also implemented parts of six M5 features before the account hit its monthly usage limit. Kiro was also the agent I attacked (a pre-registered study, \`docs/KIRO_UNDER_ATTACK.md\`) and the runtime that cleans an infected folder (the \`exorcise\` workflow). This page describes only what Kiro did. In some of these specs Kiro\'s run was finished or corrected outside Kiro, most often after the account hit its monthly usage limit (m19-scan, m19-home, m19-log, m22-workflow and the four m24 runs of 2026-12-03); the blind-evaluation fixes (m20, m21-scan) and the last precision round (m25) had no Kiro spec and were done outside Kiro. Rows of \`docs/KIRO_LOG.md\` written outside Kiro say so.`,
 ];
 

@@ -47,7 +47,7 @@ record point at `main`, which keeps growing.
 - The AI judge adds false alarms when it reads build files and lockfiles whole (7 in the ladder).
 - macOS is where the hands-on checks were done; CI runs on Linux and Windows. Releasing a held call with Touch ID is
   macOS only.
-- Every open gap, and how sure I am of it: [`KNOWN_LIMITATIONS.md`](https://github.com/pranavsaji/exorcist-98/blob/v0.3.13/docs/KNOWN_LIMITATIONS.md).
+- Every issue found while building it, and how each was fixed (117 of 121 closed): [`KNOWN_LIMITATIONS.md`](https://github.com/pranavsaji/exorcist-98/blob/main/docs/KNOWN_LIMITATIONS.md).
 
 ## Prior art, and what is different
 

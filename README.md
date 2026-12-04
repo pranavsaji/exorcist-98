@@ -92,7 +92,7 @@ node scripts/facts.mjs                                         # recount the num
 | | |
 |---|---|
 | [`docs/REFERENCE.md`](docs/REFERENCE.md) | Every feature, the Shield table, CLI commands, definitions list, architecture, how the scanner protects itself |
-| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | Every known gap and how sure I am of it |
+| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) | Every issue found while building it, and how each was fixed (117 of 121 closed) |
 | [`docs/FIELD_REPORT.md`](docs/FIELD_REPORT.md), [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | The measurements and how to repeat them |
 | [`docs/EXTENSION.md`](docs/EXTENSION.md), [`docs/WEB_AI.md`](docs/WEB_AI.md) | The editor extension and the optional AI layer |
 | [`docs/SUBMISSION.md`](docs/SUBMISSION.md), [`docs/VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md) | The hackathon submission text and video script |

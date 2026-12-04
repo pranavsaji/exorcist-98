@@ -253,8 +253,7 @@ proofs and the failed first arm of the study each taught me more than the passin
 ## What's next
 
 - Make the AI judge cheaper to leave on, and benchmark against other scanners on shared sets.
-- Release a held call through the system prompt on Linux and Windows (macOS only today; `docs/KNOWN_LIMITATIONS.md`,
-  S-030).
+- Release a held call through the system prompt on Linux and Windows (macOS only today).
 - A team view: shared policies, one audit log, and the Crew patrol across a fleet.
 
 

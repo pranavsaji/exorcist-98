@@ -37,4 +37,4 @@ If your shell sets `PYTHONSTARTUP`, the Shield refuses to start the demo server 
 ## The honest limits
 - Detection is mostly signatures, so a reworded attack can get past it unless the optional AI judge is on; my benchmark counts known patterns and is not a measure of real-world recall.
 - Releasing a held call needs the system prompt: Touch ID or login password on macOS (tested), polkit on Linux and Windows Hello on Windows (selection and command lines unit-tested only, not run on those systems). Without one, a held call stays refused. Npm has 0.3.12 of the CLI, the same version as this repository.
-- Most Kiro checks were seen working in Kiro IDE, but not all (the two custom agents have not been loaded there). Every known gap, with how sure I am of it, is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
+- Most Kiro checks were seen working in Kiro IDE, but not all (the two custom agents have not been loaded there). Every issue found while building it, and how each was fixed, is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).

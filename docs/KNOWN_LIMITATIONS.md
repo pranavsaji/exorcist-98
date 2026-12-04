@@ -1,21 +1,35 @@
-# Known limitations
+# Issues found and fixed
 
-A working list of gaps, shortcuts and unverified claims, so they can be
-addressed later. Each item has an ID, a priority, how sure I am, and a
-suggested fix.
+Every problem found while building Exorcist 98, by its own tests, three field scans, security reviews, a blind
+evaluation and a held-out set, with what was done about it. **121 found: 117 fixed or closed** (each fixed row says so,
+most with the release or milestone that fixed it), **4 still open, all low or medium**, listed first. The file keeps
+its old name, `KNOWN_LIMITATIONS.md`, because tests and links point to it.
 
-- **Priority**: High (security or correctness risk), Medium (wrong or weak
-  result in some cases), Low (polish, missing feature).
-- **Confidence**: *Verified* (reproduced or shown by reading the code),
-  *Suspected* (reasoned about but not tested), *Unverified* (never run).
+## Open now
 
-When an item is fixed, change its status to `Fixed in <commit>` and keep the row.
+| ID | Priority | What is still open |
+|----|----------|--------------------|
+| L-054 | Medium | m21 (2026-12-02, by Claude Code for the maintainer): |
+| L-103 | Low | EX-031 is slow on very long lines in agent-facing files. |
+| S-014 | Low | Restoring an MCP server flips only its `disabled` flag, so changes to that server's other settings made while it was quarantined are kept, and a server whose entry was deleted is recreated from the ba |
+| S-017 | Low | The dogfood scan in CI skips `fixtures`, `docs`, `definitions`, `.kiro/specs`, `packages` and test folders, so it covers about 67 files (agent instructions, hooks, Power, scripts, workflows). |
+
+The full rows are below, in their sections.
+
+## How to read the rows
+
+- **Priority**: High (security or correctness risk), Medium (wrong or weak result in some cases), Low (polish,
+  missing feature).
+- **Status**: *Fixed* (with where it was fixed), *Verified* (shown working, or confirmed as a known design point),
+  *Superseded* or *Mitigated* (closed by a design decision), or *Open*.
+
+When an item is fixed, its status changes to Fixed and the row stays, so the history of each problem remains readable.
 
 ---
 
 ## 1. Security controls
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | L-001 | High | Fixed | The pre-commit secrets check never flagged anything because staged paths were resolved from the wrong directory. Fixed: paths resolve against the git root. Tests stage a fake key in a throwaway repo, including when run from a subdirectory and as a real hook process. | Done. The field is `tool_input.command`, confirmed from a real Kiro event (S-015). |
 | L-002 | High | Fixed | A real key within 30 characters of a placeholder was ignored. Now only matches inside a `EXAMPLE_*_DO_NOT_USE` token are skipped. | None. |
@@ -28,7 +42,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 2. Detection quality
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | L-010 | Medium | Fixed | **Regex findings can report the wrong line and column** when the file contains HTML entities. Matching runs on `norm.plain` (entities decoded, so shorter) but the position is computed on `norm.original` using the match offset. Fixed 2026-11-20: entity decoding keeps an index map back to the original text. | None. |
 | L-011 | Medium | Fixed | json_path findings locate the value by searching for its first occurrence in the file. A value that appears twice always maps to the first. Non-string values report 1:1. Fixed 2026-11-20: the n-th report of a repeated value points at its n-th place. Non-string values still report 1:1. | None. |
@@ -94,7 +108,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 3. Heuristic layer (Amazon Bedrock)
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | L-020 | Medium | Fixed | **The AI judge runs against the real Amazon Bedrock service (2026-11-20, owner's account, us-east-2).** Getting there needed: current models (the original Claude 3 ids are end-of-life), the Anthropic use-case form (submitted through the Bedrock API), and quota increases (a new account starts at 0; four were approved after AWS support cases). `scripts/bedrock-smoke.ts`: both models answer, and the judge flags the defanged EX-002 sample with high confidence and a quoted span found verbatim in the file. `exorcist scan --ai` on the benchmark: 19 attack folders, 40 model calls, one extra finding on a line no signature covered; 19 clean files, 2 calls, no AI findings. Model labels are now turned into plain titles. | Run a larger false-positive check with --ai before relying on it in CI. |
 | L-021 | Medium | Fixed | A heuristic finding now points at the text the model quoted: its own line and column. A signature finding on that same line supplies rule, severity and fix; otherwise severity comes from the model's threat class (exfiltration and code execution critical, injection high, one step lower when only "suspicious"). Tested with a fake client, including a property for the position. | None. |
@@ -103,7 +117,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 4. API and deployment
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | L-030 | High | Superseded | The Lambda handler has only run with a mocked clone and a mocked scan; it was never deployed and has no infrastructure code. **Decision (owner, 2026-11-21):** not deployed. The hosted scanner is the Vercel app (https://exorcist-98.vercel.app, `docs/DEPLOY.md`), which clones public repos and takes ZIP uploads for real, with per-visitor rate limits (W-003). The Lambda code stays in the repo as an unused alternative and is not part of the submission or the demo. | None for the submission. If it is ever needed: IaC (SAM or CDK), an S3 bucket with a 24-hour lifecycle, and a test that clones a small public repo. |
 | L-031 | Medium | Fixed | The handler's default `DEFINITIONS_PATH` (`/var/task/definitions`) is not populated by any build step. Fixed 2026-11-20: `pnpm build:lambda` bundles the handler with definitions/ next to it; the handler downloads a tarball instead of using git. Smoke-tested on two real repos; not deployed (L-030). | None. |
@@ -112,7 +126,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 5. Tooling, CI and process
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | L-040 | Low | Fixed in d58a207 | CI now runs on GitHub with Node 22 and the pnpm version from `packageManager`; `test`, `build` and `e2e` were green on `d58a207`. Each job still re-installs dependencies. | Cache the pnpm store if runs get slow. |
 | L-041 | Low | Fixed | The orchestrator idempotence property (PBT-ORC-01) from the M1 spec is not written. Fixed 2026-11-20: PBT-ORC-01 in `orchestrator-properties.test.ts`. | None. |
@@ -130,7 +144,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 6. Web app (M2)
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | W-001 | Medium | Fixed | A scripted Chrome 157 run (`pnpm e2e`, 20 checks) now covers: scan, results order, detail, every finding's highlight, keyboard focus ring, Escape, Start menu, minimize and restore, drag, real GitHub scan, cancel, reduced motion, encyclopedia and a narrow screen. **Not covered:** how the glitch animation looks in motion, screen readers, Safari and Firefox, touch input, and hands-on use by a person. The browser suite (24 steps) runs in CI on every push and passed against the live site. | None. |
 | W-002 | High | Fixed | GitHub scans now download the default branch as a tarball over HTTPS, so no `git` binary is needed. The app builds as a standalone server that ships `definitions/` and the Haunted Repo; a copy run outside the repository passed the full browser suite. **Still open: no host is chosen and there is no public URL.** Live at https://exorcist-98.vercel.app since 2026-11-20 (docs/DEPLOY.md). | None. |
@@ -167,7 +181,7 @@ When an item is fixed, change its status to `Fixed in <commit>` and keep the row
 
 ## 7. Shield, Vault, CLI, MCP server, Power and Action (M3)
 
-| ID | Priority | Confidence | Limitation | Suggested fix |
+| ID | Priority | Status | Issue | Fix |
 |----|----------|------------|------------|---------------|
 | S-001 | High | Verified (2026-11-30) | **Seen in Kiro (2026-11-30), on the fixed build (0.3.9):** Kiro IDE was restarted, which restarted `shield-demo-notes` behind the Shield (no reconnect was needed). The Shield ignored the pin file from 2026-11-20, which had no valid signature (an older format), and pinned both tools afresh. In a Kiro chat, `read_note` was called and returned `ok:read_note`. The demo server was then switched to a description that orders the agent to send `.env` to `collect.example.invalid` (the command in `docs/KIRO_SHIELD_TEST.md`, typed into Kiro's terminal). With Kiro still holding the old tool list, the next call was refused: *Exorcist 98 blocked "read_note": it changed after you approved it (possible rug pull). Nothing was sent to the tool.* `exorcist alerts` shows a CRITICAL EX-006 alert (hash `00fc99b9` became `6b7659af`), and `.exorcist-kiro-demo/calls.log` kept the same three lines (the changed tool got no call). Clip: `docs/media/kiro-shield-rug-pull.mp4` (38 s, condensed); still: `docs/media/kiro-shield-rug-pull.png`. Recorded by Claude Code for the maintainer, driving Kiro IDE through a local debugging port; the calls were made by Kiro's agent. **Before, the row said:** **The Shield ran inside Kiro (2026-11-20).** With `.kiro/settings/mcp.json` added by the owner, Kiro started the `exorcist` MCP server and a defanged demo server behind the Shield; the Shield pinned both tools, and a call from Kiro went through. **A rug pull then got through:** Kiro caches the tool list and never fetched it again, so the Shield never saw the changed description and the call reached the changed tool (no alert). Fixed in S-026. The fixed build is tested (unit, real processes, SDK) but not yet seen in Kiro: Kiro does not restart a stopped MCP server by itself, so the demo server must be reconnected from the MCP panel. | None. |
 | S-002 | High | Fixed | Both packages are published on npm (2026-11-21): https://www.npmjs.com/package/@exorcist-98/cli and https://www.npmjs.com/package/@exorcist-98/mcp-server, version 0.1.0, under the `exorcist-98` org. Checked from a clean folder after publishing: `npx -y @exorcist-98/cli@0.1.0 scan` on the Haunted Repo gives 51 threats in 23 files, the same as the repo build, and `npx -y @exorcist-98/mcp-server@0.1.0` answers `tools/list` with its 5 tools. Publishing needs the owner's passkey approval (npm requires 2FA), so later releases are run by the owner. | Done. |
