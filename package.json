@@ -17,14 +17,14 @@
     "build:lambda": "node scripts/build-lambda.mjs"
   },
   "devDependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.600",
+    "@aws-sdk/client-bedrock-runtime": "^3.1185",
     "@types/aws-lambda": "^8.10",
     "@types/js-yaml": "^4.0",
     "@types/node": "^20",
     "aws-lambda": "^1.0",
     "axe-core": "^4.14.1",
     "fast-check": "^3.19",
-    "js-yaml": "^4.1",
+    "js-yaml": "^5.5",
     "jsonpath-plus": "^11.3.0",
     "playwright-core": "^1.65.1",
     "tsx": "^4.11",
