@@ -24,8 +24,8 @@
   "devDependencies": {
     "@exorcist-98/core": "workspace:*",
     "@exorcist-98/shield": "workspace:*",
-    "esbuild": "^0.25.0",
-    "@modelcontextprotocol/sdk": "^1.20.0",
+    "esbuild": "^0.28.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "publishConfig": {
